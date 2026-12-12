@@ -22,6 +22,8 @@ flutter:
     - assets/logo-mark.png
     - assets/exercise-photos/
     - assets/muscles/
+    - assets/body.bin
+    - assets/body_anchors.json
   fonts:
     - family: Oswald
       fonts:

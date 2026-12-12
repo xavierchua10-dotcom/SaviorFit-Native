@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'ai.dart';
+import 'body_view.dart';
 import 'models.dart';
 import 'theme.dart';
 
@@ -60,49 +61,31 @@ class InsightScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
-    final counts = <String, int>{};
-    final recent = data.sessions.where((s) => s.active || (s.when != null && now.difference(s.when!).inDays < 7));
-    for (final s in recent) {
-      for (final e in s.exercises) {
-        if (e.cardio || e.sets.isEmpty) continue;
-        final m = e.muscle.isEmpty ? 'Other' : e.muscle;
-        counts[m] = (counts[m] ?? 0) + e.sets.length;
-      }
-    }
-    final rows = counts.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
-    final maxV = rows.isEmpty ? 1 : rows.first.value;
+    final monday = DateTime(now.year, now.month, now.day).subtract(Duration(days: now.weekday - 1));
+    final sunday = monday.add(const Duration(days: 6));
+    const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    String sd(DateTime d) => '${mon[d.month - 1]} ${d.day}';
     return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 130), children: [
-      const Text('Sets per muscle, last 7 days', style: TextStyle(color: dim, fontSize: 12)),
-      const SizedBox(height: 14),
-      Container(
-        height: 150,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
-        child: const Text('3D muscle model comes later', style: TextStyle(color: dim)),
-      ),
-      const SizedBox(height: 10),
-      OutlinedButton.icon(
-        onPressed: () => _review(context),
-        icon: const Icon(Icons.auto_awesome, size: 18),
-        label: const Text('AI weekly review'),
-        style: OutlinedButton.styleFrom(foregroundColor: gold, side: BorderSide(color: gold.withOpacity(.5)), minimumSize: const Size.fromHeight(46), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-      ),
-      const SizedBox(height: 16),
-      if (rows.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Center(child: Text('No sets in the last 7 days.', style: TextStyle(color: dim)))),
-      for (final r in rows)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: Row(children: [
-            SizedBox(width: 92, child: Text(r.key.toUpperCase(), style: const TextStyle(fontSize: 11, color: dim, letterSpacing: .6, fontWeight: FontWeight.w700), overflow: TextOverflow.ellipsis)),
-            Expanded(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: LinearProgressIndicator(value: r.value / maxV, minHeight: 12, backgroundColor: panel2, color: gold),
-              ),
-            ),
-            SizedBox(width: 34, child: Text('${r.value}', textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.w800))),
+      Row(children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('MUSCLE VOLUME OVERVIEW', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600, letterSpacing: .8)),
+            const SizedBox(height: 4),
+            Text('${sd(monday)} – ${sd(sunday)} · tap a dot', style: const TextStyle(fontSize: 12, color: dim)),
           ]),
         ),
+        GestureDetector(
+          onTap: () => _review(context),
+          child: Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(color: panel, shape: BoxShape.circle, border: Border.all(color: gold.withValues(alpha: .5))),
+            child: const Center(child: Text('✦', style: TextStyle(color: gold, fontSize: 16))),
+          ),
+        ),
+      ]),
+      const SizedBox(height: 12),
+      BodyView(data: data),
     ]);
   }
 }
