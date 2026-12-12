@@ -108,10 +108,10 @@ class _PlateCalcState extends State<_PlateCalc> {
   late double step = lb ? 5 : 2.5;
   late double target;
   final stage = Stage3DCtl();
-  List<List<double>> per = [];
+  List<List<num>> per = [];
   double left = 0;
 
-  List<List<double>> get list => lb ? _plLb : _plKg;
+  List<List<num>> get list => lb ? _plLb : _plKg;
   List<double> get bars => lb ? [45, 35] : [20, 15, 10];
 
   @override
@@ -123,15 +123,15 @@ class _PlateCalcState extends State<_PlateCalc> {
     _compute();
   }
 
-  String _n(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();
+  String _n(num v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();
 
   void _compute() {
     var rest = (target - bar) / 2;
-    final res = <List<double>>[];
+    final res = <List<num>>[];
     for (final p in list) {
-      while (rest >= p[0] - 1e-6 && res.length < 12) {
+      while (rest >= p[0].toDouble() - 1e-6 && res.length < 12) {
         res.add(p);
-        rest -= p[0];
+        rest -= p[0].toDouble();
       }
     }
     per = res;

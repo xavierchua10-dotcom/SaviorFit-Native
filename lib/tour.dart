@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'content.dart';
 import 'theme.dart';
+import 'widgets.dart';
 
 const _tabIcon = {'log': '🏋️', 'history': '📅', 'insight': '📊', 'progress': '📈', 'profile': '👤'};
 const _tabName = {'log': 'LOG', 'history': 'HISTORY', 'insight': 'INSIGHT', 'progress': 'PROGRESS', 'profile': 'PROFILE'};

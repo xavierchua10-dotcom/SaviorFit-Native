@@ -6,6 +6,7 @@ import 'cardio_view.dart';
 import 'repo.dart';
 import 'models.dart';
 import 'theme.dart';
+import 'widgets.dart';
 
 class InsightScreen extends StatefulWidget {
   InsightScreen({super.key, required this.data, required this.uid, required this.onData});
