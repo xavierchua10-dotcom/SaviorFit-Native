@@ -54,7 +54,7 @@ jobs:
       - name: Build APK
         run: |
           set +e
-          flutter build apk --release 2>&1 | tee build.log
+          flutter build apk --release --build-number=${{ github.run_number }} 2>&1 | tee build.log
           rc=${PIPESTATUS[0]}
           if [ $rc -ne 0 ]; then
             grep -E "Error|error:|FAILURE|What went wrong|Could not|lib/.*:[0-9]+" build.log | head -40 | while IFS= read -r l; do echo "::error::${l:0:400}"; done
