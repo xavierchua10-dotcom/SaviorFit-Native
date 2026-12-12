@@ -108,7 +108,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
         error = null;
         loading = false;
       });
-      if (!d.isGuest && !_safetyChecked) {
+      if (!_safetyChecked) {
         _safetyChecked = true;
         Safety.maybeDaily(widget.user.uid, d.rawSettings['autoSafetyCopy'] != false);
       }
