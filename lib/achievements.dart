@@ -139,7 +139,7 @@ List<Badge3> computeBadges(UserData d) {
     return v >= 1000 ? '${(v / 1000).toStringAsFixed(v >= 100000 ? 0 : 1)}k ${d.unit}' : '${v.round()} ${d.unit}';
   }
 
-  String num(double n) => n >= 1000 ? '${(n / 1000).toStringAsFixed(n % 1000 == 0 ? 0 : 1)}k' : '${n.round()}';
+  String nf(double n) => n >= 1000 ? '${(n / 1000).toStringAsFixed(n % 1000 == 0 ? 0 : 1)}k' : '${n.round()}';
   final gp = d.rawSettings['gameStats'];
   var plays = 0;
   if (gp is Map) {
@@ -149,15 +149,15 @@ List<Badge3> computeBadges(UserData d) {
   }
   final mi = lb;
   return [
-    Badge3('workouts', 'Workouts', done.length.toDouble(), [10, 50, 100], num, 'Finish {n} workouts'),
-    Badge3('streak', 'Week streak', streak.toDouble(), [2, 6, 12], num, 'Train {n} weeks in a row'),
-    Badge3('prs', 'Record breaker', prs.toDouble(), [5, 25, 100], num, 'Beat your own record {n} times'),
+    Badge3('workouts', 'Workouts', done.length.toDouble(), [10, 50, 100], nf, 'Finish {n} workouts'),
+    Badge3('streak', 'Week streak', streak.toDouble(), [2, 6, 12], nf, 'Train {n} weeks in a row'),
+    Badge3('prs', 'Record breaker', prs.toDouble(), [5, 25, 100], nf, 'Beat your own record {n} times'),
     Badge3('volume', 'Total lifted', total, [10000, 100000, 500000], kgF, 'Lift {n} in total'),
     Badge3('heavy', 'Heavy club', heavy, [60, 100, 140], kgF, 'Lift {n} in a single set'),
     Badge3('cardio', 'Cardio distance', mi ? km * .621371 : km, [50, 250, 1000], (n) => '${n.round()} ${mi ? 'mi' : 'km'}', 'Cover {n} of cardio distance'),
-    Badge3('variety', 'Explorer', names.length.toDouble(), [10, 30, 60], num, 'Try {n} different exercises'),
-    Badge3('reps', 'Rep machine', reps.toDouble(), [1000, 5000, 25000], num, 'Log {n} reps in total'),
-    Badge3('gamer', 'Gamer', plays.toDouble(), [5, 25, 100], num, 'Play {n} Rest Day Mode rounds'),
+    Badge3('variety', 'Explorer', names.length.toDouble(), [10, 30, 60], nf, 'Try {n} different exercises'),
+    Badge3('reps', 'Rep machine', reps.toDouble(), [1000, 5000, 25000], nf, 'Log {n} reps in total'),
+    Badge3('gamer', 'Gamer', plays.toDouble(), [5, 25, 100], nf, 'Play {n} Rest Day Mode rounds'),
   ];
 }
 
