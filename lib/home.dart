@@ -267,7 +267,7 @@ class _LogHomeState extends State<LogHome> {
   void _start(_Cand c) {
     switch (c.kind) {
       case _Kind.rest:
-        _openRest(false);
+        _openRest(true);
       case _Kind.repeat:
         widget.onStartRepeat(c.session!);
       case _Kind.day:
@@ -333,8 +333,8 @@ class _LogHomeState extends State<LogHome> {
       case _Kind.rest:
         small = 'Done for today ✓';
         title = 'Time to recharge';
-        body = 'You trained ${c.buckets.map((x) => x.toLowerCase()).join(' and ')} today. Rest up, or stretch for a few minutes while it recovers.';
-        chipsR = [_tag('${c.buckets.first} · ready in 2d', true), if (c.tomorrow.isNotEmpty) _tag('Tomorrow: ${c.tomorrow}', false)];
+        body = 'You trained ${c.buckets.map((x) => x.toLowerCase()).join(' and ')} today. Rest up, or play a quick round while it recovers.';
+        chipsR = [_tealTag('${c.buckets.first} · ready in 2d', true), if (c.tomorrow.isNotEmpty) _tealTag('Tomorrow: ${c.tomorrow}', false), GestureDetector(onTap: () => _openRest(false), child: _tealTag('🧘 Stretch', true))];
       case _Kind.repeat:
         title = c.session!.title;
         body = 'Same as last ${c.weekday}: ${c.info!.n} exercise${c.info!.n == 1 ? '' : 's'}, about ${c.info!.est} min.${c.info!.focus.isEmpty ? '' : ' Focus: ${c.info!.focus.join(', ')}.'}';
@@ -367,14 +367,14 @@ class _LogHomeState extends State<LogHome> {
       padding: EdgeInsets.all(20),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(26),
-        gradient: LinearGradient(begin: Alignment(-.5, -1), end: Alignment(.5, 1), colors: [gold.withOpacity(.24), panel], stops: [0, .62]),
-        border: Border.all(color: gold.withOpacity(.4)),
+        gradient: LinearGradient(begin: Alignment(-.5, -1), end: Alignment(.5, 1), colors: [(c.kind == _Kind.rest ? Color(0xFF5EEAD4).withOpacity(.22) : gold.withOpacity(.24)), panel], stops: [0, .62]),
+        border: Border.all(color: c.kind == _Kind.rest ? Color(0xFF2DBEAA).withOpacity(.55) : gold.withOpacity(.4)),
         boxShadow: [BoxShadow(color: Color(0x47000000), blurRadius: 34, offset: Offset(0, 14))],
       ),
       child: LayoutBuilder(builder: (context, box) {
         final w = box.maxWidth;
-        return Stack(children: [
-          if (c.kind == _Kind.rest) Positioned(right: -6, top: -6, child: ClipRRect(borderRadius: BorderRadius.circular(22), child: Container(color: Colors.white, width: 104, height: 104, child: Image.asset('assets/stretch/${c.stretch}.webp', fit: BoxFit.contain, errorBuilder: (_, __, ___) => SizedBox.shrink())))),
+        return Stack(clipBehavior: Clip.none, children: [
+          if (c.kind == _Kind.rest) Positioned(right: -6, top: -6, child: _stretchPic(c.stretch)),
           if (img != null) Positioned(right: -6, top: -6, child: Image.asset('assets/muscles/$img.png', width: 104, height: 104, fit: BoxFit.cover, errorBuilder: (_, __, ___) => SizedBox(width: 104, height: 104))),
           if (orb != null)
             Positioned(
@@ -389,36 +389,28 @@ class _LogHomeState extends State<LogHome> {
               ),
             ),
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(small.toUpperCase(), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 1.54, color: gold)),
+            Text(small.toUpperCase(), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 1.54, color: c.kind == _Kind.rest ? Color(0xFF2BBFA8) : gold)),
             SizedBox(height: 6),
             SizedBox(width: w * .58, child: Text(title, style: TextStyle(fontFamily: 'Oswald', fontSize: 28, fontWeight: FontWeight.w700, height: 1.1, color: txt))),
             SizedBox(height: 6),
             ConstrainedBox(constraints: BoxConstraints(minHeight: 60), child: SizedBox(width: w * .64, child: Text(body, style: TextStyle(fontSize: 14, height: 1.4, color: dim)))),
             if (chipsR.isNotEmpty) ...[SizedBox(height: 10), Wrap(spacing: 6, runSpacing: 6, children: chipsR)],
             SizedBox(height: 16),
-            Row(children: [
+            Wrap(spacing: 12, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
               GestureDetector(
                 onTap: widget.busy ? null : () => _start(c),
                 child: Container(
                   padding: EdgeInsets.symmetric(horizontal: 28, vertical: 14),
-                  decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(16), boxShadow: [BoxShadow(color: gold.withOpacity(.32), blurRadius: 22, offset: Offset(0, 8))]),
-                  child: Text(c.kind == _Kind.picker ? 'CHOOSE' : (c.kind == _Kind.repeat ? 'REPEAT' : (c.kind == _Kind.rest ? 'REST DAY' : 'START')), style: TextStyle(fontFamily: 'Oswald', fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: 1.6, color: Color(0xFF1A1300))),
+                  decoration: c.kind == _Kind.rest
+                      ? BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF8FF5E4), Color(0xFF2BBFA8)]), borderRadius: BorderRadius.circular(16), boxShadow: [BoxShadow(color: Color(0xFF2BBFA8).withOpacity(.3), blurRadius: 20, offset: Offset(0, 8))])
+                      : BoxDecoration(color: gold, borderRadius: BorderRadius.circular(16), boxShadow: [BoxShadow(color: gold.withOpacity(.32), blurRadius: 22, offset: Offset(0, 8))]),
+                  child: Text(c.kind == _Kind.picker ? 'CHOOSE' : (c.kind == _Kind.repeat ? 'REPEAT' : (c.kind == _Kind.rest ? 'PLAY A ROUND' : 'START')), style: TextStyle(fontFamily: 'Oswald', fontSize: c.kind == _Kind.rest ? 15 : 16, fontWeight: FontWeight.w700, letterSpacing: 1.6, color: c.kind == _Kind.rest ? Color(0xFF06302B) : Color(0xFF1A1300))),
                 ),
               ),
-              SizedBox(width: 12),
-              if (c.kind == _Kind.rest) ...[
-                GestureDetector(
-                  onTap: () => _openRest(true),
-                  child: Container(padding: EdgeInsets.symmetric(horizontal: 14, vertical: 14), decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: gold.withOpacity(.6))), child: Text('PLAY A ROUND', style: TextStyle(fontFamily: 'Oswald', fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 1.1, color: gold))),
-                ),
-                SizedBox(width: 10),
-              ],
               if (cands.length > 1)
-                Flexible(
-                  child: GestureDetector(
-                    onTap: () => setState(() => pick = idx + 1),
-                    child: Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('Not feeling it? Next →', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: dim))),
-                  ),
+                GestureDetector(
+                  onTap: () => setState(() => pick = idx + 1),
+                  child: Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('Not feeling it? Next →', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: dim))),
                 ),
             ]),
           ]),
@@ -540,14 +532,6 @@ class _LogHomeState extends State<LogHome> {
           if (routineCands.length == 1) Expanded(child: SizedBox()),
         ]),
       ],
-      if (cands.every((x) => x.kind != _Kind.rest))
-        GestureDetector(
-          onTap: () => _openRest(true),
-          child: Padding(
-            padding: EdgeInsets.only(top: 16),
-            child: Center(child: Text.rich(TextSpan(children: [TextSpan(text: 'Rest day? ', style: TextStyle(fontSize: 13, color: dim)), TextSpan(text: 'Play a round', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: gold))]))),
-          ),
-        ),
       GestureDetector(
         onTap: widget.onOpenTemplates,
         child: Padding(
@@ -556,6 +540,23 @@ class _LogHomeState extends State<LogHome> {
         ),
       ),
     ]);
+  }
+
+  Widget _tealTag(String t, bool good) => Container(
+        padding: EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(color: good ? Color(0xFF5EEAD4).withOpacity(.2) : txt.withOpacity(.08), borderRadius: BorderRadius.circular(99)),
+        child: Text(t, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: good ? Color(0xFF2BBFA8) : txt)),
+      );
+
+  /// Same look as the web app: the drawing sits on the card (no white box). Lines are light on dark, dark on light.
+  Widget _stretchPic(String name) {
+    final dark = bg.computeLuminance() < .5;
+    final c = dark ? 255.0 : 40.0;
+    final m = <double>[0, 0, 0, 0, c, 0, 0, 0, 0, c, 0, 0, 0, 0, c, -.2126, -.7152, -.0722, 0, 255];
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(22),
+      child: SizedBox(width: 104, height: 104, child: ColorFiltered(colorFilter: ColorFilter.matrix(m), child: Image.asset('assets/stretch/$name.webp', fit: BoxFit.cover, errorBuilder: (_, __, ___) => SizedBox.shrink()))),
+    );
   }
 
   Widget _tag(String t, bool good) => Container(

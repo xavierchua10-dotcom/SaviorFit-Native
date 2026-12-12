@@ -19,29 +19,6 @@ class InsightScreen extends StatefulWidget {
 
 class _InsightState extends State<InsightScreen> {
   UserData get data => widget.data;
-  late bool cardio = widget.data.rawSettings['insightView'] == 'cardio';
-
-  void _view(bool c) {
-    setState(() => cardio = c);
-    widget.onData(data.copyWith(settingsPatch: {'insightView': c ? 'cardio' : 'muscle'}));
-    Repo(widget.uid).setSetting('insightView', c ? 'cardio' : 'muscle').catchError((_) {});
-  }
-
-  Widget _seg() => Container(
-        padding: EdgeInsets.all(3),
-        decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(99), border: Border.all(color: line)),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          for (final e in [['Muscle', false], ['❤ Cardio', true]])
-            GestureDetector(
-              onTap: () => _view(e[1] as bool),
-              child: Container(
-                padding: EdgeInsets.symmetric(horizontal: 16, vertical: 7),
-                decoration: BoxDecoration(color: cardio == e[1] ? gold : Colors.transparent, borderRadius: BorderRadius.circular(99)),
-                child: Text(e[0] as String, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: cardio == e[1] ? ink : dim)),
-              ),
-            ),
-        ]),
-      );
 
   void _cardioSheet() => showModalBottomSheet<void>(
         context: context,
@@ -131,10 +108,9 @@ class _InsightState extends State<InsightScreen> {
           ),
         ),
       ]),
-      SizedBox(height: 10),
-      Align(alignment: Alignment.centerLeft, child: _seg()),
       SizedBox(height: 12),
-      if (cardio) CardioOverview(data: data, uid: widget.uid, onData: widget.onData) else ...[BodyView(data: data), CardioStrip(data: data, onTap: _cardioSheet)],
+      BodyView(data: data),
+      CardioStrip(data: data, onTap: _cardioSheet),
     ]);
   }
 }

@@ -206,13 +206,25 @@ class _LogScreenState extends State<LogScreen> {
 
   Future<void> addExercise(WorkoutSession s) async {
     final pick = await pickExercise(context);
-    if (pick == null) return;
+    if (pick == null || !mounted) return;
     final id = newId();
-    final ok = await run(() => repo.addExercise(s.id, id, pick.name, pick.muscle, cardio: pick.cardio));
-    if (ok && mounted) setState(() {
+    // Show it right away (like the web app); the save runs in the background.
+    final local = WorkoutSession(id: s.id, name: s.name, when: s.when, active: s.active, coach: s.coach, exercises: [...s.exercises, Exercise(id: id, name: pick.name, muscle: pick.muscle, target: null, sets: [], cardio: pick.cardio)]);
+    widget.onData(widget.data.withSession(local));
+    setState(() {
       openId = id; // the new one opens, the old one closes
       closedIds.remove(id);
     });
+    try {
+      final m = await repo.addExercise(s.id, id, pick.name, pick.muscle, cardio: pick.cardio);
+      if (mounted) widget.onData(widget.data.withSession(WorkoutSession.fromMap(m)));
+    } on SaveException catch (e) {
+      _toast(e.message);
+      widget.onReload();
+    } catch (_) {
+      _toast('Could not save. Check your internet and try again.');
+      widget.onReload();
+    }
   }
 
   Future<void> rename(WorkoutSession s) async {
