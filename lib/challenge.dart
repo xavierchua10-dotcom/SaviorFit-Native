@@ -5,7 +5,7 @@ import 'repo.dart';
 import 'theme.dart';
 
 class _Ch {
-  _Ch(this.id, this.name, this.reps, this.target);
+  const _Ch(this.id, this.name, this.reps, this.target);
   final String id;
   final String name;
   final bool reps; // false = timed

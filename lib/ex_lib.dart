@@ -17,7 +17,7 @@ class LibEx {
 
 /// Cardio machines and activities. Same list as the web app. incline: shows an incline box. dist: shows a distance box.
 class CardioInfo {
-  CardioInfo(this.name, this.equipment, {this.incline = false, this.dist = true});
+  const CardioInfo(this.name, this.equipment, {this.incline = false, this.dist = true});
   final String name;
   final String equipment;
   final bool incline;
