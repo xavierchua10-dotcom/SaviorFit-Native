@@ -57,7 +57,8 @@ class _CoachPlanState extends State<CoachPlanScreen> {
   void _re() => setState(() => plan = coachBuild(widget.data, o));
 
   Future<void> _start() async {
-    if (widget.data.active != null) {
+    final act = widget.data.active;
+    if (act != null && act.exercises.isNotEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Finish or reset your current workout first.')));
       return;
     }
@@ -66,7 +67,7 @@ class _CoachPlanState extends State<CoachPlanScreen> {
     try {
       final m = await Repo(widget.uid).startCoachPlan('Coach: ${plan.label}', coachSessionMeta(plan), [
         for (final it in plan.items) {'name': it.name, 'muscle': it.muscle, 'coach': it.toCoach()}
-      ]);
+      ], reuseId: act?.id);
       final d = widget.data.withSession(WorkoutSession.fromMap(m));
       widget.onData(d);
       if (!mounted) return;

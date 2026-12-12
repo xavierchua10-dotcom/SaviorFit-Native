@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'export.dart';
 import 'achievements.dart';
 import 'login_screen.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'models.dart';
 import 'pro.dart';
 import 'tour.dart';
@@ -157,25 +158,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           trailing: SrAction(isPro ? (data.paidActive ? 'Manage' : 'Details') : 'Upgrade', onTap: _openPlans),
         ),
       ]),
-      SectionTitle('Achievements', top: 4),
-      SettingsGroup(rows: [
-        SettingsRow(label: 'Badges and trophies', sub: 'Workouts, streaks, records and more', trailing: SrAction('View', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AchievementsScreen(data: data))))),
-      ]),
-      SectionTitle('Help', top: 4),
-      SettingsGroup(rows: [
-        SettingsRow(label: 'Guided tour', sub: 'Quick walk through every tab', trailing: SrAction('Start', onTap: () => showTour(context))),
-        SettingsRow(label: 'Help & FAQ', sub: 'Exercise how-tos and app answers', trailing: SrAction('Open', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => HelpScreen())))),
-      ]),
       SectionTitle('Preferences', top: 4),
       SettingsGroup(rows: [
-        SettingsRow(
-          label: 'Dark / Light mode',
-          sub: 'Dark is the default · this phone only',
-          trailing: ValueListenableBuilder<String>(
-            valueListenable: ThemeCtl.mode,
-            builder: (context, m, _) => Seg(options: ['Dark', 'Light', 'Auto'], selected: m == 'light' ? 1 : (m == 'auto' ? 2 : 0), onChanged: (i) => ThemeCtl.set(i == 1 ? 'light' : (i == 2 ? 'auto' : 'dark'))),
-          ),
-        ),
         SettingsRow(
           label: 'Units',
           sub: 'Applies to new and existing entries',
@@ -203,6 +187,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
           trailing: Seg(options: ['ON', 'OFF'], selected: data.haptic ? 0 : 1, onChanged: (i) => _save('hapticFeedback', i == 0, data.copyWith(haptic: i == 0))),
         ),
       ]),
+      SectionTitle('Appearance', top: 4),
+      SettingsGroup(rows: [
+        SettingsRow(
+          label: 'Dark / Light mode',
+          sub: 'Dark is the default · this phone only',
+          trailing: ValueListenableBuilder<String>(
+            valueListenable: ThemeCtl.mode,
+            builder: (context, m, _) => Seg(options: ['Dark', 'Light', 'Auto'], selected: m == 'light' ? 1 : (m == 'auto' ? 2 : 0), onChanged: (i) => ThemeCtl.set(i == 1 ? 'light' : (i == 2 ? 'auto' : 'dark'))),
+          ),
+        ),
+      ]),
       SectionTitle('Routines', top: 4),
       SettingsGroup(rows: [
         if (data.routines.isEmpty) SettingsRow(label: 'No saved routines yet', sub: 'Start a workout, then tap "Save as Routine".'),
@@ -211,6 +206,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ]),
       SectionTitle('Your data', top: 4),
       SettingsGroup(rows: [
+        SettingsRow(label: 'Badges and trophies', sub: 'Workouts, streaks, records and more', trailing: SrAction('View', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AchievementsScreen(data: data))))),
         SettingsRow(label: '$done finished session${done == 1 ? '' : 's'}', sub: 'Everything is stored in your account', trailing: SrAction('Refresh', onTap: widget.onReload)),
         SettingsRow(
           label: 'Export workouts',
@@ -221,6 +217,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
           }),
         ),
       ]),
+      SectionTitle('Support', top: 4),
+      SettingsGroup(rows: [
+        SettingsRow(label: 'Guided tour', sub: 'A quick walkthrough of the app’s main features', trailing: SrAction('Start', onTap: () => showTour(context))),
+        SettingsRow(label: 'Help & FAQ', sub: 'Exercise how-tos and app answers', trailing: SrAction('Open', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => HelpScreen())))),
+        SettingsRow(label: 'Instagram', sub: '@saviorfitlogger.app', trailing: SrAction('Open', onTap: () => launchUrl(Uri.parse('https://instagram.com/saviorfitlogger.app'), mode: LaunchMode.externalApplication))),
+        SettingsRow(label: 'Email', sub: 'saviorfitlogger1234@gmail.com', trailing: SrAction('Email', onTap: () => launchUrl(Uri.parse('mailto:saviorfitlogger1234@gmail.com'), mode: LaunchMode.externalApplication))),
+        SettingsRow(label: 'Terms of Service', trailing: SrAction('View', onTap: () => launchUrl(Uri.parse('https://saviorfitlogger.com/terms.html'), mode: LaunchMode.externalApplication))),
+        SettingsRow(label: 'Privacy Policy', trailing: SrAction('View', onTap: () => launchUrl(Uri.parse('https://saviorfitlogger.com/privacy.html'), mode: LaunchMode.externalApplication))),
+      ]),
+      Padding(padding: EdgeInsets.only(top: 18), child: Center(child: Text('SaviorFit Logger · Native test\nMade by Savior · beatboxer & indie developer from Malaysia', textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: faint, height: 1.5)))),
     ]);
   }
 }

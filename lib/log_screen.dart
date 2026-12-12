@@ -34,6 +34,8 @@ class _LogScreenState extends State<LogScreen> {
   String? openId; // '' = all closed. null = pick the default one.
   final Set<String> closedIds = {}; // used when the workout has fewer than 3 exercises
   bool busy = false;
+  bool _building = false;
+  String? get _emptyId => (widget.data.active != null && widget.data.active!.exercises.isEmpty) ? widget.data.active!.id : null;
 
   /// Same rule as the web app: under 3 exercises all stay open, otherwise one open at a time.
   String? _defaultOpen(WorkoutSession s) {
@@ -87,12 +89,12 @@ class _LogScreenState extends State<LogScreen> {
   }
 
   Future<void> startRoutine(Routine r) async {
-    final ok = await run(() => repo.startWith(r.name, [for (final e in r.exercises) {'name': e.name, 'muscle': e.muscle, 'kind': e.cardio ? 'cardio' : null}]));
+    final ok = await run(() => repo.startWith(r.name, [for (final e in r.exercises) {'name': e.name, 'muscle': e.muscle, 'kind': e.cardio ? 'cardio' : null}], reuseId: _emptyId));
     if (ok) _toast('Started ${r.name}');
   }
 
   Future<void> startRepeat(WorkoutSession src) async {
-    final ok = await run(() => repo.startWith(src.title, [for (final e in src.exercises) {'name': e.name, 'muscle': e.muscle, 'kind': e.cardio ? 'cardio' : null}]));
+    final ok = await run(() => repo.startWith(src.title, [for (final e in src.exercises) {'name': e.name, 'muscle': e.muscle, 'kind': e.cardio ? 'cardio' : null}], reuseId: _emptyId));
     if (ok) _toast('Started ${src.title}');
   }
 
@@ -118,7 +120,7 @@ class _LogScreenState extends State<LogScreen> {
   }
 
   Future<void> startTemplate(Tpl t) async {
-    final ok = await run(() => repo.startWith(t.label, [for (final e in t.exercises) {'name': e.name, 'muscle': e.muscle, 'targetSets': e.sets}]));
+    final ok = await run(() => repo.startWith(t.label, [for (final e in t.exercises) {'name': e.name, 'muscle': e.muscle, 'targetSets': e.sets}], reuseId: _emptyId));
     if (ok) _toast('Started ${t.label}');
   }
 
@@ -333,7 +335,8 @@ class _LogScreenState extends State<LogScreen> {
     final data = widget.data;
     final s = data.active;
     final children = <Widget>[];
-    if (s == null) {
+    if (s != null && s.exercises.isNotEmpty && _building) _building = false;
+    if (s == null || (s.exercises.isEmpty && !_building)) {
       children.add(LogHome(
         data: data,
         uid: widget.uid,
@@ -342,7 +345,13 @@ class _LogScreenState extends State<LogScreen> {
         onStartRoutine: startRoutine,
         onStartTemplate: startTemplate,
         onStartRepeat: startRepeat,
-        onStartBlank: () => run(() => repo.startSession()),
+        onStartBlank: () async {
+          if (data.active == null) {
+            final ok = await run(() => repo.startSession());
+            if (!ok) return;
+          }
+          if (mounted) setState(() => _building = true);
+        },
         onOpenRoutines: openRoutines,
         onOpenTemplates: openTemplates,
         onOpenAssistant: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AssistantScreen(data: widget.data))),
@@ -432,8 +441,9 @@ class _LogScreenState extends State<LogScreen> {
             child: Text('+  ADD EXERCISE', style: TextStyle(fontFamily: 'Oswald', fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: .7, color: gold)),
           ),
         ),
-        SizedBox(height: 12),
-        GestureDetector(
+        if (s.exercises.isEmpty) Center(child: TextButton(onPressed: () => setState(() => _building = false), child: Text('Cancel', style: TextStyle(color: dim)))),
+        if (s.exercises.isNotEmpty) SizedBox(height: 12),
+        if (s.exercises.isNotEmpty) GestureDetector(
           onTap: busy ? null : () => saveAsRoutine(s),
           child: CustomPaint(
             painter: DashedBorderPainter(color: line, radius: 16),
@@ -444,8 +454,8 @@ class _LogScreenState extends State<LogScreen> {
             ),
           ),
         ),
-        SizedBox(height: 22),
-        GestureDetector(
+        if (s.exercises.isNotEmpty) SizedBox(height: 22),
+        if (s.exercises.isNotEmpty) GestureDetector(
           onTap: canFinish ? () => finish(s) : null,
           child: Container(
             padding: EdgeInsets.symmetric(vertical: 17),

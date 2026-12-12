@@ -91,16 +91,16 @@ class Repo {
   }
 
   /// Starts a Coach workout: the same fields the web app writes (session.coach and exercise.coach).
-  Future<Map<String, dynamic>> startCoachPlan(String name, Map<String, dynamic> coach, List<Map<String, dynamic>> exercises) {
-    final id = newId();
-    return _mutate(id, (s) {}, create: {
-      'id': id,
+  Future<Map<String, dynamic>> startCoachPlan(String name, Map<String, dynamic> coach, List<Map<String, dynamic>> exercises, {String? reuseId}) {
+    final id = reuseId ?? newId();
+    final fields = <String, dynamic>{
       'name': name,
-      'date': isoNow(),
-      'status': 'active',
       'coach': coach,
       'exercises': [for (final e in exercises) {'id': newId(), 'sets': <dynamic>[], 'done': false, ...e}],
-    });
+    };
+    return _mutate(id, (s) {
+      if (reuseId != null) s.addAll(fields);
+    }, create: {'id': id, 'date': isoNow(), 'status': 'active', ...fields});
   }
 
   /// Changes fields inside exercise.coach (kg, skipped, sets...). A null value removes the field.
@@ -252,13 +252,10 @@ class Repo {
   }
 
   /// Starts a workout with exercises already in it (a routine or a template).
-  Future<Map<String, dynamic>> startWith(String name, List<Map<String, dynamic>> exercises) {
-    final id = newId();
-    return _mutate(id, (s) {}, create: {
-      'id': id,
+  Future<Map<String, dynamic>> startWith(String name, List<Map<String, dynamic>> exercises, {String? reuseId}) {
+    final id = reuseId ?? newId();
+    Map<String, dynamic> build() => {
       'name': name,
-      'date': isoNow(),
-      'status': 'active',
       'exercises': [
         for (final e in exercises)
           {
@@ -271,7 +268,10 @@ class Repo {
             if (e['kind'] == 'cardio') ...{'kind': 'cardio', 'cardio': <dynamic>[]},
           }
       ],
-    });
+    };
+    return _mutate(id, (s) {
+      if (reuseId != null) s.addAll(build());
+    }, create: {'id': id, 'date': isoNow(), 'status': 'active', ...build()});
   }
 
   Future<List<dynamic>> _mutateRoutines(void Function(List<dynamic> l) fn, int expectDelta) {
