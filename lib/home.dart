@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'challenge.dart';
 import 'extras.dart';
+import 'rest_day.dart';
 import 'models.dart';
 import 'templates_screen.dart';
 import 'theme.dart';
@@ -96,7 +97,7 @@ class LogHome extends StatefulWidget {
     required this.onOpenRoutines,
     required this.onOpenTemplates,
     required this.onOpenAssistant,
-    required this.onStartPlan,
+    required this.onCoach,
     required this.onToggleUnit,
   });
   final UserData data;
@@ -110,7 +111,7 @@ class LogHome extends StatefulWidget {
   final VoidCallback onOpenRoutines;
   final VoidCallback onOpenTemplates;
   final VoidCallback onOpenAssistant;
-  final void Function(String, List<Map<String, dynamic>>) onStartPlan;
+  final VoidCallback onCoach;
   final VoidCallback onToggleUnit;
   @override
   State<LogHome> createState() => _LogHomeState();
@@ -261,10 +262,12 @@ class _LogHomeState extends State<LogHome> {
     return a.first;
   }
 
+  void _openRest(bool games) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => RestDayScreen(data: widget.data, uid: widget.uid, onData: widget.onData, startOnGames: games)));
+
   void _start(_Cand c) {
     switch (c.kind) {
       case _Kind.rest:
-        showStretch(context, c.stretch);
+        _openRest(false);
       case _Kind.repeat:
         widget.onStartRepeat(c.session!);
       case _Kind.day:
@@ -399,10 +402,17 @@ class _LogHomeState extends State<LogHome> {
                 child: Container(
                   padding: EdgeInsets.symmetric(horizontal: 28, vertical: 14),
                   decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(16), boxShadow: [BoxShadow(color: gold.withOpacity(.32), blurRadius: 22, offset: Offset(0, 8))]),
-                  child: Text(c.kind == _Kind.picker ? 'CHOOSE' : (c.kind == _Kind.repeat ? 'REPEAT' : (c.kind == _Kind.rest ? 'STRETCH' : 'START')), style: TextStyle(fontFamily: 'Oswald', fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: 1.6, color: Color(0xFF1A1300))),
+                  child: Text(c.kind == _Kind.picker ? 'CHOOSE' : (c.kind == _Kind.repeat ? 'REPEAT' : (c.kind == _Kind.rest ? 'REST DAY' : 'START')), style: TextStyle(fontFamily: 'Oswald', fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: 1.6, color: Color(0xFF1A1300))),
                 ),
               ),
               SizedBox(width: 12),
+              if (c.kind == _Kind.rest) ...[
+                GestureDetector(
+                  onTap: () => _openRest(true),
+                  child: Container(padding: EdgeInsets.symmetric(horizontal: 14, vertical: 14), decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: gold.withOpacity(.6))), child: Text('PLAY A ROUND', style: TextStyle(fontFamily: 'Oswald', fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 1.1, color: gold))),
+                ),
+                SizedBox(width: 10),
+              ],
               if (cands.length > 1)
                 Flexible(
                   child: GestureDetector(
@@ -460,7 +470,7 @@ class _LogHomeState extends State<LogHome> {
         child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Expanded(
             child: GestureDetector(
-              onTap: () => showCoachPlan(context, data, widget.onStartPlan),
+              onTap: widget.onCoach,
               child: CustomPaint(
                 painter: DashedBorderPainter(color: gold.withOpacity(.5), radius: 20),
                 child: Container(
@@ -530,6 +540,14 @@ class _LogHomeState extends State<LogHome> {
           if (routineCands.length == 1) Expanded(child: SizedBox()),
         ]),
       ],
+      if (cands.every((x) => x.kind != _Kind.rest))
+        GestureDetector(
+          onTap: () => _openRest(true),
+          child: Padding(
+            padding: EdgeInsets.only(top: 16),
+            child: Center(child: Text.rich(TextSpan(children: [TextSpan(text: 'Rest day? ', style: TextStyle(fontSize: 13, color: dim)), TextSpan(text: 'Play a round', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: gold))]))),
+          ),
+        ),
       GestureDetector(
         onTap: widget.onOpenTemplates,
         child: Padding(

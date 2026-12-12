@@ -14,6 +14,7 @@ class RestTimer extends ChangeNotifier {
   Timer? _t;
 
   bool get running => _endsAt != null;
+  int get endsAtMs => _endsAt?.millisecondsSinceEpoch ?? 0;
   int get remaining {
     if (_endsAt == null) return 0;
     final ms = _endsAt!.difference(DateTime.now()).inMilliseconds;

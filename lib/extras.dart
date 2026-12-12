@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 
 import 'ex_lib.dart';
 import 'models.dart';
+import 'rest_timer.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -17,23 +19,99 @@ Widget _grab() => Padding(padding: EdgeInsets.only(top: 10, bottom: 6), child: C
 
 // ---------------------------------------------------------------- plate calculator
 
-Future<void> showPlateCalc(BuildContext context, {required String unit, double? startWeight}) => _sheet(context, _PlateCalc(unit: unit, start: startWeight));
+/// A three.js scene in a WebView (same 3D scenes as the web app). Bundled offline.
+class Stage3DCtl {
+  WebViewController? c;
+  bool ready = false;
+  final List<String> _pending = [];
+  void run(String js) {
+    if (ready && c != null) {
+      c!.runJavaScript(js);
+    } else {
+      _pending.add(js);
+    }
+  }
+
+  void _flush() {
+    ready = true;
+    for (final j in _pending) {
+      c?.runJavaScript(j);
+    }
+    _pending.clear();
+  }
+}
+
+class Stage3D extends StatefulWidget {
+  Stage3D({super.key, required this.mode, required this.ctl});
+  final String mode; // 'plate' or 'glass'
+  final Stage3DCtl ctl;
+  @override
+  State<Stage3D> createState() => _Stage3DState();
+}
+
+class _Stage3DState extends State<Stage3D> {
+  late final WebViewController c;
+  @override
+  void initState() {
+    super.initState();
+    c = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setBackgroundColor(Color(0x00000000))
+      ..setNavigationDelegate(NavigationDelegate(onPageFinished: (_) {
+        c.runJavaScript("SF.init('${widget.mode}')");
+        widget.ctl._flush();
+      }))
+      ..loadFlutterAsset('assets/web/stage3d.html');
+    widget.ctl.c = c;
+  }
+
+  @override
+  void dispose() {
+    widget.ctl.ready = false;
+    widget.ctl.c = null;
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => WebViewWidget(controller: c);
+}
+
+/// "Use this weight" from the plate calculator is sent here; the open add-set box picks it up.
+class PlateBus {
+  static final ValueNotifier<double?> pick = ValueNotifier(null);
+}
+
+Future<void> showPlateCalc(BuildContext context, {required String unit, double? startWeight, bool canUse = false}) => showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: panel,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (_) => _PlateCalc(unit: unit, start: startWeight, canUse: canUse),
+    );
 
 class _PlateCalc extends StatefulWidget {
-  _PlateCalc({required this.unit, this.start});
+  _PlateCalc({required this.unit, this.start, this.canUse = false});
   final String unit;
   final double? start;
+  final bool canUse;
   @override
   State<_PlateCalc> createState() => _PlateCalcState();
 }
+
+// [weight, colour, radius, thickness]  same plates as the web app
+const _plKg = [[25.0, 0xc9403a, 0.46, 0.075], [20.0, 0x2f6fd0, 0.46, 0.07], [15.0, 0xe5b92e, 0.40, 0.06], [10.0, 0x2e9e5b, 0.34, 0.05], [5.0, 0xe9e6df, 0.26, 0.04], [2.5, 0xc9403a, 0.20, 0.03], [1.25, 0xaab2ba, 0.16, 0.022]];
+const _plLb = [[45.0, 0x2f6fd0, 0.46, 0.075], [35.0, 0xe5b92e, 0.41, 0.062], [25.0, 0x2e9e5b, 0.35, 0.052], [10.0, 0xe9e6df, 0.27, 0.04], [5.0, 0xc9403a, 0.21, 0.03], [2.5, 0xaab2ba, 0.16, 0.022]];
 
 class _PlateCalcState extends State<_PlateCalc> {
   late final bool lb = widget.unit == 'lb';
   late double bar = lb ? 45 : 20;
   late double step = lb ? 5 : 2.5;
   late double target;
+  final stage = Stage3DCtl();
+  List<List<double>> per = [];
+  double left = 0;
 
-  List<double> get plates => lb ? [45, 35, 25, 10, 5, 2.5] : [25, 20, 15, 10, 5, 2.5, 1.25];
+  List<List<double>> get list => lb ? _plLb : _plKg;
   List<double> get bars => lb ? [45, 35] : [20, 15, 10];
 
   @override
@@ -42,28 +120,32 @@ class _PlateCalcState extends State<_PlateCalc> {
     var t = widget.start ?? 0;
     if (t < bar) t = bar + (lb ? 90 : 40);
     target = (t / step).round() * step;
+    _compute();
   }
 
   String _n(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();
 
-  Color _col(double p) {
-    final i = plates.indexOf(p);
-    const c = [Color(0xFFD94B4B), Color(0xFF3B7DD8), Color(0xFFE3B93B), Color(0xFF3FA66B), Color(0xFFE9E6DF), Color(0xFF9AA0A8), Color(0xFF6C727B)];
-    return c[i < 0 ? 0 : i % c.length];
+  void _compute() {
+    var rest = (target - bar) / 2;
+    final res = <List<double>>[];
+    for (final p in list) {
+      while (rest >= p[0] - 1e-6 && res.length < 12) {
+        res.add(p);
+        rest -= p[0];
+      }
+    }
+    per = res;
+    left = (rest * 2 * 100).round() / 100;
+    stage.run('SF.setPlates(${per.map((p) => '[${p[2]},${p[3]},${p[1].toInt()}]').toList()})');
   }
+
+  void _set(void Function() f) => setState(() {
+        f();
+        _compute();
+      });
 
   @override
   Widget build(BuildContext context) {
-    var rest = (target - bar) / 2;
-    if (rest < 0) rest = 0;
-    final per = <double>[];
-    for (final p in plates) {
-      while (rest + .0001 >= p) {
-        per.add(p);
-        rest -= p;
-      }
-    }
-    final left = rest * 2;
     final u = widget.unit.toUpperCase();
     return SafeArea(
       child: Padding(
@@ -71,42 +153,56 @@ class _PlateCalcState extends State<_PlateCalc> {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Center(child: _grab()),
           Text('PLATE CALCULATOR', style: TextStyle(fontFamily: 'Oswald', fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: 1.6, color: txt)),
-          SizedBox(height: 14),
-          SizedBox(height: 110, width: double.infinity, child: CustomPaint(painter: _BarPainter(per, _col, bar: panel3, line: dim))),
-          SizedBox(height: 10),
+          SizedBox(height: 6),
+          SizedBox(height: 210, width: double.infinity, child: Stage3D(mode: 'plate', ctl: stage)),
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            _round(Icons.remove, () => setState(() => target = (target - step).clamp(bar, 1000).toDouble())),
+            _round(Icons.remove, () => _set(() => target = (target - step).clamp(bar, 1000).toDouble())),
             SizedBox(width: 18),
             Column(children: [
               Text(_n(target), style: TextStyle(fontFamily: 'Oswald', fontSize: 40, fontWeight: FontWeight.w700, color: gold, height: 1)),
               Text(u, style: TextStyle(fontFamily: 'JBMono', fontSize: 11, color: dim)),
             ]),
             SizedBox(width: 18),
-            _round(Icons.add, () => setState(() => target += step)),
+            _round(Icons.add, () => _set(() => target += step)),
           ]),
-          SizedBox(height: 14),
-          Text(per.isEmpty ? 'Just the bar' : 'Each side: ${per.map(_n).join(' + ')}', textAlign: TextAlign.center, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: txt)),
-          if (left > .01) Padding(padding: EdgeInsets.only(top: 4), child: Text('${_n(left)} $u can’t be loaded with these plates', style: TextStyle(fontSize: 12, color: dim))),
-          SizedBox(height: 14),
-          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Text('Bar', style: TextStyle(color: dim, fontSize: 13)),
-            SizedBox(width: 10),
-            for (final b in bars)
-              Padding(
-                padding: EdgeInsets.only(right: 8),
-                child: GestureDetector(
-                  onTap: () => setState(() {
-                    bar = b;
-                    if (target < bar) target = bar;
-                  }),
-                  child: Container(
-                    padding: EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                    decoration: BoxDecoration(color: bar == b ? gold : panel2, borderRadius: BorderRadius.circular(99), border: Border.all(color: bar == b ? gold : line)),
-                    child: Text('${_n(b)} $u', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: bar == b ? ink : dim)),
-                  ),
+          SizedBox(height: 12),
+          GestureDetector(
+            onTap: () => _set(() {
+              final i = bars.indexOf(bar);
+              bar = bars[(i + 1) % bars.length];
+              if (target < bar) target = bar;
+            }),
+            child: Text('PER SIDE · BAR ${_n(bar)} $u ↻', style: TextStyle(fontFamily: 'JBMono', fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: dim)),
+          ),
+          SizedBox(height: 8),
+          if (per.isEmpty)
+            Text('Just the bar', style: TextStyle(color: dim))
+          else
+            Wrap(spacing: 6, runSpacing: 6, alignment: WrapAlignment.center, children: [
+              for (final p in per)
+                Container(
+                  padding: EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(color: Color(0xFF000000 | p[1].toInt()), borderRadius: BorderRadius.circular(8)),
+                  child: Text(_n(p[0]), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: (p[1].toInt() == 0xe9e6df || p[1].toInt() == 0xe5b92e || p[1].toInt() == 0xaab2ba) ? Color(0xFF14161A) : Colors.white)),
                 ),
+            ]),
+          if (left > .001) Padding(padding: EdgeInsets.only(top: 6), child: Text('Closest load — ${_n(left)} ${widget.unit} short with these plates', style: TextStyle(fontSize: 12, color: dim))),
+          if (widget.canUse) ...[
+            SizedBox(height: 12),
+            GestureDetector(
+              onTap: () {
+                PlateBus.pick.value = target;
+                Navigator.pop(context);
+              },
+              child: Container(
+                width: double.infinity,
+                padding: EdgeInsets.symmetric(vertical: 14),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(14)),
+                child: Text('USE THIS WEIGHT', style: TextStyle(fontFamily: 'Oswald', fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 1.4, color: ink)),
               ),
-          ]),
+            ),
+          ],
         ]),
       ),
     );
@@ -118,32 +214,72 @@ class _PlateCalcState extends State<_PlateCalc> {
       );
 }
 
-class _BarPainter extends CustomPainter {
-  _BarPainter(this.plates, this.col, {required this.bar, required this.line});
-  final List<double> plates;
-  final Color Function(double) col;
-  final Color bar;
-  final Color line;
+/// Full-screen 3D hourglass for the rest timer.
+Future<void> showHourglass(BuildContext context, RestTimer timer) => showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: panel,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (_) => _Hourglass(timer: timer),
+    );
+
+class _Hourglass extends StatefulWidget {
+  _Hourglass({required this.timer});
+  final RestTimer timer;
   @override
-  void paint(Canvas c, Size s) {
-    final cy = s.height / 2;
-    final shaft = Paint()..color = line.withOpacity(.55);
-    c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(0, cy - 4, s.width, 8), Radius.circular(4)), shaft);
-    // sleeve end on the right side
-    var x = s.width * .30;
-    c.drawRect(Rect.fromLTWH(x - 8, cy - 14, 6, 28), Paint()..color = line);
-    for (final p in plates) {
-      final h = (36 + p * 1.6).clamp(40, 100).toDouble();
-      final w = (10 + p * .22).clamp(10, 18).toDouble();
-      final r = RRect.fromRectAndRadius(Rect.fromLTWH(x, cy - h / 2, w, h), Radius.circular(3));
-      c.drawRRect(r, Paint()..color = col(p));
-      c.drawRRect(r, Paint()..style = PaintingStyle.stroke..strokeWidth = 1..color = Color(0x55000000));
-      x += w + 3;
+  State<_Hourglass> createState() => _HourglassState();
+}
+
+class _HourglassState extends State<_Hourglass> {
+  final stage = Stage3DCtl();
+  @override
+  void initState() {
+    super.initState();
+    widget.timer.addListener(_changed);
+    _push();
+  }
+
+  void _push() => stage.run('SF.setTimer(${widget.timer.endsAtMs}, ${widget.timer.total * 1000})');
+
+  void _changed() {
+    if (!widget.timer.running) {
+      if (mounted) Navigator.of(context).maybePop();
+      return;
     }
+    _push();
+    if (mounted) setState(() {});
   }
 
   @override
-  bool shouldRepaint(covariant _BarPainter o) => true;
+  void dispose() {
+    widget.timer.removeListener(_changed);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.timer;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(18, 0, 18, 18),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Center(child: _grab()),
+          Text('RESTING', style: TextStyle(fontFamily: 'JBMono', fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 2, color: gold)),
+          SizedBox(height: 4),
+          SizedBox(height: 280, width: double.infinity, child: Stage3D(mode: 'glass', ctl: stage)),
+          Text(fmtMMSS(t.remaining), style: TextStyle(fontFamily: 'JBMono', fontSize: 40, fontWeight: FontWeight.w700, color: txt)),
+          SizedBox(height: 12),
+          Row(children: [
+            Expanded(child: OutlinedButton(onPressed: () => t.add(-15), style: OutlinedButton.styleFrom(minimumSize: Size.fromHeight(48), side: BorderSide(color: line), foregroundColor: txt), child: Text('− 15s'))),
+            SizedBox(width: 8),
+            Expanded(child: OutlinedButton(onPressed: () => t.add(15), style: OutlinedButton.styleFrom(minimumSize: Size.fromHeight(48), side: BorderSide(color: line), foregroundColor: txt), child: Text('+ 15s'))),
+            SizedBox(width: 8),
+            Expanded(child: FilledButton(onPressed: t.stop, style: FilledButton.styleFrom(minimumSize: Size.fromHeight(48), backgroundColor: gold, foregroundColor: ink), child: Text('Skip', style: TextStyle(fontWeight: FontWeight.w800)))),
+          ]),
+        ]),
+      ),
+    );
+  }
 }
 
 // ---------------------------------------------------------------- stretch
@@ -176,222 +312,15 @@ Future<void> showStretch(BuildContext context, String key) => _sheet(
       ),
     );
 
-// ---------------------------------------------------------------- coach
-
-const _focusMuscles = {
-  'Push': ['Chest', 'Shoulders', 'Triceps'],
-  'Pull': ['Back', 'Biceps'],
-  'Legs': ['Quads', 'Hamstrings', 'Glutes', 'Calves'],
-  'Upper': ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps'],
-  'Full body': ['Quads', 'Chest', 'Back', 'Shoulders', 'Hamstrings', 'Abs'],
-};
-
-/// Plan from your own history first (what you log most), then the library. Local only, no AI.
-List<Map<String, dynamic>> coachBuild(UserData data, String focus, String energy, int minutes) {
-  final muscles = _focusMuscles[focus]!;
-  final n = minutes <= 30 ? 4 : (minutes <= 45 ? 5 : 7);
-  final sets = energy == 'Low' ? 2 : (energy == 'High' ? 4 : 3);
-  final freq = <String, int>{};
-  final mus = <String, String>{};
-  for (final s in data.done) {
-    for (final e in s.exercises) {
-      if (e.cardio || e.sets.isEmpty) continue;
-      freq[e.name] = (freq[e.name] ?? 0) + 1;
-      mus[e.name] = e.muscle;
-    }
-  }
-  List<LibEx> pool(String m) {
-    final hist = freq.keys.where((k) => mus[k] == m).toList()..sort((a, b) => freq[b]!.compareTo(freq[a]!));
-    final lib = ExLib.all.where((e) => e.muscle == m).toList();
-    const order = ['Barbell', 'Dumbbell', 'Machine', 'Cable', 'Smith Machine', 'EZ-Bar', 'Kettlebell', 'Bodyweight', 'Other'];
-    lib.sort((a, b) => order.indexOf(a.equipment).compareTo(order.indexOf(b.equipment)));
-    return [for (final h in hist) LibEx(h, m, ''), ...lib];
-  }
-
-  final pools = {for (final m in muscles) m: pool(m)};
-  final chosen = <LibEx>[];
-  var guard = 0;
-  while (chosen.length < n && guard++ < 60) {
-    var added = false;
-    for (final m in muscles) {
-      if (chosen.length >= n) break;
-      final p = pools[m]!;
-      while (p.isNotEmpty && chosen.any((c) => c.name == p.first.name)) {
-        p.removeAt(0);
-      }
-      if (p.isEmpty) continue;
-      chosen.add(p.removeAt(0));
-      added = true;
-    }
-    if (!added) break;
-  }
-  return [for (final c in chosen) {'name': c.name, 'muscle': c.muscle, 'targetSets': sets}];
-}
-
-String coachSuggestFocus(UserData data) {
-  final last = <String, DateTime>{};
-  for (final s in data.done) {
-    if (s.when == null) continue;
-    for (final e in s.exercises) {
-      if (e.sets.isEmpty) continue;
-      for (final f in ['Push', 'Pull', 'Legs']) {
-        if (_focusMuscles[f]!.contains(e.muscle) && (last[f] == null || s.when!.isAfter(last[f]!))) last[f] = s.when!;
-      }
-    }
-  }
-  var best = 'Push';
-  DateTime? bt;
-  for (final f in ['Push', 'Pull', 'Legs']) {
-    final t = last[f];
-    if (t == null) return f;
-    if (bt == null || t.isBefore(bt)) {
-      bt = t;
-      best = f;
-    }
-  }
-  return best;
-}
-
-Future<void> showCoachPlan(BuildContext context, UserData data, void Function(String title, List<Map<String, dynamic>> exercises) onStart) =>
-    _sheet(context, _CoachPlan(data: data, onStart: onStart));
-
-class _CoachPlan extends StatefulWidget {
-  _CoachPlan({required this.data, required this.onStart});
-  final UserData data;
-  final void Function(String, List<Map<String, dynamic>>) onStart;
-  @override
-  State<_CoachPlan> createState() => _CoachPlanState();
-}
-
-class _CoachPlanState extends State<_CoachPlan> {
-  late String focus = coachSuggestFocus(widget.data);
-  String energy = 'Normal';
-  int minutes = 45;
-
-  Widget _row(String label, List<String> items, String sel, void Function(String) f) => Padding(
-        padding: EdgeInsets.only(top: 14),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(label, style: TextStyle(fontFamily: 'JBMono', fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1.2, color: faint)),
-          SizedBox(height: 8),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final i in items)
-              GestureDetector(
-                onTap: () => setState(() => f(i)),
-                child: Container(
-                  padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  decoration: BoxDecoration(color: sel == i ? gold : panel2, borderRadius: BorderRadius.circular(99), border: Border.all(color: sel == i ? gold : line)),
-                  child: Text(i, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: sel == i ? ink : dim)),
-                ),
-              ),
-          ]),
-        ]),
-      );
-
-  @override
-  Widget build(BuildContext context) {
-    final plan = coachBuild(widget.data, focus, energy, minutes);
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(18, 0, 18, 18),
-        child: SingleChildScrollView(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Center(child: _grab()),
-            Row(children: [
-              Container(width: 34, height: 34, alignment: Alignment.center, decoration: BoxDecoration(shape: BoxShape.circle, color: gold), child: Text('✦', style: TextStyle(fontSize: 17, color: ink))),
-              SizedBox(width: 10),
-              Text('COACH PLAN', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: 1.5, color: txt)),
-            ]),
-            Padding(padding: EdgeInsets.only(top: 6), child: Text('Tell me how you feel. I build today’s workout from what you already log.', style: TextStyle(fontSize: 13, color: dim, height: 1.35))),
-            _row('TRAIN', _focusMuscles.keys.toList(), focus, (v) => focus = v),
-            _row('ENERGY', ['Low', 'Normal', 'High'], energy, (v) => energy = v),
-            _row('TIME', ['30 min', '45 min', '60 min'], '$minutes min', (v) => minutes = int.parse(v.split(' ').first)),
-            SizedBox(height: 16),
-            Container(
-              padding: EdgeInsets.all(12),
-              decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(14)),
-              child: Column(children: [
-                for (final e in plan)
-                  Padding(
-                    padding: EdgeInsets.symmetric(vertical: 4),
-                    child: Row(children: [
-                      Expanded(child: Text(e['name'] as String, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: txt))),
-                      Text('${e['targetSets']} sets', style: TextStyle(fontFamily: 'JBMono', fontSize: 11, color: dim)),
-                    ]),
-                  ),
-                if (plan.isEmpty) Text('No exercises found.', style: TextStyle(color: dim)),
-              ]),
-            ),
-            SizedBox(height: 16),
-            GestureDetector(
-              onTap: plan.isEmpty
-                  ? null
-                  : () {
-                      Navigator.pop(context);
-                      widget.onStart('$focus · Coach', plan);
-                    },
-              child: Container(
-                padding: EdgeInsets.symmetric(vertical: 15),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(16)),
-                child: Text('START THIS WORKOUT', style: TextStyle(fontFamily: 'Oswald', fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: 1.6, color: ink)),
-              ),
-            ),
-          ]),
-        ),
-      ),
-    );
-  }
-}
-
-/// During a workout: what to aim for on each exercise today.
-Future<void> showCoachTips(BuildContext context, UserData data, WorkoutSession s) => _sheet(
-      context,
-      SafeArea(
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(18, 0, 18, 18),
-          child: SingleChildScrollView(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Center(child: _grab()),
-              Text('✦ COACH', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: 1.5, color: txt)),
-              SizedBox(height: 4),
-              Text('What to aim for today, based on your last session.', style: TextStyle(fontSize: 13, color: dim)),
-              SizedBox(height: 10),
-              for (final e in s.exercises.where((e) => !e.cardio))
-                Container(
-                  margin: EdgeInsets.only(top: 8),
-                  padding: EdgeInsets.all(12),
-                  decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(14)),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(e.name, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: txt)),
-                    SizedBox(height: 3),
-                    Text(_tip(data, e), style: TextStyle(fontSize: 13, color: dim, height: 1.35)),
-                  ]),
-                ),
-            ]),
-          ),
-        ),
-      ),
-    );
-
-String _tip(UserData data, Exercise e) {
-  final r = data.repRange;
-  final n = e.target ?? 3;
-  final lb = data.lastBestFor(e.name);
-  if (lb == null) return 'First time. $n sets of ${r.$1}–${r.$2} reps. Start light and focus on form.';
-  final inc = data.unit == 'lb' ? 5 / 2.2046226 : 2.5;
-  if (lb.reps >= r.$2) return '$n sets of ${r.$1}–${r.$2}. You hit ${lb.reps} reps at ${data.w(lb.kg)} ${data.unit}. Try ${data.w(lb.kg + inc)} ${data.unit} today.';
-  return '$n sets of ${r.$1}–${r.$2}. Last best ${data.w(lb.kg)} ${data.unit} × ${lb.reps}. Same weight, aim for ${lb.reps + 1} reps.';
-}
-
-
 /// Small barbell icon button that opens the plate calculator.
 class PlateButton extends StatelessWidget {
-  PlateButton({super.key, required this.unit, this.start});
+  PlateButton({super.key, required this.unit, this.start, this.canUse = false});
   final String unit;
   final double? start;
+  final bool canUse;
   @override
   Widget build(BuildContext context) => GestureDetector(
-        onTap: () => showPlateCalc(context, unit: unit, startWeight: start),
+        onTap: () => showPlateCalc(context, unit: unit, startWeight: start, canUse: canUse),
         child: Container(
           width: 32,
           height: 32,

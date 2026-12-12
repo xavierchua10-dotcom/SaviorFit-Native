@@ -48,6 +48,7 @@ class Exercise {
     this.cardioCount = 0,
     this.warmups = const [],
     this.cardioList = const [],
+    this.coach,
   });
   final List<SetEntry> warmups;
   final List<CardioEntry> cardioList;
@@ -58,6 +59,7 @@ class Exercise {
   final List<SetEntry> sets;
   final bool cardio;
   final int cardioCount;
+  final Map<String, dynamic>? coach; // Coach plan fields saved by the web app (sets, reps, kg, tag...)
   bool get done => !cardio && target != null && target! > 0 && sets.length >= target!;
 
   static Exercise fromMap(Map m) {
@@ -76,6 +78,7 @@ class Exercise {
         for (final s in ((m['warmups'] is List) ? m['warmups'] as List : const []))
           if (s is Map) SetEntry.fromMap(s)
       ],
+      coach: m['coach'] is Map ? Map<String, dynamic>.from((m['coach'] as Map).map((k, v) => MapEntry('$k', v))) : null,
       cardio: isCardio,
       cardioCount: (m['cardio'] is List) ? (m['cardio'] as List).length : 0,
       cardioList: [
@@ -87,7 +90,8 @@ class Exercise {
 }
 
 class WorkoutSession {
-  WorkoutSession({required this.id, required this.name, required this.when, required this.active, required this.exercises});
+  WorkoutSession({required this.id, required this.name, required this.when, required this.active, required this.exercises, this.coach});
+  final Map<String, dynamic>? coach;
   final String id;
   final String name;
   final DateTime? when;
@@ -107,6 +111,7 @@ class WorkoutSession {
       when: DateTime.tryParse('${m['finishedAt'] ?? m['date'] ?? ''}')?.toLocal(),
       active: m['status'] == 'active',
       exercises: [for (final e in exs) if (e is Map) Exercise.fromMap(e)],
+      coach: m['coach'] is Map ? Map<String, dynamic>.from((m['coach'] as Map).map((k, v) => MapEntry('$k', v))) : null,
     );
   }
 }
@@ -152,6 +157,8 @@ class UserData {
     this.restAuto = false,
     this.goal = 'hypertrophy',
     this.challenge = const {},
+    this.rawSettings = const {},
+    this.rawDoc = const {},
     this.weekGoal,
     this.restSound = true,
     this.restVibrate = true,
@@ -163,6 +170,8 @@ class UserData {
   final int? weekGoal; // settings.trainingDaysPerWeek
   final String goal;
   final Map<String, dynamic> challenge; // settings.challenge from the web app
+  final Map<String, dynamic> rawSettings; // every settings.* field, as saved by the web app
+  final Map<String, dynamic> rawDoc; // top-level user doc fields (subscription, trial dates...)
   final String unit; // 'kg' or 'lb'
   final String tier;
   final String email;
@@ -171,7 +180,7 @@ class UserData {
   final int restSeconds;
   final bool restAuto;
 
-  UserData copyWith({String? unit, List<WorkoutSession>? sessions, List<Routine>? routines, int? restSeconds, bool? restAuto, Map<String, dynamic>? challenge, bool? restSound, bool? restVibrate, bool? haptic}) => UserData(
+  UserData copyWith({String? unit, List<WorkoutSession>? sessions, List<Routine>? routines, int? restSeconds, bool? restAuto, Map<String, dynamic>? challenge, bool? restSound, bool? restVibrate, bool? haptic, Map<String, dynamic>? settingsPatch, Map<String, dynamic>? docPatch}) => UserData(
         unit: unit ?? this.unit,
         tier: tier,
         email: email,
@@ -181,6 +190,8 @@ class UserData {
         restAuto: restAuto ?? this.restAuto,
         goal: goal,
         challenge: challenge ?? this.challenge,
+        rawSettings: settingsPatch == null ? rawSettings : {...rawSettings, ...settingsPatch},
+        rawDoc: docPatch == null ? rawDoc : {...rawDoc, ...docPatch},
         weekGoal: weekGoal,
         restSound: restSound ?? this.restSound,
         restVibrate: restVibrate ?? this.restVibrate,
@@ -353,5 +364,7 @@ Future<UserData> loadUserData(String uid, String email) async {
     goal: '${settings['goal'] ?? 'hypertrophy'}',
     weekGoal: settings['trainingDaysPerWeek'] is num ? (settings['trainingDaysPerWeek'] as num).toInt() : null,
     challenge: settings['challenge'] is Map ? Map<String, dynamic>.from((settings['challenge'] as Map).map((k, v) => MapEntry('$k', v))) : const {},
+    rawSettings: Map<String, dynamic>.from(settings.map((k, v) => MapEntry('$k', v))),
+    rawDoc: {for (final e in data.entries) if (e.key != 'sessions' && e.key != 'settings') '${e.key}': e.value},
   );
 }

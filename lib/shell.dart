@@ -8,6 +8,10 @@ import 'log_screen.dart';
 import 'models.dart';
 import 'profile_screen.dart';
 import 'progress_screen.dart';
+import 'extras.dart';
+import 'login_screen.dart';
+import 'pro.dart';
+import 'tour.dart';
 import 'rest_timer.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -59,12 +63,15 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
       }
     });
     reload();
+    tourSeen().then((seen) {
+      if (!seen && mounted) WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) showTour(context); });
+    });
   }
 
   Future<void> reload() async {
     if (data == null) setState(() => loading = true);
     try {
-      final d = await loadUserData(widget.user.uid, widget.user.email ?? '');
+      final d = await loadUserData(widget.user.uid, FirebaseAuth.instance.currentUser?.email ?? widget.user.email ?? '');
       if (!mounted) return;
       setState(() {
         data = d;
@@ -88,6 +95,19 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
   }
 
   void setData(UserData d) => setState(() => data = d);
+
+  Future<void> _openPricing(UserData cur) async {
+    final r = await openPricing(context, cur, widget.user.uid, setData, reload);
+    if (r == 'signup' && mounted) _linkGuest();
+  }
+
+  Future<void> _linkGuest() async {
+    final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => LoginScreen(linking: true)));
+    if (ok == true) {
+      await FirebaseAuth.instance.currentUser?.reload();
+      await reload();
+    }
+  }
 
   static const _tabs = [
     ['LOG', svgTabLog],
@@ -127,6 +147,19 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
           timer.vibrate = cur.restVibrate;
           return Column(children: [
             _topBar(context, cur),
+            if (cur.isGuest)
+              GestureDetector(
+                onTap: _linkGuest,
+                child: Container(
+                  width: double.infinity,
+                  padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  color: gold.withOpacity(.14),
+                  child: Row(children: [
+                    Expanded(child: Text('Guest mode. Sign up free to sync and keep your workouts.', style: TextStyle(fontSize: 12.5, color: txt, fontWeight: FontWeight.w600))),
+                    Text('SIGN UP', style: TextStyle(fontFamily: 'Oswald', fontSize: 12.5, fontWeight: FontWeight.w700, letterSpacing: 1, color: gold)),
+                  ]),
+                ),
+              ),
             Expanded(
               child: Stack(children: [
                 ClipRect(
@@ -137,7 +170,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                       child: IndexedStack(index: shown, children: [
                         LogScreen(data: cur, uid: widget.user.uid, onData: setData, onReload: reload, timer: timer),
                         HistoryScreen(data: cur),
-                        InsightScreen(data: cur),
+                        InsightScreen(data: cur, uid: widget.user.uid, onData: setData),
                         ProgressScreen(data: cur, onStart: () => go(0)),
                         ProfileScreen(data: cur, uid: widget.user.uid, onData: setData, onReload: reload),
                       ]),
@@ -188,7 +221,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
   }
 
   Widget _topBar(BuildContext context, UserData cur) {
-    final isPro = cur.tier.toLowerCase().contains('pro');
+    final isPro = cur.isPro;
     void note(String m) {
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
@@ -202,7 +235,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
           Image.asset('assets/logo-mark.png', height: 46, errorBuilder: (_, __, ___) => SizedBox(height: 46)),
           SizedBox(width: 12),
           GestureDetector(
-            onTap: () => note(isPro ? 'You are on Pro.' : 'Plans and upgrades are in the web app for now.'),
+            onTap: () => _openPricing(cur),
             child: Container(
               height: 24,
               constraints: BoxConstraints(minWidth: 36),
@@ -334,9 +367,14 @@ class RestPill extends StatelessWidget {
           padding: EdgeInsets.fromLTRB(16, 6, 6, 6),
           decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(26), border: Border.all(color: gold.withOpacity(.6))),
           child: Row(children: [
-            Icon(Icons.timer_outlined, color: gold, size: 20),
-            SizedBox(width: 10),
-            Text('${r ~/ 60}:${(r % 60).toString().padLeft(2, '0')}', style: TextStyle(fontFamily: 'JBMono', fontWeight: FontWeight.w700, fontSize: 20, color: gold)),
+            GestureDetector(
+              onTap: () => showHourglass(context, timer),
+              child: Row(children: [
+                Icon(Icons.hourglass_bottom, color: gold, size: 20),
+                SizedBox(width: 10),
+                Text('${r ~/ 60}:${(r % 60).toString().padLeft(2, '0')}', style: TextStyle(fontFamily: 'JBMono', fontWeight: FontWeight.w700, fontSize: 20, color: gold)),
+              ]),
+            ),
             Spacer(),
             TextButton(onPressed: () => timer.add(15), child: Text('+15s', style: TextStyle(color: txt, fontWeight: FontWeight.w700))),
             TextButton(onPressed: timer.stop, child: Text('Skip', style: TextStyle(color: dim, fontWeight: FontWeight.w700))),

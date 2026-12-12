@@ -1,10 +1,68 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import 'pro.dart';
 import 'theme.dart';
 
+/// Makes the users/{uid} doc once for a brand new account (same fields as the web app).
+Future<void> ensureUserDoc(User u) async {
+  try {
+    final ref = FirebaseFirestore.instance.collection('users').doc(u.uid);
+    final snap = await ref.get();
+    if (snap.exists) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final isDev = (u.email ?? '').trim().toLowerCase() == devEmail;
+    await ref.set({
+      'email': u.email ?? '',
+      'tier': 'basic',
+      'isDev': isDev,
+      'trialStartDate': null,
+      'trialEndDate': null,
+      'subscription': {'status': isDev ? 'dev' : 'none', 'plan': null, 'currentPeriodEnd': null, 'startedAt': null},
+      'progressAccess': {},
+      'createdAt': now,
+      'updatedAt': now,
+    }, SetOptions(merge: true));
+  } catch (_) {}
+}
+
+String authMsg(Object e) {
+  if (e is FirebaseAuthException) {
+    switch (e.code) {
+      case 'invalid-credential':
+      case 'wrong-password':
+      case 'user-not-found':
+        return 'Wrong email or password.';
+      case 'email-already-in-use':
+        return 'That email already has an account. Log in instead.';
+      case 'weak-password':
+        return 'Use a password with at least 6 characters.';
+      case 'invalid-email':
+        return 'That email does not look right.';
+      case 'network-request-failed':
+        return 'No internet. Try again.';
+      case 'too-many-requests':
+        return 'Too many tries. Wait a bit and try again.';
+      case 'admin-restricted-operation':
+      case 'operation-not-allowed':
+        return 'This sign-in is not turned on yet in Firebase.';
+      case 'credential-already-in-use':
+        return 'That account already exists. Log in with it instead.';
+      case 'canceled':
+      case 'web-context-canceled':
+        return 'Cancelled.';
+      default:
+        return 'Could not continue (${e.code}).';
+    }
+  }
+  return 'Could not continue: $e';
+}
+
 class LoginScreen extends StatefulWidget {
-  LoginScreen({super.key});
+  /// linking: true = a guest is turning into a real account (keeps the guest data).
+  LoginScreen({super.key, this.linking = false});
+  final bool linking;
   @override
   State<LoginScreen> createState() => _LoginScreenState();
 }
@@ -12,25 +70,78 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final email = TextEditingController();
   final pass = TextEditingController();
-  bool busy = false;
-  String? error;
+  final pass2 = TextEditingController();
+  bool busy = false, signup = false, forgot = false;
+  String? error, info;
 
-  Future<void> signIn() async {
+  @override
+  void initState() {
+    super.initState();
+    signup = widget.linking;
+  }
+
+  Future<void> _run(Future<void> Function() f) async {
     setState(() {
       busy = true;
       error = null;
+      info = null;
     });
     try {
-      await FirebaseAuth.instance.signInWithEmailAndPassword(email: email.text.trim(), password: pass.text);
-    } on FirebaseAuthException catch (e) {
-      setState(() => error = e.code == 'invalid-credential' || e.code == 'wrong-password' || e.code == 'user-not-found'
-          ? 'Wrong email or password.'
-          : 'Could not sign in (${e.code}).');
+      await f();
     } catch (e) {
-      setState(() => error = 'Could not sign in: $e');
+      if (mounted) setState(() => error = authMsg(e));
     }
     if (mounted) setState(() => busy = false);
   }
+
+  Future<void> _submit() => _run(() async {
+        final a = FirebaseAuth.instance;
+        final em = email.text.trim();
+        if (forgot) {
+          if (em.isEmpty) throw FirebaseAuthException(code: 'invalid-email');
+          await a.sendPasswordResetEmail(email: em);
+          setState(() => info = 'Reset email sent. Check your inbox.');
+          return;
+        }
+        if (signup) {
+          if (pass.text != pass2.text) {
+            setState(() => error = 'The two passwords are different.');
+            return;
+          }
+          User u;
+          final cur = a.currentUser;
+          if (widget.linking && cur != null && cur.isAnonymous) {
+            u = (await cur.linkWithCredential(EmailAuthProvider.credential(email: em, password: pass.text))).user!;
+          } else {
+            u = (await a.createUserWithEmailAndPassword(email: em, password: pass.text)).user!;
+          }
+          try {
+            await u.sendEmailVerification();
+          } catch (_) {}
+          await ensureUserDoc(u);
+          if (widget.linking && mounted) Navigator.of(context).pop(true);
+        } else {
+          await a.signInWithEmailAndPassword(email: em, password: pass.text);
+          if (widget.linking && mounted) Navigator.of(context).pop(true);
+        }
+      });
+
+  Future<void> _google() => _run(() async {
+        final a = FirebaseAuth.instance;
+        final cur = a.currentUser;
+        UserCredential cred;
+        if (widget.linking && cur != null && cur.isAnonymous) {
+          cred = await cur.linkWithProvider(GoogleAuthProvider());
+        } else {
+          cred = await a.signInWithProvider(GoogleAuthProvider());
+        }
+        if (cred.user != null) await ensureUserDoc(cred.user!);
+        if (widget.linking && mounted) Navigator.of(context).pop(true);
+      });
+
+  Future<void> _guest() => _run(() async {
+        await FirebaseAuth.instance.signInAnonymously();
+      });
 
   InputDecoration _dec(String hint) => InputDecoration(
         hintText: hint,
@@ -41,41 +152,71 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final title = forgot ? 'Reset password' : (signup ? 'Create account' : 'Log in');
     return Scaffold(
+      backgroundColor: bg,
+      appBar: widget.linking ? AppBar(backgroundColor: bg, elevation: 0, leading: IconButton(icon: Icon(Icons.close, color: txt), onPressed: () => Navigator.pop(context))) : null,
       body: Container(
-        decoration: BoxDecoration(
-          gradient: RadialGradient(center: Alignment(0, -0.6), radius: 1.1, colors: [Color(0x40F2B134), Color(0x00F2B134)]),
-        ),
+        decoration: BoxDecoration(gradient: RadialGradient(center: Alignment(0, -0.6), radius: 1.1, colors: [Color(0x40F2B134), Color(0x00F2B134)])),
         child: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: EdgeInsets.all(24),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Image.asset('assets/logo-mark.png', height: 84, errorBuilder: (_, __, ___) => SizedBox.shrink()),
-              SizedBox(height: 12),
-              Text('SAVIORFIT', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Oswald', fontSize: 32, fontWeight: FontWeight.w700, letterSpacing: 3, color: gold)),
-              SizedBox(height: 4),
-              Text('Native test', textAlign: TextAlign.center, style: TextStyle(color: dim)),
-              SizedBox(height: 28),
-              TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: _dec('Email')),
-              SizedBox(height: 10),
-              TextField(controller: pass, obscureText: true, decoration: _dec('Password')),
-              if (error != null) Padding(padding: EdgeInsets.only(top: 10), child: Text(error!, style: TextStyle(color: Color(0xFFE5686B)))),
-              SizedBox(height: 16),
-              SizedBox(
-                height: 48,
-                child: FilledButton(
-                  onPressed: busy ? null : signIn,
-                  style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Colors.black, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-                  child: busy ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black)) : Text('Sign in', style: TextStyle(fontWeight: FontWeight.w700)),
+          child: Center(
+            child: SingleChildScrollView(
+              padding: EdgeInsets.all(24),
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Image.asset('assets/logo-mark.png', height: 84, errorBuilder: (_, __, ___) => SizedBox.shrink()),
+                SizedBox(height: 12),
+                Text('SAVIORFIT', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Oswald', fontSize: 32, fontWeight: FontWeight.w700, letterSpacing: 3, color: gold)),
+                SizedBox(height: 4),
+                Text(widget.linking ? 'Keep your guest workouts. Make it a real account.' : 'Log your lifts. See your progress.', textAlign: TextAlign.center, style: TextStyle(color: dim)),
+                SizedBox(height: 26),
+                Text(title, style: TextStyle(fontFamily: 'Oswald', fontSize: 20, fontWeight: FontWeight.w600, color: txt)),
+                SizedBox(height: 12),
+                TextField(controller: email, keyboardType: TextInputType.emailAddress, autocorrect: false, decoration: _dec('Email')),
+                if (!forgot) ...[
+                  SizedBox(height: 10),
+                  TextField(controller: pass, obscureText: true, decoration: _dec('Password')),
+                ],
+                if (signup && !forgot) ...[
+                  SizedBox(height: 10),
+                  TextField(controller: pass2, obscureText: true, decoration: _dec('Repeat password')),
+                ],
+                if (error != null) Padding(padding: EdgeInsets.only(top: 10), child: Text(error!, style: TextStyle(color: Color(0xFFE5686B)))),
+                if (info != null) Padding(padding: EdgeInsets.only(top: 10), child: Text(info!, style: TextStyle(color: ok))),
+                SizedBox(height: 16),
+                SizedBox(
+                  height: 48,
+                  child: FilledButton(
+                    onPressed: busy ? null : _submit,
+                    style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Colors.black, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                    child: busy ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black)) : Text(forgot ? 'Send reset email' : (signup ? 'Sign up' : 'Log in'), style: TextStyle(fontWeight: FontWeight.w700)),
+                  ),
                 ),
-              ),
-              SizedBox(height: 14),
-              Text('Use the email and password of your SaviorFit account. Google sign-in comes later.', textAlign: TextAlign.center, style: TextStyle(color: dim, fontSize: 12)),
-            ]),
+                if (!forgot) ...[
+                  SizedBox(height: 10),
+                  SizedBox(
+                    height: 48,
+                    child: OutlinedButton.icon(
+                      onPressed: busy ? null : _google,
+                      icon: Text('G', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: gold)),
+                      label: Text('Continue with Google', style: TextStyle(color: txt, fontWeight: FontWeight.w600)),
+                      style: OutlinedButton.styleFrom(side: BorderSide(color: line), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                    ),
+                  ),
+                ],
+                SizedBox(height: 8),
+                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                  TextButton(onPressed: busy ? null : () => setState(() { forgot = false; signup = !signup; error = null; info = null; }), child: Text(signup ? 'Have an account? Log in' : 'New here? Sign up', style: TextStyle(color: gold))),
+                  if (!signup) TextButton(onPressed: busy ? null : () => setState(() { forgot = !forgot; error = null; info = null; }), child: Text(forgot ? 'Back' : 'Forgot password?', style: TextStyle(color: dim))),
+                ]),
+                if (!widget.linking) ...[
+                  SizedBox(height: 6),
+                  Center(child: TextButton(onPressed: busy ? null : _guest, child: Text('Continue as guest', style: TextStyle(color: dim, fontWeight: FontWeight.w600)))),
+                  Text('Guest: try the app without an account. Sign up later and keep your data.', textAlign: TextAlign.center, style: TextStyle(color: faint, fontSize: 11.5)),
+                ],
+              ]),
+            ),
           ),
         ),
-      ),
       ),
     );
   }

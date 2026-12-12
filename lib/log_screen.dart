@@ -2,7 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'assistant_screen.dart';
+import 'coach.dart';
+import 'coach_ui.dart';
+import 'pro.dart';
 import 'home.dart';
+import 'login_screen.dart';
 import 'ex_lib.dart';
 import 'ex_pic.dart';
 import 'extras.dart';
@@ -55,6 +59,7 @@ class _LogScreenState extends State<LogScreen> {
     });
   }
 
+  UserData get data => widget.data;
   Repo get repo => Repo(widget.uid);
 
   void _toast(String m) {
@@ -263,6 +268,66 @@ class _LogScreenState extends State<LogScreen> {
         ),
       );
 
+  Future<bool> _needPro() async {
+    if (data.isPro) return false;
+    final r = await openPricing(context, data, widget.uid, widget.onData, widget.onReload);
+    if (r == 'signup' && mounted) {
+      await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => LoginScreen(linking: true)));
+      await widget.onReload();
+    }
+    return true;
+  }
+
+  Future<void> _openCoach() async {
+    if (await _needPro() || !mounted) return;
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => CoachPlanScreen(data: data, uid: widget.uid, onData: widget.onData, timer: widget.timer)));
+  }
+
+  Future<void> _guideMe(WorkoutSession s) async {
+    if (await _needPro() || !mounted) return;
+    var d = data;
+    if (s.coach == null || coachCurrent(s) == null && !s.exercises.any((e) => e.coach != null)) {
+      setState(() => busy = true);
+      try {
+        final r = await coachAdoptSession(d, repo);
+        if (r != null) {
+          d = r;
+          widget.onData(d);
+        }
+      } catch (_) {
+        _toast('Could not start the Coach. Check your internet.');
+        if (mounted) setState(() => busy = false);
+        return;
+      }
+      if (mounted) setState(() => busy = false);
+    }
+    if (!mounted) return;
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => CoachModeScreen(data: d, uid: widget.uid, onData: widget.onData, timer: widget.timer)));
+  }
+
+  Widget _coachStrip(WorkoutSession s) {
+    final guided = s.coach != null;
+    final pro = data.isPro;
+    return GestureDetector(
+      onTap: busy ? null : () => _guideMe(s),
+      child: Container(
+        margin: EdgeInsets.only(top: 14),
+        padding: EdgeInsets.fromLTRB(12, 10, 12, 10),
+        decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(14), border: Border.all(color: gold.withOpacity(.35))),
+        child: Row(children: [
+          Container(width: 28, height: 28, alignment: Alignment.center, decoration: BoxDecoration(shape: BoxShape.circle, color: gold), child: Text('✦', style: TextStyle(fontSize: 14, color: ink))),
+          SizedBox(width: 10),
+          Expanded(child: Text(guided ? 'Coach is guiding this workout' : 'Coach: guide me through this', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: txt))),
+          Container(
+            padding: EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(99)),
+            child: Text(!pro ? '🔒 PRO' : (guided ? 'Continue' : 'Start'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: ink)),
+          ),
+        ]),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final data = widget.data;
@@ -282,10 +347,7 @@ class _LogScreenState extends State<LogScreen> {
         onOpenTemplates: openTemplates,
         onOpenAssistant: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AssistantScreen(data: widget.data))),
         onToggleUnit: _toggleUnit,
-        onStartPlan: (title, exs) async {
-          final ok = await run(() => repo.startWith(title, exs));
-          if (ok) _toast('Started $title');
-        },
+        onCoach: _openCoach,
       ));
     } else {
       children.addAll([
@@ -300,7 +362,7 @@ class _LogScreenState extends State<LogScreen> {
             SizedBox(width: 14),
             Text.rich(TextSpan(children: [TextSpan(text: '${s.setCount}', style: TextStyle(color: gold, fontWeight: FontWeight.w600)), TextSpan(text: ' sets')])),
             Spacer(),
-            PlateButton(unit: data.unit),
+            PlateButton(unit: data.unit, canUse: true),
             SizedBox(width: 8),
             GestureDetector(
               onTap: busy ? null : _toggleUnit,
@@ -327,25 +389,7 @@ class _LogScreenState extends State<LogScreen> {
             ],
           ]),
         ),
-        if (s.exercises.any((e) => !e.cardio))
-          GestureDetector(
-            onTap: () => showCoachTips(context, data, s),
-            child: Container(
-              margin: EdgeInsets.only(top: 14),
-              padding: EdgeInsets.fromLTRB(12, 10, 12, 10),
-              decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(14), border: Border.all(color: gold.withOpacity(.35))),
-              child: Row(children: [
-                Container(width: 28, height: 28, alignment: Alignment.center, decoration: BoxDecoration(shape: BoxShape.circle, color: gold), child: Text('✦', style: TextStyle(fontSize: 14, color: ink))),
-                SizedBox(width: 10),
-                Expanded(child: Text('Coach: what to aim for today', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: txt))),
-                Container(
-                  padding: EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                  decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(99)),
-                  child: Text('Open', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: ink)),
-                ),
-              ]),
-            ),
-          ),
+        if (s.exercises.any((e) => !e.cardio)) _coachStrip(s),
         SectionTitle('Exercises', top: 16),
       ]);
       for (final ex in s.exercises) {
@@ -489,6 +533,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
 
   @override
   void dispose() {
+    PlateBus.pick.removeListener(_plate);
     wCtl.dispose();
     rCtl.dispose();
     cMin.dispose();
@@ -699,6 +744,22 @@ class _ExerciseCardState extends State<ExerciseCard> {
   }
 
   bool adding = false; // inline add row open
+
+  @override
+  void initState() {
+    super.initState();
+    PlateBus.pick.addListener(_plate);
+  }
+
+  void _plate() {
+    final v = PlateBus.pick.value;
+    if (v == null || !widget.open || widget.ex.cardio) return;
+    PlateBus.pick.value = null;
+    setState(() {
+      wCtl.text = v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();
+      adding = true;
+    });
+  }
 
   String _volText(Exercise ex) {
     final v = ex.sets.fold(0.0, (a, x) => a + x.kg * x.reps) * widget.factor;

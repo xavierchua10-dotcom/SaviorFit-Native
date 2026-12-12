@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<style>html,body{margin:0;height:100%;background:transparent;overflow:hidden}canvas{display:block;width:100%;height:100%;touch-action:none}</style>
+</head><body><script src="three.min.js"></script>
+<script>
+"use strict";
+var S = null;
+function build(mode){
+  var canvas = document.createElement('canvas'); document.body.appendChild(canvas);
+  var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1));
+  var w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  var scene = new THREE.Scene();
+  var camera = new THREE.PerspectiveCamera(mode === 'plate' ? 26 : 30, w / h, 0.1, 50);
+  scene.add(new THREE.HemisphereLight(0xdfe9ef, 0x1a1c20, mode === 'plate' ? 0.6 : 0.8));
+  var key = new THREE.DirectionalLight(0xffffff, mode === 'plate' ? 1.1 : 1.5); key.position.set(3, 4, 5); scene.add(key);
+  var rim = new THREE.DirectionalLight(0xf2b134, mode === 'plate' ? 0.8 : 1.2); rim.position.set(-4, 2, -3); scene.add(rim);
+  var s = { mode: mode, renderer: renderer, canvas: canvas, scene: scene, camera: camera, yaw: mode === 'plate' ? -0.8 : 0.4, vyaw: mode === 'plate' ? 2.5 : 3, dragging: false, last: 0 };
+  if (mode === 'plate'){
+    camera.position.set(0, 0.5, 5.2); camera.lookAt(0, 0, 0);
+    var G = new THREE.Group(); scene.add(G);
+    var steel = new THREE.MeshStandardMaterial({ color: 0xaab2ba, metalness: 0.7, roughness: 0.25, emissive: 0x101214 });
+    var bar = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 3.6, 28), steel); bar.rotation.z = Math.PI / 2; G.add(bar);
+    var kn = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 1.0, 28), new THREE.MeshStandardMaterial({ color: 0x8b939b, metalness: 0.6, roughness: 0.55 })); kn.rotation.z = Math.PI / 2; G.add(kn);
+    [-1, 1].forEach(function(sd){ var sl = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.5, 28), steel); sl.rotation.z = Math.PI / 2; sl.position.x = sd * 1.4; G.add(sl); });
+    var pg = new THREE.Group(); G.add(pg);
+    s.G = G; s.pg = pg; s.steel = steel;
+  } else {
+    camera.position.set(0, 0.5, 6.3); camera.lookAt(0, 0, 0);
+    var gold = new THREE.MeshStandardMaterial({ color: 0xe0a02c, metalness: 0.55, roughness: 0.3, emissive: 0x3a2506 });
+    var g = new THREE.Group();
+    [-1, 1].forEach(function(sd){ var d = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.92, 0.09, 56), gold); d.position.y = sd * 1.2; g.add(d); });
+    [0, 1, 2].forEach(function(i){ var a = i * Math.PI * 2 / 3 + 0.5, post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.4, 12), gold); post.position.set(Math.cos(a) * 0.76, 0, Math.sin(a) * 0.76); g.add(post); });
+    var half = [[0.05,0],[0.09,0.1],[0.3,0.32],[0.55,0.58],[0.63,0.78],[0.56,0.99],[0.38,1.1]];
+    var pts = half.slice().reverse().map(function(q){ return new THREE.Vector2(q[0], -q[1]); }).concat(half.slice(1).map(function(q){ return new THREE.Vector2(q[0], q[1]); }));
+    var glass = new THREE.Mesh(new THREE.LatheGeometry(pts, 48), new THREE.MeshStandardMaterial({ color: 0xcfe3ee, transparent: true, opacity: 0.2, roughness: 0.08, metalness: 0.1, side: THREE.DoubleSide, depthWrite: false }));
+    glass.renderOrder = 2; g.add(glass);
+    var sandMat = new THREE.MeshStandardMaterial({ color: 0xf0bb4a, roughness: 0.7, emissive: 0x6a4608, emissiveIntensity: 0.55 });
+    var tg = new THREE.ConeGeometry(0.52, 0.82, 36); tg.rotateX(Math.PI); tg.translate(0, 0.41, 0);
+    var bg = new THREE.ConeGeometry(0.5, 0.7, 36); bg.translate(0, 0.35, 0);
+    var top = new THREE.Mesh(tg, sandMat); top.position.y = 0.06; g.add(top);
+    var bot = new THREE.Mesh(bg, sandMat); bot.position.y = -1.04; g.add(bot);
+    var stream = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 1, 8), sandMat); g.add(stream);
+    scene.add(g);
+    s.group = g; s.top = top; s.bot = bot; s.stream = stream; s.endsAt = 0; s.total = 1;
+  }
+  var lastX = 0, lastT = 0;
+  canvas.addEventListener('pointerdown', function(e){ s.dragging = true; s.vyaw = 0; lastX = e.clientX; lastT = performance.now(); try { canvas.setPointerCapture(e.pointerId); } catch (_) {} });
+  canvas.addEventListener('pointermove', function(e){
+    if (!s.dragging) return;
+    var now = performance.now(), dx = e.clientX - lastX, dt = Math.max(0.008, (now - lastT) / 1000);
+    s.yaw += dx * 0.014; s.vyaw = Math.max(-10, Math.min(10, (dx * 0.014) / dt * 0.6 + s.vyaw * 0.4));
+    lastX = e.clientX; lastT = now;
+  });
+  var end = function(){ s.dragging = false; };
+  canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end);
+  window.addEventListener('resize', function(){ var w = window.innerWidth, h = window.innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); });
+  return s;
+}
+function frame(now){
+  var s = S; if (!s) return;
+  var dt = Math.min(0.05, (now - (s.last || now)) / 1000); s.last = now;
+  if (s.mode === 'plate'){
+    if (!s.dragging){ s.yaw += s.vyaw * dt; s.vyaw += (0.3 - s.vyaw) * Math.min(1, dt * 1.5); }
+    s.G.rotation.set(0.22, s.yaw, 0.04);
+  } else {
+    var remMs = Math.max(0, s.endsAt - Date.now()), total = Math.max(1, s.total);
+    var f = Math.max(0, Math.min(1, remMs / total));
+    if (!s.dragging){ s.yaw += s.vyaw * dt; s.vyaw += (0.35 - s.vyaw) * Math.min(1, dt * 1.5); }
+    s.group.rotation.set(0.14, s.yaw, 0);
+    s.top.scale.set(0.55 + 0.45 * f, Math.max(0.001, f), 0.55 + 0.45 * f);
+    var g2 = 1 - f;
+    s.bot.scale.set(0.4 + 0.6 * g2, Math.max(0.001, g2), 0.4 + 0.6 * g2);
+    var apexY = -1.04 + 0.7 * g2, strTop = 0.04;
+    s.stream.visible = f > 0.002;
+    s.stream.scale.y = Math.max(0.01, strTop - apexY); s.stream.position.y = (strTop + apexY) / 2;
+  }
+  s.renderer.render(s.scene, s.camera);
+  requestAnimationFrame(frame);
+}
+window.SF = {
+  init: function(mode){ if (S) return; S = build(mode); requestAnimationFrame(frame); },
+  setTimer: function(endsAtMs, totalMs){ if (S && S.mode === 'glass'){ S.endsAt = endsAtMs; S.total = totalMs; } },
+  // plates: [[radius, thickness, colorInt], ...] for one side, innermost first
+  setPlates: function(list){
+    var s = S; if (!s || s.mode !== 'plate') return;
+    while (s.pg.children.length){ var c = s.pg.children.pop(); if (c.geometry) c.geometry.dispose(); if (c.material && c.material !== s.steel) c.material.dispose(); }
+    [-1, 1].forEach(function(sd){
+      var x = 0.68;
+      list.forEach(function(p){
+        var r = p[0], t = p[1], col = p[2];
+        var body = new THREE.Mesh(new THREE.CylinderGeometry(r, r, t, 64), new THREE.MeshStandardMaterial({ color: 0x1b1d21, roughness: 0.55, metalness: 0.25 }));
+        body.rotation.z = Math.PI / 2; body.position.x = sd * (x + t / 2); s.pg.add(body);
+        [1, -1].forEach(function(f){
+          var rg = new THREE.Mesh(new THREE.TorusGeometry(r * 0.86, 0.012 + t * 0.12, 10, 80), new THREE.MeshStandardMaterial({ color: col, roughness: 0.4, metalness: 0.2, emissive: col, emissiveIntensity: 0.12 }));
+          rg.rotation.y = Math.PI / 2; rg.position.x = body.position.x + f * (t / 2); s.pg.add(rg);
+        });
+        var hub = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, t + 0.006, 28), s.steel); hub.rotation.z = Math.PI / 2; hub.position.x = body.position.x; s.pg.add(hub);
+        x += t + 0.008;
+      });
+      var colr = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.06, 28), new THREE.MeshStandardMaterial({ color: 0x2a2d33, roughness: 0.5, metalness: 0.4 }));
+      colr.rotation.z = Math.PI / 2; colr.position.x = sd * (x + 0.04); s.pg.add(colr);
+    });
+  }
+};
+</script></body></html>

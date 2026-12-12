@@ -90,6 +90,51 @@ class Repo {
     });
   }
 
+  /// Starts a Coach workout: the same fields the web app writes (session.coach and exercise.coach).
+  Future<Map<String, dynamic>> startCoachPlan(String name, Map<String, dynamic> coach, List<Map<String, dynamic>> exercises) {
+    final id = newId();
+    return _mutate(id, (s) {}, create: {
+      'id': id,
+      'name': name,
+      'date': isoNow(),
+      'status': 'active',
+      'coach': coach,
+      'exercises': [for (final e in exercises) {'id': newId(), 'sets': <dynamic>[], 'done': false, ...e}],
+    });
+  }
+
+  /// Changes fields inside exercise.coach (kg, skipped, sets...). A null value removes the field.
+  Future<Map<String, dynamic>> coachPatch(String sid, String exId, Map<String, dynamic> patch) {
+    return _mutate(sid, (s) {
+      final e = _ex(s, exId);
+      final c = e['coach'] is Map ? e['coach'] as Map<String, dynamic> : <String, dynamic>{};
+      patch.forEach((k, v) => v == null ? c.remove(k) : c[k] = v);
+      e['coach'] = c;
+    });
+  }
+
+  /// Gives workout exercises a Coach target (Coach mode on a workout you already have).
+  Future<Map<String, dynamic>> coachAdopt(String sid, Map<String, Map<String, dynamic>> byExId, Map<String, dynamic>? sessionCoach) {
+    return _mutate(sid, (s) {
+      final exs = s['exercises'];
+      if (exs is List) {
+        for (final e in exs) {
+          if (e is Map && byExId.containsKey('${e['id']}')) e['coach'] = byExId['${e['id']}'];
+        }
+      }
+      if (sessionCoach != null && s['coach'] is! Map) s['coach'] = sessionCoach;
+    });
+  }
+
+  Future<Map<String, dynamic>> addCoachExercise(String sid, String name, String muscle, Map<String, dynamic> coach) {
+    return _mutate(sid, (s) {
+      final exs = s['exercises'];
+      final l = exs is List ? exs : <dynamic>[];
+      l.add({'id': newId(), 'name': name, 'muscle': muscle.isEmpty ? null : muscle, 'sets': <dynamic>[], 'done': false, 'coach': coach});
+      s['exercises'] = l;
+    });
+  }
+
   Future<Map<String, dynamic>> renameSession(String sid, String name) => _mutate(sid, (s) => s['name'] = name);
 
   Future<Map<String, dynamic>> addExercise(String sid, String exId, String name, String muscle, {bool cardio = false}) {

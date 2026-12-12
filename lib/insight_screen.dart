@@ -2,12 +2,58 @@ import 'package:flutter/material.dart';
 
 import 'ai.dart';
 import 'body_view.dart';
+import 'cardio_view.dart';
+import 'repo.dart';
 import 'models.dart';
 import 'theme.dart';
 
-class InsightScreen extends StatelessWidget {
-  InsightScreen({super.key, required this.data});
+class InsightScreen extends StatefulWidget {
+  InsightScreen({super.key, required this.data, required this.uid, required this.onData});
   final UserData data;
+  final String uid;
+  final void Function(UserData) onData;
+  @override
+  State<InsightScreen> createState() => _InsightState();
+}
+
+class _InsightState extends State<InsightScreen> {
+  UserData get data => widget.data;
+  late bool cardio = widget.data.rawSettings['insightView'] == 'cardio';
+
+  void _view(bool c) {
+    setState(() => cardio = c);
+    widget.onData(data.copyWith(settingsPatch: {'insightView': c ? 'cardio' : 'muscle'}));
+    Repo(widget.uid).setSetting('insightView', c ? 'cardio' : 'muscle').catchError((_) {});
+  }
+
+  Widget _seg() => Container(
+        padding: EdgeInsets.all(3),
+        decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(99), border: Border.all(color: line)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          for (final e in [['Muscle', false], ['❤ Cardio', true]])
+            GestureDetector(
+              onTap: () => _view(e[1] as bool),
+              child: Container(
+                padding: EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+                decoration: BoxDecoration(color: cardio == e[1] ? gold : Colors.transparent, borderRadius: BorderRadius.circular(99)),
+                child: Text(e[0] as String, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: cardio == e[1] ? ink : dim)),
+              ),
+            ),
+        ]),
+      );
+
+  void _cardioSheet() => showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: panel,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+        builder: (ctx) => SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * .9),
+            child: SingleChildScrollView(padding: EdgeInsets.fromLTRB(16, 16, 16, 24), child: CardioOverview(data: data, uid: widget.uid, onData: widget.onData)),
+          ),
+        ),
+      );
 
   Future<void> _review(BuildContext context) async {
     showModalBottomSheet(
@@ -84,8 +130,10 @@ class InsightScreen extends StatelessWidget {
           ),
         ),
       ]),
+      SizedBox(height: 10),
+      Align(alignment: Alignment.centerLeft, child: _seg()),
       SizedBox(height: 12),
-      BodyView(data: data),
+      if (cardio) CardioOverview(data: data, uid: widget.uid, onData: widget.onData) else ...[BodyView(data: data), CardioStrip(data: data, onTap: _cardioSheet)],
     ]);
   }
 }

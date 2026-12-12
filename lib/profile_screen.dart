@@ -2,7 +2,10 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import 'export.dart';
+import 'login_screen.dart';
 import 'models.dart';
+import 'pro.dart';
+import 'tour.dart';
 import 'repo.dart';
 import 'rest_timer.dart';
 import 'routines_screen.dart';
@@ -23,6 +26,45 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   bool busy = false;
   UserData get data => widget.data;
+
+  Future<void> _openPlans() async {
+    final r = await openPricing(context, data, widget.uid, widget.onData, () async => widget.onReload());
+    if (r == 'signup' && mounted) _linkGuest();
+  }
+
+  Future<void> _linkGuest() async {
+    final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => LoginScreen(linking: true)));
+    if (ok == true) {
+      await FirebaseAuth.instance.currentUser?.reload();
+      widget.onReload();
+    }
+  }
+
+  Future<void> _changePassword() async {
+    final cur = TextEditingController(), nw = TextEditingController();
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: panel,
+        title: Text('Change password'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: cur, obscureText: true, decoration: InputDecoration(hintText: 'Current password')),
+          SizedBox(height: 8),
+          TextField(controller: nw, obscureText: true, decoration: InputDecoration(hintText: 'New password (6+ characters)')),
+        ]),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Cancel')), TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Change'))],
+      ),
+    );
+    if (go != true) return;
+    try {
+      final u = FirebaseAuth.instance.currentUser!;
+      await u.reauthenticateWithCredential(EmailAuthProvider.credential(email: u.email!, password: cur.text));
+      await u.updatePassword(nw.text);
+      _toast('Password changed.');
+    } catch (e) {
+      _toast(authMsg(e));
+    }
+  }
 
   void _toast(String m) {
     if (!mounted) return;
@@ -93,20 +135,31 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isPro = data.tier.toLowerCase().contains('pro');
+    final isPro = data.isPro;
     final done = data.done.length;
     return ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, 130), children: [
       SectionTitle('Account', top: 0),
       SettingsGroup(rows: [
-        SettingsRow(label: data.email.isEmpty ? 'Signed in' : data.email, sub: 'Synced to your account', trailing: SrAction('Log out', onTap: () => FirebaseAuth.instance.signOut())),
+        if (data.isGuest)
+          SettingsRow(label: 'Guest mode', sub: 'Sign up free to sync and keep your workouts', trailing: SrAction('Sign up', onTap: _linkGuest))
+        else
+          SettingsRow(label: data.email.isEmpty ? 'Signed in' : data.email, sub: 'Synced to your account', trailing: SrAction('Log out', onTap: () => FirebaseAuth.instance.signOut())),
+        if (data.isGuest) SettingsRow(label: 'Leave guest mode', sub: 'Log out of this guest session', trailing: SrAction('Log out', onTap: () => FirebaseAuth.instance.signOut())),
+        if (!data.isGuest && (FirebaseAuth.instance.currentUser?.providerData.any((p) => p.providerId == 'password') ?? false))
+          SettingsRow(label: 'Change password', sub: 'Needs your current password', trailing: SrAction('Change', onTap: _changePassword)),
       ]),
       SectionTitle('Plan', top: 4),
       SettingsGroup(rows: [
         SettingsRow(
           label: isPro ? 'Pro' : 'Basic',
-          sub: isPro ? 'Your Pro plan is active' : 'Plans and upgrades are in the web app for now',
-          trailing: SrAction(isPro ? 'Manage' : 'Upgrade', onTap: () => _toast('Plans and billing are in the web app for now.')),
+          sub: data.planLabel == 'Basic' ? 'Free trial, monthly and yearly plans' : data.planLabel,
+          trailing: SrAction(isPro ? (data.paidActive ? 'Manage' : 'Details') : 'Upgrade', onTap: _openPlans),
         ),
+      ]),
+      SectionTitle('Help', top: 4),
+      SettingsGroup(rows: [
+        SettingsRow(label: 'Guided tour', sub: 'Quick walk through every tab', trailing: SrAction('Start', onTap: () => showTour(context))),
+        SettingsRow(label: 'Help & FAQ', sub: 'Exercise how-tos and app answers', trailing: SrAction('Open', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => HelpScreen())))),
       ]),
       SectionTitle('Preferences', top: 4),
       SettingsGroup(rows: [
