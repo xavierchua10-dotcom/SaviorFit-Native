@@ -21,6 +21,10 @@ jobs:
         run: |
           flutter create --platforms=android --org com.saviorfitlogger --project-name saviorfit_native /tmp/scaffold
           cp -r /tmp/scaffold/android ./android
+      - name: Allow notifications (Android 13+)
+        run: |
+          sed -i 's#<application#<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <application#' android/app/src/main/AndroidManifest.xml
+          grep -n "POST_NOTIFICATIONS" android/app/src/main/AndroidManifest.xml
       - name: Use the same test signing key every build
         run: |
           mkdir -p ~/.android

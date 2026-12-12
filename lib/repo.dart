@@ -311,4 +311,97 @@ class Repo {
   Future<void> setSettings(Map<String, dynamic> kv) {
     return _ref.update({for (final e in kv.entries) 'settings.${e.key}': e.value, 'updatedAt': DateTime.now().millisecondsSinceEpoch});
   }
+
+  // ---------- Backup, restore, erase, delete ----------
+  /// Every finished workout (main list + archive chunks) and the routines, as the raw saved maps.
+  Future<({List<Map<String, dynamic>> sessions, List<Map<String, dynamic>> routines})> fetchRaw() async {
+    final snap = await _ref.get();
+    final data = snap.data() ?? <String, dynamic>{};
+    final seen = <String>{};
+    final out = <Map<String, dynamic>>[];
+    void take(dynamic l) {
+      if (l is! List) return;
+      for (final x in l) {
+        if (x is! Map) continue;
+        final id = '${x['id'] ?? ''}';
+        if (id.isNotEmpty && !seen.add(id)) continue;
+        out.add(_deep(x) as Map<String, dynamic>);
+      }
+    }
+
+    take(data['sessions']);
+    final ids = data['archiveIds'] is List ? [for (final e in data['archiveIds'] as List) '$e'] : <String>[];
+    for (final k in ids) {
+      try {
+        final c = await _ref.collection('archive').doc(k).get();
+        take(c.data()?['sessions']);
+      } catch (_) {}
+    }
+    final r = data['routines'];
+    return (sessions: out, routines: [if (r is List) for (final x in r) if (x is Map) _deep(x) as Map<String, dynamic>]);
+  }
+
+  /// Adds back workouts and routines that are missing (matched by id). Never deletes or changes anything.
+  Future<({int sessions, int routines})> restoreMissing(List<dynamic> sessions, List<dynamic> routines) async {
+    final have = await fetchRaw();
+    final haveS = {for (final x in have.sessions) '${x['id']}'};
+    final haveR = {for (final x in have.routines) '${x['id']}'};
+    final addS = <Map<String, dynamic>>[];
+    for (final x in sessions) {
+      if (x is! Map) continue;
+      final id = '${x['id'] ?? ''}';
+      if (id.isEmpty || haveS.contains(id) || x['exercises'] is! List || x['status'] == 'active') continue;
+      final m = _deep(x) as Map<String, dynamic>;
+      m['status'] = 'done';
+      haveS.add(id);
+      addS.add(m);
+    }
+    final addR = <Map<String, dynamic>>[];
+    for (final x in routines) {
+      if (x is! Map) continue;
+      final id = '${x['id'] ?? ''}';
+      if (id.isEmpty || haveR.contains(id)) continue;
+      haveR.add(id);
+      addR.add(_deep(x) as Map<String, dynamic>);
+    }
+    if (addS.isEmpty && addR.isEmpty) return (sessions: 0, routines: 0);
+    await FirebaseFirestore.instance.runTransaction((tx) async {
+      final snap = await tx.get(_ref);
+      final data = snap.data() ?? <String, dynamic>{};
+      final sl = data['sessions'] is List ? (_deep(data['sessions']) as List<dynamic>) : <dynamic>[];
+      final rl = data['routines'] is List ? (_deep(data['routines']) as List<dynamic>) : <dynamic>[];
+      final nowS = {for (final x in sl) if (x is Map) '${x['id']}'};
+      final nowR = {for (final x in rl) if (x is Map) '${x['id']}'};
+      sl.addAll(addS.where((x) => !nowS.contains('${x['id']}')));
+      rl.insertAll(0, addR.where((x) => !nowR.contains('${x['id']}')));
+      tx.set(_ref, {'sessions': sl, 'routines': rl, 'updatedAt': DateTime.now().millisecondsSinceEpoch}, SetOptions(merge: true));
+    });
+    return (sessions: addS.length, routines: addR.length);
+  }
+
+  /// Erases every workout and routine. Settings and the account stay.
+  Future<void> eraseAll() async {
+    final snap = await _ref.get();
+    final data = snap.data() ?? <String, dynamic>{};
+    final ids = data['archiveIds'] is List ? [for (final e in data['archiveIds'] as List) '$e'] : <String>[];
+    for (final k in ids) {
+      try {
+        await _ref.collection('archive').doc(k).delete();
+      } catch (_) {}
+    }
+    await _ref.set({'sessions': <dynamic>[], 'routines': <dynamic>[], 'archiveIds': <dynamic>[], 'updatedAt': DateTime.now().millisecondsSinceEpoch}, SetOptions(merge: true));
+  }
+
+  /// Deletes the account's data (the login itself is deleted by the caller).
+  Future<void> deleteAllData() async {
+    final snap = await _ref.get();
+    final data = snap.data() ?? <String, dynamic>{};
+    final ids = data['archiveIds'] is List ? [for (final e in data['archiveIds'] as List) '$e'] : <String>[];
+    for (final k in ids) {
+      try {
+        await _ref.collection('archive').doc(k).delete();
+      } catch (_) {}
+    }
+    await _ref.delete();
+  }
 }

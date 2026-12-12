@@ -10,7 +10,9 @@ import 'pro.dart';
 import 'tour.dart';
 import 'repo.dart';
 import 'rest_timer.dart';
+import 'push.dart';
 import 'routines_screen.dart';
+import 'settings_extra.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -84,6 +86,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _toast('Could not save. Check your internet.');
     }
     if (mounted) setState(() => busy = false);
+  }
+
+  bool _on(String k, {bool def = true}) {
+    final v = data.rawSettings[k];
+    return v is bool ? v : def;
+  }
+
+  Widget _onOff(String key, {bool def = true}) => Seg(options: ['ON', 'OFF'], selected: _on(key, def: def) ? 0 : 1, onChanged: (i) => _save(key, i == 0, data.copyWith(settingsPatch: {key: i == 0})));
+
+  bool _dangerOpen = false;
+  bool _pushBusy = false;
+
+  Future<void> _togglePush(bool on) async {
+    if (_pushBusy) return;
+    if (data.isGuest) {
+      _toast('Create an account first. Notifications need somewhere to save this phone.');
+      return;
+    }
+    setState(() => _pushBusy = true);
+    final err = on ? await Push.enable(widget.uid) : await Push.disable(widget.uid);
+    if (err != null) {
+      _toast(err);
+    } else {
+      widget.onData(data.copyWith(docPatch: {'fcmToken': on ? 'on' : null, 'fcmTokenUpdatedAt': on ? DateTime.now().millisecondsSinceEpoch : 0}));
+      _toast(on ? 'Notifications enabled' : 'Notifications off');
+    }
+    if (mounted) setState(() => _pushBusy = false);
   }
 
   Future<void> _pickRest() async {
@@ -183,9 +212,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
         SettingsRow(
           label: 'Haptic feedback',
-          sub: 'Short vibration when you hit a PR',
+          sub: 'Short vibration when you log a set, hit a PR, finish a session',
           trailing: Seg(options: ['ON', 'OFF'], selected: data.haptic ? 0 : 1, onChanged: (i) => _save('hapticFeedback', i == 0, data.copyWith(haptic: i == 0))),
         ),
+        SettingsRow(label: 'Set flash effect', sub: 'Pulses the sets counter when you log a set', trailing: _onOff('setFlashEffect')),
+        SettingsRow(label: 'Quick add', sub: 'Skip the “Add exercise?” and “Add a set?” pop-ups. Deleting and finishing still ask first.', trailing: _onOff('quickAdd', def: false)),
+        SettingsRow(
+          label: 'Assistant tone',
+          sub: 'Roast: the Log Assistant teases you (never your body). Friendly: plain and polite.',
+          trailing: Seg(options: ['ROAST', 'FRIENDLY'], selected: data.rawSettings['assistantTone'] == 'friendly' ? 1 : 0, onChanged: (i) => _save('assistantTone', i == 1 ? 'friendly' : 'roast', data.copyWith(settingsPatch: {'assistantTone': i == 1 ? 'friendly' : 'roast'}))),
+        ),
+        SettingsRow(label: 'Pre-fill sets', sub: 'Weight and reps boxes start with last time’s numbers. Tap to change.', trailing: _onOff('prefillSets')),
+        SettingsRow(label: 'Session summary', sub: 'When you finish a session, see how each exercise did compared with last time.', trailing: _onOff('sessionSummary')),
+      ]),
+      SectionTitle('Notifications', top: 4),
+      SettingsGroup(rows: [
+        SettingsRow(
+          label: 'Notifications',
+          sub: data.isGuest ? 'Create an account to turn this on' : 'A ping when your rest timer ends, even with the app closed',
+          trailing: Seg(options: ['ON', 'OFF'], selected: (data.rawDoc['fcmToken'] is String && '${data.rawDoc['fcmToken']}'.isNotEmpty) ? 0 : 1, onChanged: (i) => _togglePush(i == 0)),
+        ),
+        if (!data.isGuest) ...[
+          SettingsRow(label: 'Weekly summary', sub: 'Sunday evening: your sessions, volume and PRs for the week', trailing: _onOff('notifWeekly')),
+          SettingsRow(label: 'Plan & trial reminders', sub: 'A heads-up shortly before your trial or plan ends', trailing: _onOff('notifPlan')),
+        ],
       ]),
       SectionTitle('Appearance', top: 4),
       SettingsGroup(rows: [
@@ -208,6 +258,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       SettingsGroup(rows: [
         SettingsRow(label: 'Badges and trophies', sub: 'Workouts, streaks, records and more', trailing: SrAction('View', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AchievementsScreen(data: data))))),
         SettingsRow(label: '$done finished session${done == 1 ? '' : 's'}', sub: 'Everything is stored in your account', trailing: SrAction('Refresh', onTap: widget.onReload)),
+        SettingsRow(label: 'Backup & restore', sub: 'Export a backup file, or add back workouts from one', trailing: SrAction('Open', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => BackupScreen(data: data, uid: widget.uid, onReload: widget.onReload))))),
         SettingsRow(
           label: 'Export workouts',
           sub: 'A spreadsheet (CSV) of every finished workout',
@@ -220,11 +271,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
       SectionTitle('Support', top: 4),
       SettingsGroup(rows: [
         SettingsRow(label: 'Guided tour', sub: 'A quick walkthrough of the app’s main features', trailing: SrAction('Start', onTap: () => showTour(context))),
+        SettingsRow(label: 'Setup wizard', sub: 'Bodyweight, goal, experience and days per week', trailing: SrAction('Replay', onTap: () => Navigator.of(context).push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => SetupWizard(data: data, uid: widget.uid, onData: widget.onData, onReload: widget.onReload))))),
         SettingsRow(label: 'Help & FAQ', sub: 'Exercise how-tos and app answers', trailing: SrAction('Open', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => HelpScreen())))),
+        SettingsRow(label: 'Rate SaviorFit Logger', sub: data.rawSettings['appRating'] is num ? 'You rated ${(data.rawSettings['appRating'] as num).toInt()} star${data.rawSettings['appRating'] == 1 ? '' : 's'}. Tap to update.' : 'Tap the stars to rate us', trailing: SrAction('Rate', onTap: () => showRatingSheet(context, data, widget.uid, widget.onData))),
+        SettingsRow(label: 'Share App', sub: 'Know someone who’d like this? Send them the link', trailing: SrAction('Share', onTap: shareApp)),
         SettingsRow(label: 'Instagram', sub: '@saviorfitlogger.app', trailing: SrAction('Open', onTap: () => launchUrl(Uri.parse('https://instagram.com/saviorfitlogger.app'), mode: LaunchMode.externalApplication))),
         SettingsRow(label: 'Email', sub: 'saviorfitlogger1234@gmail.com', trailing: SrAction('Email', onTap: () => launchUrl(Uri.parse('mailto:saviorfitlogger1234@gmail.com'), mode: LaunchMode.externalApplication))),
         SettingsRow(label: 'Terms of Service', trailing: SrAction('View', onTap: () => launchUrl(Uri.parse('https://saviorfitlogger.com/terms.html'), mode: LaunchMode.externalApplication))),
         SettingsRow(label: 'Privacy Policy', trailing: SrAction('View', onTap: () => launchUrl(Uri.parse('https://saviorfitlogger.com/privacy.html'), mode: LaunchMode.externalApplication))),
+      ]),
+      GestureDetector(
+        onTap: () => setState(() => _dangerOpen = !_dangerOpen),
+        child: Padding(
+          padding: EdgeInsets.only(top: 4, bottom: 10),
+          child: Row(children: [
+            Text('DANGER ZONE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.4, color: Color(0xFFC1443C))),
+            SizedBox(width: 6),
+            Icon(_dangerOpen ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down, size: 18, color: Color(0xFFC1443C)),
+          ]),
+        ),
+      ),
+      if (_dangerOpen) SettingsGroup(rows: [
+        SettingsRow(label: 'Erase all data', sub: 'Erases every workout and routine in this account', trailing: SrAction('Erase', danger: true, onTap: () => eraseAllData(context, widget.uid, widget.onReload))),
+        if (!data.isGuest) SettingsRow(label: 'Delete account', sub: 'Permanently erases this account and its log', trailing: SrAction('Delete', danger: true, onTap: () => deleteAccountFlow(context, widget.uid))),
       ]),
       Padding(padding: EdgeInsets.only(top: 18), child: Center(child: Text('SaviorFit Logger · Native test\nMade by Savior · beatboxer & indie developer from Malaysia', textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: faint, height: 1.5)))),
     ]);

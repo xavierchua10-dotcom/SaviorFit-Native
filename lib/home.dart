@@ -4,6 +4,7 @@ import 'challenge.dart';
 import 'extras.dart';
 import 'rest_day.dart';
 import 'models.dart';
+import 'repo.dart';
 import 'templates_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -262,6 +263,91 @@ class _LogHomeState extends State<LogHome> {
     return a.first;
   }
 
+  // ---- Deload nudge: 6+ weeks in a row with a finished session ----
+  static DateTime _monday(DateTime d) => DateTime(d.year, d.month, d.day - (d.weekday - 1));
+
+  int _deloadN() {
+    final until = widget.data.rawSettings['deloadSnoozeUntil'];
+    if (until is num && until > DateTime.now().millisecondsSinceEpoch) return 0;
+    final weeks = <int>{};
+    for (final s in widget.data.done) {
+      if (s.when == null) continue;
+      weeks.add(_monday(s.when!).millisecondsSinceEpoch);
+    }
+    var m = _monday(DateTime.now());
+    if (!weeks.contains(m.millisecondsSinceEpoch)) m = DateTime(m.year, m.month, m.day - 7);
+    var n = 0;
+    while (weeks.contains(m.millisecondsSinceEpoch) && n < 104) {
+      n++;
+      m = DateTime(m.year, m.month, m.day - 7);
+    }
+    return n >= 6 ? n : 0;
+  }
+
+  Future<void> _snoozeDeload(int days) async {
+    final v = DateTime.now().millisecondsSinceEpoch + days * 86400000;
+    widget.onData(widget.data.copyWith(settingsPatch: {'deloadSnoozeUntil': v}));
+    try {
+      await Repo(widget.uid).setSetting('deloadSnoozeUntil', v);
+    } catch (_) {}
+  }
+
+  void _deloadSheet() {
+    Widget row(String big, String t) => Padding(
+          padding: EdgeInsets.only(bottom: 12),
+          child: Row(children: [
+            SizedBox(width: 64, child: Text(big, style: TextStyle(fontFamily: 'Oswald', fontSize: 22, fontWeight: FontWeight.w700, color: gold))),
+            Expanded(child: Text(t, style: TextStyle(fontSize: 14, color: txt))),
+          ]),
+        );
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: panel,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(20, 14, 20, 16),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: line, borderRadius: BorderRadius.circular(4)))),
+            SizedBox(height: 14),
+            Text('REST SMARTER', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.6, color: gold)),
+            SizedBox(height: 4),
+            Text('Deload week', style: TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w600, color: txt)),
+            SizedBox(height: 8),
+            Text('One easier week every so often gives your muscles and joints time to catch up. Here is a simple way to do it.', style: TextStyle(fontSize: 13.5, color: dim, height: 1.4)),
+            SizedBox(height: 16),
+            row('60%', 'Use about 60% of your usual weights'),
+            row('Half', 'Do about half your usual sets'),
+            row('Same', 'Keep the same exercises and routine'),
+            Text('A simple guide, not medical advice. Your normal workouts and history are not changed.', style: TextStyle(fontSize: 11.5, color: faint)),
+            SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Color(0xFF1A1300), padding: EdgeInsets.symmetric(vertical: 14)),
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  _snoozeDeload(28);
+                },
+                child: Text('Got it'),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _deloadCard(int n) => Container(
+        padding: EdgeInsets.fromLTRB(14, 10, 6, 10),
+        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
+        child: Row(children: [
+          Expanded(child: Text.rich(TextSpan(style: TextStyle(fontSize: 13, color: dim), children: [TextSpan(text: '$n weeks in a row. ', style: TextStyle(fontWeight: FontWeight.w700, color: txt)), TextSpan(text: 'A lighter week helps you recover.')]))),
+          TextButton(onPressed: _deloadSheet, child: Text('How', style: TextStyle(color: gold, fontWeight: FontWeight.w700))),
+          IconButton(visualDensity: VisualDensity.compact, onPressed: () => _snoozeDeload(21), icon: Icon(Icons.close, size: 18, color: dim)),
+        ]),
+      );
+
   void _openRest(bool games) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => RestDayScreen(data: widget.data, uid: widget.uid, onData: widget.onData, startOnGames: games)));
 
   void _start(_Cand c) {
@@ -456,6 +542,7 @@ class _LogHomeState extends State<LogHome> {
         ),
       ),
       if (chOpen) ...[ChallengeCard(data: data, uid: widget.uid, onData: widget.onData), SizedBox(height: 12)],
+      if (_deloadN() > 0) ...[_deloadCard(_deloadN()), SizedBox(height: 12)],
       hero,
       SizedBox(height: 12),
       IntrinsicHeight(

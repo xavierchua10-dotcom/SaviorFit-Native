@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'assistant_screen.dart';
+import 'push.dart';
+import 'session_summary.dart';
 import 'coach.dart';
 import 'coach_ui.dart';
 import 'pro.dart';
@@ -71,12 +73,14 @@ class _LogScreenState extends State<LogScreen> {
   }
 
   /// Runs one save. The screen only changes after the cloud confirms it.
+  Map<String, dynamic>? _lastMap;
   Future<bool> run(Future<Map<String, dynamic>> Function() op) async {
     if (busy) return false;
     setState(() => busy = true);
     var ok = false;
     try {
       final m = await op();
+      _lastMap = m;
       widget.onData(widget.data.withSession(WorkoutSession.fromMap(m)));
       ok = true;
     } on SaveException catch (e) {
@@ -193,15 +197,68 @@ class _LogScreenState extends State<LogScreen> {
     }
   }
 
+  int _pending = 0;
+  bool _flash = false;
+
+  /// Saves in the background so the screen never waits (like the web app).
+  Future<void> _bg(Future<Map<String, dynamic>> Function() op) async {
+    _pending++;
+    try {
+      final m = await op();
+      _pending--;
+      if (mounted && _pending == 0) widget.onData(widget.data.withSession(WorkoutSession.fromMap(m)));
+    } on SaveException catch (e) {
+      _pending--;
+      _toast(e.message);
+      widget.onReload();
+    } catch (_) {
+      _pending--;
+      _toast('Could not save. Check your internet and try again.');
+      widget.onReload();
+    }
+  }
+
+  Exercise _copyEx(Exercise e, {List<SetEntry>? sets, List<SetEntry>? warmups}) => Exercise(
+        id: e.id,
+        name: e.name,
+        muscle: e.muscle,
+        target: e.target,
+        sets: sets ?? e.sets,
+        cardio: e.cardio,
+        cardioCount: e.cardioCount,
+        warmups: warmups ?? e.warmups,
+        cardioList: e.cardioList,
+        coach: e.coach,
+      );
+
   Future<bool> addSetAndRest(WorkoutSession s, Exercise ex, double kg, int reps, bool warm) async {
     final pr = warm ? null : widget.data.prKind(ex.name, kg, reps);
-    final ok = await run(() => repo.addSet(s.id, ex.id, newId(), kg, reps, prType: pr, warm: warm));
-    if (ok && pr != null) {
+    final id = newId();
+    final entry = SetEntry(roundNice(kg), reps, id, pr != null, pr, null, DateTime.now());
+    final next = WorkoutSession(
+      id: s.id,
+      name: s.name,
+      when: s.when,
+      active: s.active,
+      coach: s.coach,
+      exercises: [for (final e in s.exercises) e.id == ex.id ? (warm ? _copyEx(e, warmups: [...e.warmups, entry]) : _copyEx(e, sets: [...e.sets, entry])) : e],
+    );
+    widget.onData(widget.data.withSession(next));
+    if (pr != null) {
       if (widget.data.haptic) HapticFeedback.mediumImpact();
       _toast('New PR on ${ex.name}!');
     }
-    if (ok && widget.data.restAuto && !ex.cardio) widget.timer.start(widget.data.restSeconds);
-    return ok;
+    if (widget.data.rawSettings['setFlashEffect'] != false && !warm) {
+      setState(() => _flash = true);
+      Future.delayed(Duration(milliseconds: 450), () {
+        if (mounted) setState(() => _flash = false);
+      });
+    }
+    Push.ex = ex.name;
+    Push.setNo = ex.sets.length + (warm ? 0 : 1);
+    if (widget.data.restAuto && !ex.cardio) widget.timer.start(widget.data.restSeconds);
+    _bg(() => repo.addSet(s.id, ex.id, id, kg, reps, prType: pr, warm: warm));
+    return true;
   }
 
   Future<void> addExercise(WorkoutSession s) async {
@@ -215,16 +272,7 @@ class _LogScreenState extends State<LogScreen> {
       openId = id; // the new one opens, the old one closes
       closedIds.remove(id);
     });
-    try {
-      final m = await repo.addExercise(s.id, id, pick.name, pick.muscle, cardio: pick.cardio);
-      if (mounted) widget.onData(widget.data.withSession(WorkoutSession.fromMap(m)));
-    } on SaveException catch (e) {
-      _toast(e.message);
-      widget.onReload();
-    } catch (_) {
-      _toast('Could not save. Check your internet and try again.');
-      widget.onReload();
-    }
+    _bg(() => repo.addExercise(s.id, id, pick.name, pick.muscle, cardio: pick.cardio));
   }
 
   Future<void> rename(WorkoutSession s) async {
@@ -260,10 +308,19 @@ class _LogScreenState extends State<LogScreen> {
     );
     if (ok != true) return;
     final done = await run(() => repo.finishSession(s.id));
-    if (done && mounted) setState(() {
-      openId = null;
-      closedIds.clear();
-    });
+    if (done && mounted) {
+      setState(() {
+        openId = null;
+        closedIds.clear();
+      });
+      if (widget.data.rawSettings['sessionSummary'] != false) {
+        final m = _lastMap;
+        if (m != null) {
+          final fin = WorkoutSession.fromMap(m);
+          await showSessionSummary(context, widget.data.withSession(fin), fin);
+        }
+      }
+    }
   }
 
   Widget _tile(IconData icon, String title, String sub, VoidCallback onTap) => InkWell(
@@ -381,7 +438,7 @@ class _LogScreenState extends State<LogScreen> {
             SizedBox(width: 14),
             Text.rich(TextSpan(children: [TextSpan(text: '${s.exercises.length}', style: TextStyle(color: gold, fontWeight: FontWeight.w600)), TextSpan(text: ' exercises')])),
             SizedBox(width: 14),
-            Text.rich(TextSpan(children: [TextSpan(text: '${s.setCount}', style: TextStyle(color: gold, fontWeight: FontWeight.w600)), TextSpan(text: ' sets')])),
+            AnimatedScale(scale: _flash ? 1.28 : 1, duration: Duration(milliseconds: 180), curve: Curves.easeOut, child: Text.rich(TextSpan(children: [TextSpan(text: '${s.setCount}', style: TextStyle(color: gold, fontWeight: FontWeight.w600)), TextSpan(text: ' sets')]))),
             Spacer(),
             PlateButton(unit: data.unit, canUse: true),
             SizedBox(width: 8),
@@ -421,7 +478,7 @@ class _LogScreenState extends State<LogScreen> {
           unit: data.unit,
           open: _isOpen(s, ex),
           busy: busy,
-          prefill: data.lastSetFor(ex.name),
+          prefill: data.rawSettings['prefillSets'] == false ? null : data.lastSetFor(ex.name),
           prevSets: data.prevSetsFor(ex.name),
           lastBest: data.lastBestFor(ex.name),
           range: data.repRange,

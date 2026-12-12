@@ -12,6 +12,9 @@ import 'extras.dart';
 import 'achievements.dart';
 import 'login_screen.dart';
 import 'pro.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'push.dart';
+import 'settings_extra.dart';
 import 'tour.dart';
 import 'rest_timer.dart';
 import 'theme.dart';
@@ -63,10 +66,26 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
         setState(() => shown = tab);
       }
     });
-    reload();
-    tourSeen().then((seen) {
-      if (!seen && mounted) WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) showTour(context); });
-    });
+    _firstRun();
+  }
+
+  Future<void> _firstRun() async {
+    await reload();
+    if (!mounted) return;
+    final d0 = data;
+    if (d0 != null) Push.refresh(widget.user.uid, d0.rawDoc);
+    await Future<void>.delayed(Duration(milliseconds: 400));
+    if (!mounted) return;
+    if (!await tourSeen() && mounted) await showTour(context);
+    if (!mounted) return;
+    final prefs = await SharedPreferences.getInstance();
+    final d = data;
+    if (d != null && !(prefs.getBool('wizard_done_v1') ?? false)) {
+      await prefs.setBool('wizard_done_v1', true);
+      if (d.rawSettings['experienceLevel'] == null && d.done.isEmpty && !d.isGuest && mounted) {
+        await Navigator.of(context).push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => SetupWizard(data: d, uid: widget.user.uid, onData: setData, onReload: reload)));
+      }
+    }
   }
 
   Future<void> reload() async {

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'push.dart';
 import 'theme.dart';
 
 class RestTimer extends ChangeNotifier {
@@ -33,6 +34,7 @@ class RestTimer extends ChangeNotifier {
       }
       notifyListeners();
     });
+    Push.scheduleRest(endsAtMs);
     notifyListeners();
   }
 
@@ -44,10 +46,12 @@ class RestTimer extends ChangeNotifier {
       stop();
       return;
     }
+    Push.scheduleRest(endsAtMs);
     notifyListeners();
   }
 
   void stop() {
+    if (_endsAt != null) Push.cancelRest();
     _t?.cancel();
     _t = null;
     _endsAt = null;
