@@ -49,7 +49,9 @@ class Exercise {
     this.warmups = const [],
     this.cardioList = const [],
     this.coach,
+    this.supersetWith,
   });
+  final String? supersetWith; // id of the exercise it is paired with (both point at each other)
   final List<SetEntry> warmups;
   final List<CardioEntry> cardioList;
   final String id;
@@ -79,6 +81,7 @@ class Exercise {
           if (s is Map) SetEntry.fromMap(s)
       ],
       coach: m['coach'] is Map ? Map<String, dynamic>.from((m['coach'] as Map).map((k, v) => MapEntry('$k', v))) : null,
+      supersetWith: m['supersetWith'] == null ? null : '${m['supersetWith']}',
       cardio: isCardio,
       cardioCount: (m['cardio'] is List) ? (m['cardio'] as List).length : 0,
       cardioList: [

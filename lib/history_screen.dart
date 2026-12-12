@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'ex_pic.dart';
 import 'export.dart';
+import 'history_extra.dart';
 import 'models.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -9,14 +10,18 @@ import 'widgets.dart';
 const _oswald = 'Oswald';
 
 class HistoryScreen extends StatefulWidget {
-  HistoryScreen({super.key, required this.data});
+  HistoryScreen({super.key, required this.data, required this.uid, required this.onReload, required this.onGoLog});
   final UserData data;
+  final String uid;
+  final Future<void> Function() onReload;
+  final VoidCallback onGoLog;
   @override
   State<HistoryScreen> createState() => _HistoryScreenState();
 }
 
 class _HistoryScreenState extends State<HistoryScreen> {
   bool cal = false;
+  DateTimeRange? range;
   String query = '';
   final Map<String, bool> open = {};
   late DateTime month = DateTime(DateTime.now().year, DateTime.now().month, 1);
@@ -45,7 +50,14 @@ class _HistoryScreenState extends State<HistoryScreen> {
     final data = widget.data;
     final q = query.trim().toLowerCase();
     final all = data.done;
-    final list = q.isEmpty ? all : all.where((s) => s.title.toLowerCase().contains(q) || s.exercises.any((e) => e.name.toLowerCase().contains(q))).toList();
+    bool inRange(WorkoutSession s) {
+      final r = range;
+      if (r == null || s.when == null) return true;
+      final day = DateTime(s.when!.year, s.when!.month, s.when!.day);
+      return !day.isBefore(r.start) && !day.isAfter(r.end);
+    }
+
+    final list = all.where((s) => inRange(s) && (q.isEmpty || s.title.toLowerCase().contains(q) || s.exercises.any((e) => e.name.toLowerCase().contains(q)))).toList();
 
     final searchRow = Row(children: [
       Expanded(
@@ -66,6 +78,23 @@ class _HistoryScreenState extends State<HistoryScreen> {
       ),
       SizedBox(width: 8),
       GestureDetector(
+        onTap: () async {
+          final r = await pickHistoryRange(context, range);
+          if (r != null) setState(() {
+            range = DateTimeRange(start: DateTime(r.start.year, r.start.month, r.start.day), end: DateTime(r.end.year, r.end.month, r.end.day));
+            cal = false;
+          });
+        },
+        child: Container(
+          width: 46,
+          height: 48,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: range != null ? gold : line)),
+          child: Icon(Icons.date_range_outlined, size: 20, color: range != null ? gold : dim),
+        ),
+      ),
+      SizedBox(width: 8),
+      GestureDetector(
         onTap: () => setState(() => cal = !cal),
         child: Container(
           width: 46,
@@ -77,6 +106,16 @@ class _HistoryScreenState extends State<HistoryScreen> {
       ),
     ]);
     final children = <Widget>[searchRow, SizedBox(height: 14)];
+    if (range != null && !cal) {
+      String f(DateTime d) => '${d.day} ${_mon[d.month - 1]} ${d.year}';
+      children.add(Padding(
+        padding: EdgeInsets.only(bottom: 12),
+        child: Row(children: [
+          Expanded(child: Text('Showing ${f(range!.start)} – ${f(range!.end)}', style: TextStyle(color: dim, fontSize: 12.5, fontWeight: FontWeight.w600))),
+          TextButton(onPressed: () => setState(() => range = null), child: Text('Clear filter', style: TextStyle(color: gold, fontWeight: FontWeight.w700))),
+        ]),
+      ));
+    }
     if (cal) {
       children.addAll(_calendar());
     } else if (all.isEmpty) {
@@ -145,7 +184,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 padding: EdgeInsets.fromLTRB(14, 0, 14, 12),
                 decoration: BoxDecoration(border: Border(top: BorderSide(color: line))),
                 child: Column(children: [
-                  for (final s in weeks[k]!) Padding(padding: EdgeInsets.only(top: 10), child: SessionTile(data: data, s: s, flat: true)),
+                  for (final s in weeks[k]!) Padding(padding: EdgeInsets.only(top: 10), child: SessionTile(data: data, s: s, flat: true, uid: widget.uid, onReload: widget.onReload, onGoLog: widget.onGoLog)),
                 ]),
               ),
           ]),
@@ -220,7 +259,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         ]),
       ),
       SizedBox(height: 14),
-      for (final s in shown) SessionTile(data: data, s: s),
+      for (final s in shown) SessionTile(data: data, s: s, uid: widget.uid, onReload: widget.onReload, onGoLog: widget.onGoLog),
       if (shown.isEmpty) Padding(padding: EdgeInsets.all(12), child: Center(child: Text('No workout on this day.', style: TextStyle(color: dim)))),
     ];
   }
@@ -232,7 +271,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
 }
 
 class SessionTile extends StatelessWidget {
-  SessionTile({super.key, required this.data, required this.s, this.flat = false});
+  SessionTile({super.key, required this.data, required this.s, required this.uid, required this.onReload, required this.onGoLog, this.flat = false});
+  final String uid;
+  final Future<void> Function() onReload;
+  final VoidCallback onGoLog;
   final UserData data;
   final WorkoutSession s;
   final bool flat; // inside a week panel: no bottom margin
@@ -253,7 +295,7 @@ class SessionTile extends StatelessWidget {
       decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SessionDetail(data: data, s: s))),
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SessionDetail(data: data, s: s, uid: uid, onReload: onReload, onGoLog: onGoLog))),
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: 14, vertical: 13),
           child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
@@ -284,6 +326,11 @@ class SessionTile extends StatelessWidget {
               SizedBox(height: 4),
               Text('${s.exercises.length} ex · ${s.setCount} sets', style: TextStyle(fontSize: 11, color: faint)),
             ]),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => showSessionMenu(context, data: data, s: s, uid: uid, onReload: onReload, onGoLog: onGoLog),
+              child: Padding(padding: EdgeInsets.fromLTRB(8, 6, 0, 6), child: Icon(Icons.more_vert, size: 20, color: dim)),
+            ),
           ]),
         ),
       ),
@@ -292,7 +339,10 @@ class SessionTile extends StatelessWidget {
 }
 
 class SessionDetail extends StatelessWidget {
-  SessionDetail({super.key, required this.data, required this.s});
+  SessionDetail({super.key, required this.data, required this.s, required this.uid, required this.onReload, required this.onGoLog});
+  final String uid;
+  final Future<void> Function() onReload;
+  final VoidCallback onGoLog;
   final UserData data;
   final WorkoutSession s;
   @override
@@ -302,7 +352,10 @@ class SessionDetail extends StatelessWidget {
         backgroundColor: bg,
         elevation: 0,
         title: Text(s.title.toUpperCase(), style: TextStyle(fontFamily: _oswald, fontSize: 18, fontWeight: FontWeight.w600, letterSpacing: .5)),
-        actions: [IconButton(onPressed: () => shareWorkout(data, s), icon: Icon(Icons.ios_share, size: 20), tooltip: 'Share')],
+        actions: [
+          IconButton(onPressed: () => shareWorkout(data, s), icon: Icon(Icons.ios_share, size: 20), tooltip: 'Share'),
+          IconButton(onPressed: () => showSessionMenu(context, data: data, s: s, uid: uid, onReload: onReload, onGoLog: onGoLog, popAfter: true), icon: Icon(Icons.more_vert, size: 21), tooltip: 'Session options'),
+        ],
       ),
       body: ListView(padding: EdgeInsets.fromLTRB(14, 4, 14, 40), children: [
         Text('${fmtDate(s.when)} · ${s.setCount} sets · ${data.vol(s.volumeKg)} ${data.unit.toUpperCase()}', style: TextStyle(color: dim, fontSize: 12)),

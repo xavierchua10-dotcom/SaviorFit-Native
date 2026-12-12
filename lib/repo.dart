@@ -167,6 +167,80 @@ class Repo {
     });
   }
 
+  /// "Change exercise": swaps the name (and muscle) of an exercise that is already in the workout.
+  Future<Map<String, dynamic>> renameExercise(String sid, String exId, String name, String muscle) {
+    return _mutate(sid, (s) {
+      final ex = _ex(s, exId);
+      ex['name'] = name;
+      ex['muscle'] = muscle.isEmpty ? null : muscle;
+    });
+  }
+
+  /// Pairs two exercises as a superset (both point at each other) and moves the partner right under the first.
+  Future<Map<String, dynamic>> linkSuperset(String sid, String aId, String bId) {
+    return _mutate(sid, (s) {
+      final a = _ex(s, aId);
+      final b = _ex(s, bId);
+      a['supersetWith'] = bId;
+      b['supersetWith'] = aId;
+      final l = s['exercises'] as List;
+      l.removeWhere((x) => x is Map && '${x['id']}' == bId);
+      final at = l.indexWhere((x) => x is Map && '${x['id']}' == aId);
+      l.insert(at + 1, b);
+    });
+  }
+
+  Future<Map<String, dynamic>> unlinkSuperset(String sid, String exId) {
+    return _mutate(sid, (s) {
+      final a = _ex(s, exId);
+      final pid = a['supersetWith'];
+      a.remove('supersetWith');
+      if (pid != null) {
+        for (final x in (s['exercises'] as List)) {
+          if (x is Map && '${x['id']}' == '$pid') x.remove('supersetWith');
+        }
+      }
+    });
+  }
+
+  /// Moves a set between working sets and warm-ups (a warm-up is never a PR).
+  Future<Map<String, dynamic>> toggleWarm(String sid, String exId, String setId) {
+    return _mutate(sid, (s) {
+      final ex = _ex(s, exId);
+      final sets = _sets(ex);
+      final w = ex['warmups'] is List ? ex['warmups'] as List : <dynamic>[];
+      int i = sets.indexWhere((x) => x is Map && '${x['id']}' == setId);
+      List from = sets, to = w;
+      bool toWarm = true;
+      if (i < 0) {
+        i = w.indexWhere((x) => x is Map && '${x['id']}' == setId);
+        from = w;
+        to = sets;
+        toWarm = false;
+      }
+      if (i < 0) throw SaveException('Set not found. Pull down to refresh.');
+      final st = from.removeAt(i) as Map<String, dynamic>;
+      if (toWarm) {
+        st['isPR'] = false;
+        st.remove('prType');
+      }
+      final ts = '${st['timestamp'] ?? ''}';
+      int at = to.length;
+      if (ts.isNotEmpty) {
+        for (int k = 0; k < to.length; k++) {
+          final t = to[k] is Map ? '${(to[k] as Map)['timestamp'] ?? ''}' : '';
+          if (t.isNotEmpty && t.compareTo(ts) > 0) {
+            at = k;
+            break;
+          }
+        }
+      }
+      to.insert(at, st);
+      ex['sets'] = sets;
+      ex['warmups'] = w;
+    });
+  }
+
   /// Edits a working set or a warm-up. note: null = leave the note alone, '' = remove it.
   Future<Map<String, dynamic>> editSet(String sid, String exId, String setId, double kg, int reps, {String? note}) {
     return _mutate(sid, (s) {
@@ -248,6 +322,37 @@ class Repo {
       }
       s['status'] = 'done';
       s['finishedAt'] ??= isoNow();
+    });
+  }
+
+  /// Replaces one FINISHED workout with an edited copy (History > Edit session). Everything else is untouched.
+  Future<void> replaceSession(String sid, Map<String, dynamic> edited) {
+    return FirebaseFirestore.instance.runTransaction<void>((tx) async {
+      final snap = await tx.get(_ref);
+      if (!snap.exists) throw SaveException('Account data not found. Nothing was saved.');
+      final raw = snap.data()?['sessions'];
+      final list = raw is List ? (_deep(raw) as List<dynamic>) : <dynamic>[];
+      final idx = list.indexWhere((x) => x is Map && '${x['id']}' == sid);
+      if (idx < 0) throw SaveException('That workout was not found. Pull down to refresh.');
+      final before = list.length;
+      list[idx] = edited;
+      if (list.length != before) throw SaveException('Safety stop: nothing was saved.');
+      tx.set(_ref, {'sessions': list, 'updatedAt': DateTime.now().millisecondsSinceEpoch}, SetOptions(merge: true));
+    });
+  }
+
+  /// Deletes ONE finished workout (History > Delete session, after the confirm). Never the active one.
+  Future<void> deleteSession(String sid) {
+    return FirebaseFirestore.instance.runTransaction<void>((tx) async {
+      final snap = await tx.get(_ref);
+      if (!snap.exists) throw SaveException('Account data not found. Nothing was deleted.');
+      final raw = snap.data()?['sessions'];
+      final list = raw is List ? (_deep(raw) as List<dynamic>) : <dynamic>[];
+      final idx = list.indexWhere((x) => x is Map && '${x['id']}' == sid);
+      if (idx < 0) throw SaveException('That workout was not found. Pull down to refresh.');
+      if ((list[idx] as Map)['status'] == 'active') throw SaveException('Finish or reset today\u2019s workout first.');
+      list.removeAt(idx);
+      tx.set(_ref, {'sessions': list, 'updatedAt': DateTime.now().millisecondsSinceEpoch}, SetOptions(merge: true));
     });
   }
 

@@ -196,7 +196,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                       builder: (context, child) => Transform.translate(offset: Offset(_dx(box.maxWidth), 0), child: child),
                       child: IndexedStack(index: shown, children: [
                         LogScreen(data: cur, uid: widget.user.uid, onData: setData, onReload: reload, timer: timer),
-                        HistoryScreen(data: cur),
+                        HistoryScreen(data: cur, uid: widget.user.uid, onReload: reload, onGoLog: () => go(0)),
                         InsightScreen(data: cur, uid: widget.user.uid, onData: setData),
                         ProgressScreen(data: cur, onStart: () => go(0)),
                         ProfileScreen(data: cur, uid: widget.user.uid, onData: setData, onReload: reload),

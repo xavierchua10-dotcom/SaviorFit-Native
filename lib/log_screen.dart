@@ -241,6 +241,7 @@ class _LogScreenState extends State<LogScreen> {
         warmups: warmups ?? e.warmups,
         cardioList: e.cardioList,
         coach: e.coach,
+        supersetWith: e.supersetWith,
       );
 
   Future<bool> addSetAndRest(WorkoutSession s, Exercise ex, double kg, int reps, bool warm) async {
@@ -268,25 +269,94 @@ class _LogScreenState extends State<LogScreen> {
     }
     Push.ex = ex.name;
     Push.setNo = ex.sets.length + (warm ? 0 : 1);
-    if (widget.data.restAuto && !ex.cardio) widget.timer.start(widget.data.restSeconds);
+    bool restNow = widget.data.restAuto && !ex.cardio;
+    if (restNow && !warm && ex.supersetWith != null) {
+      // Superset: no rest between the pair. The timer starts once both have done the same number of sets.
+      final partner = s.exercises.where((e) => e.id == ex.supersetWith).toList();
+      if (partner.isNotEmpty && partner.first.supersetWith == ex.id) restNow = ex.sets.length + 1 == partner.first.sets.length;
+    }
+    if (restNow) widget.timer.start(widget.data.restSeconds);
     Brief.log('Added ${warm ? 'warm-up ' : 'set '}${widget.data.w(kg)} ${widget.data.unit} \u00d7 $reps to "${ex.name}"${pr != null ? ' \u2014 new PR' : ''}');
     _bg(() => repo.addSet(s.id, ex.id, id, kg, reps, prType: pr, warm: warm));
     return true;
   }
 
-  Future<void> addExercise(WorkoutSession s) async {
-    final pick = await pickExercise(context);
+  /// A, B, C... for each linked pair, in list order. role 1 = first of the pair.
+  Map<String, ({String letter, int role, Exercise partner})> _ssMap(WorkoutSession s) {
+    final m = <String, ({String letter, int role, Exercise partner})>{};
+    int n = 0;
+    for (final e in s.exercises) {
+      if (e.supersetWith == null || m.containsKey(e.id)) continue;
+      final ps = s.exercises.where((x) => x.id == e.supersetWith).toList();
+      if (ps.isEmpty || ps.first.supersetWith != e.id) continue;
+      final letter = String.fromCharCode(65 + (n++ % 26));
+      m[e.id] = (letter: letter, role: 1, partner: ps.first);
+      m[ps.first.id] = (letter: letter, role: 2, partner: e);
+    }
+    return m;
+  }
+
+  Future<void> _linkSuperset(WorkoutSession s, Exercise ex) async {
+    final cands = [for (final e in s.exercises) if (e.id != ex.id && !e.cardio && e.supersetWith == null) e];
+    if (cands.isEmpty) {
+      _toast('Add another exercise first, then link the two.');
+      return;
+    }
+    final pick = await showModalBottomSheet<Exercise>(
+      context: context,
+      backgroundColor: panel,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(18, 18, 18, 10),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('SUPERSET WITH', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600)),
+            SizedBox(height: 4),
+            Text('${ex.name} + one more. No rest between the two.', style: TextStyle(color: dim, fontSize: 12.5)),
+            SizedBox(height: 8),
+            for (final c in cands)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: ExPic.has(c.name) ? ExPic(name: c.name, size: 40) : null,
+                title: Text(c.name, style: TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: c.muscle.isEmpty ? null : Text(c.muscle, style: TextStyle(color: dim, fontSize: 12)),
+                onTap: () => Navigator.pop(ctx, c),
+              ),
+          ]),
+        ),
+      ),
+    );
     if (pick == null || !mounted) return;
-    final id = newId();
-    // Show it right away (like the web app); the save runs in the background.
-    final local = WorkoutSession(id: s.id, name: s.name, when: s.when, active: s.active, coach: s.coach, exercises: [...s.exercises, Exercise(id: id, name: pick.name, muscle: pick.muscle, target: null, sets: [], cardio: pick.cardio)]);
+    final ok = await run(() => repo.linkSuperset(s.id, ex.id, pick.id));
+    if (ok) {
+      Brief.log('Linked superset: ${ex.name} + ${pick.name}');
+      _toast('Linked ${ex.name} + ${pick.name}');
+    }
+  }
+
+  Future<void> addExercise(WorkoutSession s) async {
+    final picks = await pickExercises(context);
+    if (picks.isEmpty || !mounted) return;
+    final ids = [for (final _ in picks) newId()];
+    // Show them right away (like the web app); the saves run in the background, one after the other.
+    final local = WorkoutSession(
+      id: s.id,
+      name: s.name,
+      when: s.when,
+      active: s.active,
+      coach: s.coach,
+      exercises: [...s.exercises, for (int i = 0; i < picks.length; i++) Exercise(id: ids[i], name: picks[i].name, muscle: picks[i].muscle, target: null, sets: [], cardio: picks[i].cardio)],
+    );
     widget.onData(widget.data.withSession(local));
     setState(() {
-      openId = id; // the new one opens, the old one closes
-      closedIds.remove(id);
+      openId = ids.first; // the first new one opens, the old one closes
+      closedIds.remove(ids.first);
     });
-    Brief.log('Added exercise "${pick.name}"');
-    _bg(() => repo.addExercise(s.id, id, pick.name, pick.muscle, cardio: pick.cardio));
+    for (int i = 0; i < picks.length; i++) {
+      final pick = picks[i], id = ids[i];
+      Brief.log('Added exercise "${pick.name}"');
+      _bg(() => repo.addExercise(s.id, id, pick.name, pick.muscle, cardio: pick.cardio));
+    }
   }
 
   Future<void> rename(WorkoutSession s) async {
@@ -498,6 +568,31 @@ class _LogScreenState extends State<LogScreen> {
           open: _isOpen(s, ex),
           busy: busy,
           cardColor: cardColorOf(data),
+          ss: _ssMap(s)[ex.id],
+          onJump: () {
+            final p = _ssMap(s)[ex.id]?.partner;
+            if (p == null) return;
+            setState(() {
+              openId = p.id;
+              closedIds.remove(p.id);
+            });
+          },
+          onChange: () async {
+            final pick = await pickExercise(context);
+            if (pick == null || !mounted) return;
+            final ok = await run(() => repo.renameExercise(s.id, ex.id, pick.name, pick.muscle));
+            if (ok) Brief.log('Changed exercise "${ex.name}" to "${pick.name}"');
+          },
+          onLink: () => _linkSuperset(s, ex),
+          onUnlink: () async {
+            final ok = await run(() => repo.unlinkSuperset(s.id, ex.id));
+            if (ok) Brief.log('Unlinked superset: "${ex.name}"');
+          },
+          onToggleWarm: (set) async {
+            final ok = await run(() => repo.toggleWarm(s.id, ex.id, set.id));
+            if (ok) Brief.log('Moved set ${data.w(set.kg)} \u00d7 ${set.reps} on "${ex.name}" between warm-up and working');
+            return ok;
+          },
           prefill: data.rawSettings['prefillSets'] == false ? null : data.lastSetFor(ex.name),
           prevSets: data.prevSetsFor(ex.name),
           lastBest: data.lastBestFor(ex.name),
@@ -604,7 +699,16 @@ class ExerciseCard extends StatefulWidget {
     required this.onDeleteSet,
     required this.onDeleteExercise,
     this.cardColor,
+    this.ss,
+    this.onJump,
+    this.onChange,
+    this.onLink,
+    this.onUnlink,
+    this.onToggleWarm,
   });
+  final ({String letter, int role, Exercise partner})? ss;
+  final VoidCallback? onJump, onChange, onLink, onUnlink;
+  final Future<bool> Function(SetEntry set)? onToggleWarm;
   final Color? cardColor;
   final Exercise ex;
   final double factor;
@@ -833,14 +937,24 @@ class _ExerciseCardState extends State<ExerciseCard> {
             color: panel2,
             onSelected: _menu,
             icon: Icon(Icons.more_horiz, color: dim),
-            itemBuilder: (_) => [PopupMenuItem(value: 'remove', child: Text('Remove exercise'))],
+            itemBuilder: (_) => _menuItems(),
           ),
         ]),
       ]),
     );
   }
 
+  List<PopupMenuEntry<String>> _menuItems() => [
+        if (widget.onChange != null) PopupMenuItem(value: 'change', child: Text('Change exercise')),
+        if (!widget.ex.cardio && widget.ss != null && widget.onUnlink != null) PopupMenuItem(value: 'unlink', child: Text('Unlink Superset')),
+        if (!widget.ex.cardio && widget.ss == null && widget.onLink != null) PopupMenuItem(value: 'link', child: Text('Link as Superset')),
+        PopupMenuItem(value: 'remove', child: Text('Delete', style: TextStyle(color: Color(0xFFE5686B)))),
+      ];
+
   Future<void> _menu(String v) async {
+    if (v == 'change') return widget.onChange?.call();
+    if (v == 'link') return widget.onLink?.call();
+    if (v == 'unlink') return widget.onUnlink?.call();
     if (v != 'remove') return;
     final ok = await showDialog<bool>(
       context: context,
@@ -894,17 +1008,110 @@ class _ExerciseCardState extends State<ExerciseCard> {
         child: Text(m.toUpperCase(), style: TextStyle(fontFamily: 'JBMono', fontSize: 10, fontWeight: FontWeight.w700, color: dim, letterSpacing: .5)),
       );
 
-  Widget _tile(String label, Widget value) => Expanded(
-        child: Container(
-          padding: EdgeInsets.fromLTRB(12, 10, 12, 10),
-          decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(12)),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(label, style: TextStyle(fontFamily: 'JBMono', fontSize: 9.5, fontWeight: FontWeight.w700, letterSpacing: 1.2, color: faint)),
-            SizedBox(height: 4),
-            value,
-          ]),
+  Widget _tile(String label, Widget value, {VoidCallback? onTap}) => Expanded(
+        child: GestureDetector(
+          onTap: onTap,
+          child: Container(
+            padding: EdgeInsets.fromLTRB(12, 10, 12, 10),
+            decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(12)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label, style: TextStyle(fontFamily: 'JBMono', fontSize: 9.5, fontWeight: FontWeight.w700, letterSpacing: 1.2, color: faint)),
+              SizedBox(height: 4),
+              value,
+            ]),
+          ),
         ),
       );
+
+  void _info(String title, String msg, {String? how}) => showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: panel,
+          title: Text(title),
+          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(msg, style: TextStyle(color: dim, height: 1.4)),
+            if (how != null) ...[SizedBox(height: 10), Text(how, style: TextStyle(fontFamily: 'JBMono', fontSize: 12, color: gold))],
+          ]),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Got it'))],
+        ),
+      );
+
+  void _prInfo(SetEntry st) {
+    final t = st.prType;
+    if (t == 'weight') return _info('Weight PR', 'The heaviest weight you\u2019ve lifted on this exercise. Moving up in weight counts as progress even if your reps dip.');
+    if (t == 'reps') return _info('Rep PR', 'More reps than you\u2019ve ever done at this weight (or a heavier one). Adding reps is how you earn the next weight jump.');
+    if (t == 'e1rm') return _info('Strength PR', 'Your highest estimated 1RM yet. The weight and reps together add up to a new best, even if neither one is a record on its own.');
+    _info('PR = Personal Record', 'You earn a PR badge when you beat your own best on an exercise: a heavier weight, more reps at a weight, or a higher estimated 1RM.');
+  }
+
+  void _upInfo(int idx, SetEntry cur, SetEntry prev) => _info(
+        'Up from last time',
+        'Set ${idx + 1} last time: ${_fmt(prev.kg)} ${widget.unit.toUpperCase()} \u00d7 ${prev.reps}. Today: ${_fmt(cur.kg)} ${widget.unit.toUpperCase()} \u00d7 ${cur.reps}. A green arrow means you did more than the same set last time \u2014 more reps, more weight, or both. It isn\u2019t an all-time record; that\u2019s the PR badge.',
+        how: 'Total work: ${_fmt(prev.kg * prev.reps)} \u2192 ${_fmt(cur.kg * cur.reps)} ${widget.unit.toUpperCase()}',
+      );
+
+  Future<void> _lastTime() async {
+    final sets = widget.prevSets;
+    final best = widget.lastBest;
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: panel,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(18, 18, 18, 16),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(widget.ex.name.toUpperCase(), style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600)),
+            SizedBox(height: 2),
+            Text('LAST TIME', style: TextStyle(fontFamily: 'JBMono', fontSize: 10.5, letterSpacing: 1.4, color: faint, fontWeight: FontWeight.w700)),
+            SizedBox(height: 10),
+            if (sets.isEmpty) Text('No sets logged for this exercise last time.', style: TextStyle(color: dim)),
+            for (int i = 0; i < sets.length; i++)
+              Container(
+                margin: EdgeInsets.only(bottom: 6),
+                padding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(12), border: Border.all(color: best != null && sets[i].kg == best.kg && sets[i].reps == best.reps ? gold : Colors.transparent)),
+                child: Row(children: [
+                  CircleAvatar(radius: 11, backgroundColor: panel3, child: Text('${i + 1}', style: TextStyle(fontSize: 10.5, color: dim, fontWeight: FontWeight.w700))),
+                  SizedBox(width: 12),
+                  Text(sets[i].kg > 0 ? '${_fmt(sets[i].kg)} ${widget.unit.toUpperCase()}  \u00d7  ${sets[i].reps}' : '${sets[i].reps} reps', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+                  if (sets[i].isPR) ...[
+                    SizedBox(width: 8),
+                    Container(padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2), decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(6)), child: Text('PR', style: TextStyle(color: Color(0xFF1A1300), fontSize: 10, fontWeight: FontWeight.w800))),
+                  ],
+                ]),
+              ),
+            if (sets.isNotEmpty && best != null) Text('Gold = the set shown as your Last best', style: TextStyle(color: faint, fontSize: 11.5)),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _ssStrip(Exercise ex) {
+    final ss = widget.ss!;
+    final p = ss.partner;
+    final done = ex.sets.length < p.sets.length ? ex.sets.length : p.sets.length;
+    final left = ss.role == 1 ? 'NEXT \u2193 ${ss.letter}2 \u00b7 ${p.name}' : 'THEN REST \u2191 back to ${ss.letter}1';
+    return GestureDetector(
+      onTap: widget.onJump,
+      child: Container(
+        margin: EdgeInsets.fromLTRB(12, 0, 12, 8),
+        padding: EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        decoration: BoxDecoration(color: gold.withOpacity(.12), borderRadius: BorderRadius.circular(12), border: Border.all(color: gold.withOpacity(.4))),
+        child: Row(children: [
+          Container(
+            padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(6)),
+            child: Text('${ss.letter}${ss.role}', style: TextStyle(color: Color(0xFF1C1500), fontSize: 11, fontWeight: FontWeight.w800)),
+          ),
+          SizedBox(width: 8),
+          Expanded(child: Text(left, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'JBMono', fontSize: 11, fontWeight: FontWeight.w600, color: gold))),
+          Text('ROUNDS $done', style: TextStyle(fontFamily: 'JBMono', fontSize: 11, color: dim)),
+        ]),
+      ),
+    );
+  }
 
   Widget _tiles(Exercise ex) {
     final n = ex.target ?? 3;
@@ -916,7 +1123,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
         _tile('SUGGESTED', Text('$n sets × ${widget.range.$1}–${widget.range.$2} reps', style: big.copyWith(fontSize: 14))),
         SizedBox(width: 8),
         lb != null
-            ? _tile('LAST BEST', Text('${_fmt(lb.kg)} ${widget.unit} × ${lb.reps}', style: big.copyWith(fontSize: 14)))
+            ? _tile('LAST BEST', Text('${_fmt(lb.kg)} ${widget.unit} × ${lb.reps}', style: big.copyWith(fontSize: 14)), onTap: _lastTime)
             : _tile('FIRST TIME', Text('Start light, focus on form', style: TextStyle(fontSize: 12, color: dim, height: 1.25))),
       ]),
     );
@@ -1091,15 +1298,58 @@ class _ExerciseCardState extends State<ExerciseCard> {
               color: panel2,
               onSelected: _menu,
               icon: Icon(Icons.more_vert, color: dim, size: 20),
-              itemBuilder: (_) => [PopupMenuItem(value: 'remove', child: Text('Remove exercise'))],
+              itemBuilder: (_) => _menuItems(),
             ),
           ]),
         ),
+        if (widget.ss != null) _ssStrip(ex),
         if (!ex.cardio) _tiles(ex),
         if (ex.cardio) _cardioPanel(ex) else _strengthBody(ex),
         ]),
       ]),
     );
+  }
+
+  Future<void> _setMenu(SetEntry st, bool isWarm) async {
+    final act = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: panel,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          SizedBox(height: 8),
+          if (!widget.ex.cardio && widget.onToggleWarm != null) ListTile(leading: Icon(Icons.local_fire_department_outlined, color: dim), title: Text(isWarm ? 'Make working set' : 'Mark as warm-up', style: TextStyle(fontWeight: FontWeight.w600)), onTap: () => Navigator.pop(ctx, 'warm')),
+          ListTile(leading: Icon(Icons.sticky_note_2_outlined, color: dim), title: Text(st.note != null && st.note!.isNotEmpty ? 'Edit note' : 'Add note', style: TextStyle(fontWeight: FontWeight.w600)), onTap: () => Navigator.pop(ctx, 'note')),
+          ListTile(leading: Icon(Icons.edit_outlined, color: dim), title: Text('Edit set', style: TextStyle(fontWeight: FontWeight.w600)), onTap: () => Navigator.pop(ctx, 'edit')),
+          ListTile(leading: Icon(Icons.delete_outline, color: Color(0xFFE5686B)), title: Text('Delete set', style: TextStyle(fontWeight: FontWeight.w600, color: Color(0xFFE5686B))), onTap: () => Navigator.pop(ctx, 'del')),
+          SizedBox(height: 6),
+        ]),
+      ),
+    );
+    if (act == null || !mounted) return;
+    if (act == 'warm') {
+      await widget.onToggleWarm!(st);
+    } else if (act == 'del') {
+      await widget.onDeleteSet(st);
+    } else if (act == 'edit') {
+      await _edit(st);
+    } else if (act == 'note') {
+      final c = TextEditingController(text: st.note ?? '');
+      final res = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: panel,
+          title: Text('Set note'),
+          content: TextField(controller: c, autofocus: true, maxLength: 240, maxLines: 3, decoration: InputDecoration(hintText: 'e.g. felt easy, belt on')),
+          actions: [
+            if (st.note != null && st.note!.isNotEmpty) TextButton(onPressed: () => Navigator.pop(ctx, ''), child: Text('Remove', style: TextStyle(color: Color(0xFFE5686B)))),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Cancel')),
+            TextButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: Text('Save')),
+          ],
+        ),
+      );
+      if (res != null) await widget.onEditSet(st, st.kg, st.reps, res);
+    }
   }
 
   Widget _setRow(SetEntry st, String label, bool isWarm, SetEntry? prev) {
@@ -1113,7 +1363,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
       },
       background: Container(alignment: Alignment.centerRight, padding: EdgeInsets.only(right: 16), color: Color(0xFFE5686B).withOpacity(.25), child: Icon(Icons.delete_outline, color: Color(0xFFE5686B))),
       child: InkWell(
-        onTap: widget.busy ? null : () => _edit(st),
+        onTap: widget.busy ? null : () => _setMenu(st, isWarm),
         child: Container(
           padding: EdgeInsets.symmetric(vertical: 9),
           decoration: BoxDecoration(border: Border(top: BorderSide(color: txt.withValues(alpha: .06)))),
@@ -1122,13 +1372,16 @@ class _ExerciseCardState extends State<ExerciseCard> {
               CircleAvatar(radius: 12, backgroundColor: panel2, child: Text(label, style: TextStyle(fontSize: 11, color: isWarm ? gold : dim, fontWeight: FontWeight.w700))),
               SizedBox(width: 12),
               Text('${_fmt(st.kg)} ${widget.unit.toUpperCase()}  ×  ${st.reps}', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: isWarm ? dim : txt)),
-              if (up) ...[SizedBox(width: 6), Icon(Icons.arrow_upward, size: 14, color: ok)],
+              if (up) ...[SizedBox(width: 6), GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => _upInfo(int.tryParse(label) == null ? 0 : int.parse(label) - 1, st, prev), child: Padding(padding: EdgeInsets.all(4), child: Icon(Icons.arrow_upward, size: 14, color: ok)))],
               if (st.isPR) ...[
                 SizedBox(width: 8),
-                Container(
-                  padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(6)),
-                  child: Text('PR', style: TextStyle(color: Color(0xFF1A1300), fontSize: 10, fontWeight: FontWeight.w800)),
+                GestureDetector(
+                  onTap: () => _prInfo(st),
+                  child: Container(
+                    padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(6)),
+                    child: Text('PR', style: TextStyle(color: Color(0xFF1A1300), fontSize: 10, fontWeight: FontWeight.w800)),
+                  ),
                 ),
               ],
               Spacer(),

@@ -58,6 +58,14 @@ Future<LibEx?> pickExercise(BuildContext context) {
   return Navigator.of(context).push<LibEx>(MaterialPageRoute(builder: (_) => ExerciseSearchScreen()));
 }
 
+/// Same screen with "Select several": returns every exercise ticked (or the one tapped).
+Future<List<LibEx>> pickExercises(BuildContext context) async {
+  final r = await Navigator.of(context).push<Object>(MaterialPageRoute(builder: (_) => ExerciseSearchScreen(multi: true)));
+  if (r is LibEx) return [r];
+  if (r is List<LibEx>) return r;
+  return [];
+}
+
 const _pillGroups = [
   ['Chest', 'Chest'],
   ['Back', 'Back,Traps'],
@@ -73,7 +81,8 @@ const _muscleImg = {
 };
 
 class ExerciseSearchScreen extends StatefulWidget {
-  ExerciseSearchScreen({super.key});
+  ExerciseSearchScreen({super.key, this.multi = false});
+  final bool multi;
   @override
   State<ExerciseSearchScreen> createState() => _ExerciseSearchState();
 }
@@ -83,6 +92,8 @@ class _ExerciseSearchState extends State<ExerciseSearchScreen> {
   String q = '';
   String pill = ''; // '' = All, else the pill label
   bool panelOpen = false;
+  bool multiOn = false;
+  final List<LibEx> picks = [];
   final Set<String> fTypes = {}, fMuscles = {}, fEquip = {};
 
   @override
@@ -141,11 +152,23 @@ class _ExerciseSearchState extends State<ExerciseSearchScreen> {
     );
   }
 
+  int _pickAt(LibEx e) => picks.indexWhere((x) => x.name == e.name);
+
   Widget _item(LibEx e) => GestureDetector(
-        onTap: () => Navigator.pop(context, e),
+        onTap: () {
+          if (!multiOn) return Navigator.pop(context, e);
+          setState(() {
+            final i = _pickAt(e);
+            if (i >= 0) {
+              picks.removeAt(i);
+            } else {
+              picks.add(e);
+            }
+          });
+        },
         child: Container(
           padding: EdgeInsets.all(10),
-          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
+          decoration: BoxDecoration(color: _pickAt(e) >= 0 ? gold.withOpacity(.14) : panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: _pickAt(e) >= 0 ? gold : line, width: _pickAt(e) >= 0 ? 2 : 1)),
           child: Column(children: [
             _pic(e),
             SizedBox(height: 8),
@@ -231,7 +254,15 @@ class _ExerciseSearchState extends State<ExerciseSearchScreen> {
     final body = <Widget>[];
     if (ql.isNotEmpty && !exact) {
       body.add(GestureDetector(
-        onTap: () => Navigator.pop(context, LibEx(q.trim(), '', '')),
+        onTap: () {
+          final c = LibEx(q.trim(), '', '');
+          if (!multiOn) return Navigator.pop(context, c);
+          setState(() {
+            if (_pickAt(c) < 0) picks.add(c);
+            ctl.clear();
+            q = '';
+          });
+        },
         child: Container(
           margin: EdgeInsets.only(top: 6, bottom: 4),
           padding: EdgeInsets.all(14),
@@ -299,6 +330,21 @@ class _ExerciseSearchState extends State<ExerciseSearchScreen> {
                   ),
                 ),
               ),
+              if (widget.multi) ...[
+                SizedBox(width: 8),
+                GestureDetector(
+                  onTap: () => setState(() {
+                    multiOn = !multiOn;
+                    if (!multiOn) picks.clear();
+                  }),
+                  child: Container(
+                    width: 46,
+                    height: 46,
+                    decoration: BoxDecoration(color: multiOn ? gold.withOpacity(.18) : panel2, borderRadius: BorderRadius.circular(14), border: Border.all(color: multiOn ? gold : line)),
+                    child: Icon(Icons.checklist, color: multiOn ? gold : dim, size: 21),
+                  ),
+                ),
+              ],
               SizedBox(width: 8),
               GestureDetector(
                 onTap: () => setState(() => panelOpen = !panelOpen),
@@ -331,6 +377,20 @@ class _ExerciseSearchState extends State<ExerciseSearchScreen> {
               children: body,
             ),
           ),
+          if (multiOn && picks.isNotEmpty)
+            Container(
+              padding: EdgeInsets.fromLTRB(16, 10, 16, 12),
+              decoration: BoxDecoration(color: panel, border: Border(top: BorderSide(color: line))),
+              child: SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: FilledButton(
+                  onPressed: () => Navigator.pop(context, List<LibEx>.from(picks)),
+                  style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Color(0xFF1C1500), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                  child: Text('ADD ${picks.length} EXERCISE${picks.length == 1 ? '' : 'S'}', style: TextStyle(fontFamily: 'Oswald', fontWeight: FontWeight.w700, letterSpacing: .8, fontSize: 15)),
+                ),
+              ),
+            ),
         ]),
       ),
     );
