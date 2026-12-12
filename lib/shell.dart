@@ -9,6 +9,7 @@ import 'models.dart';
 import 'profile_screen.dart';
 import 'progress_screen.dart';
 import 'extras.dart';
+import 'achievements.dart';
 import 'login_screen.dart';
 import 'pro.dart';
 import 'tour.dart';
@@ -247,7 +248,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
           ),
         ]),
         Row(children: [
-          HeaderBtn(svg: svgBell, onTap: () => note('No notifications yet.')),
+          HeaderBtn(svg: svgBell, onTap: () => showBell(context, cur, () => _openPricing(cur))),
           SizedBox(width: 8),
           HeaderBtn(svg: svgClock, onTap: () => showRestPicker(context, cur.restSeconds, timer)),
           SizedBox(width: 8),

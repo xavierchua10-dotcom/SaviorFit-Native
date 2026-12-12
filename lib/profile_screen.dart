@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import 'export.dart';
+import 'achievements.dart';
 import 'login_screen.dart';
 import 'models.dart';
 import 'pro.dart';
@@ -155,6 +156,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
           sub: data.planLabel == 'Basic' ? 'Free trial, monthly and yearly plans' : data.planLabel,
           trailing: SrAction(isPro ? (data.paidActive ? 'Manage' : 'Details') : 'Upgrade', onTap: _openPlans),
         ),
+      ]),
+      SectionTitle('Achievements', top: 4),
+      SettingsGroup(rows: [
+        SettingsRow(label: 'Badges and trophies', sub: 'Workouts, streaks, records and more', trailing: SrAction('View', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AchievementsScreen(data: data))))),
       ]),
       SectionTitle('Help', top: 4),
       SettingsGroup(rows: [
