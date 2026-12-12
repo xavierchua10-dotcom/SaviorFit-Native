@@ -26,7 +26,7 @@ class RestTimer extends ChangeNotifier {
     _t?.cancel();
     total = seconds;
     _endsAt = DateTime.now().add(Duration(seconds: seconds));
-    _t = Timer.periodic(const Duration(milliseconds: 250), (_) {
+    _t = Timer.periodic(Duration(milliseconds: 250), (_) {
       if (_endsAt != null && DateTime.now().isAfter(_endsAt!)) {
         _ring();
       }
@@ -73,19 +73,19 @@ Future<void> showRestPicker(BuildContext context, int defaultSecs, RestTimer tim
   final secs = await showModalBottomSheet<int>(
     context: context,
     backgroundColor: panel,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
     builder: (ctx) => SafeArea(
       child: Padding(
-        padding: const EdgeInsets.all(18),
+        padding: EdgeInsets.all(18),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('REST TIMER', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 12),
+          Text('REST TIMER', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600)),
+          SizedBox(height: 12),
           Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final v in const [30, 45, 60, 90, 120, 150, 180, 240])
+            for (final v in [30, 45, 60, 90, 120, 150, 180, 240])
               ActionChip(
                 backgroundColor: panel2,
                 side: BorderSide(color: v == defaultSecs ? gold : line),
-                label: Text(fmtMMSS(v), style: const TextStyle(fontFamily: 'JBMono', fontWeight: FontWeight.w700)),
+                label: Text(fmtMMSS(v), style: TextStyle(fontFamily: 'JBMono', fontWeight: FontWeight.w700)),
                 onPressed: () => Navigator.pop(ctx, v),
               ),
           ]),

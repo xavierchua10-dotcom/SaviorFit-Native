@@ -25,6 +25,7 @@ Future<void> main() async {
     await ExPic.load();
     await ExLib.load();
     await Templates.load();
+    await ThemeCtl.load();
   } catch (_) {}
   runApp(const SaviorFitApp());
 }
@@ -32,24 +33,35 @@ Future<void> main() async {
 class SaviorFitApp extends StatelessWidget {
   const SaviorFitApp({super.key});
   @override
-  Widget build(BuildContext context) => MaterialApp(
-        debugShowCheckedModeBanner: false,
-        title: 'SaviorFit',
-        theme: ThemeData(
-          brightness: Brightness.dark,
-          fontFamily: 'Inter',
-          scaffoldBackgroundColor: bg,
-          colorScheme: const ColorScheme.dark(primary: gold),
-        ),
-        home: StreamBuilder<User?>(
-          stream: FirebaseAuth.instance.authStateChanges(),
-          builder: (context, snap) {
-            if (snap.connectionState == ConnectionState.waiting) {
-              return const Scaffold(body: Center(child: CircularProgressIndicator(color: gold)));
-            }
-            final user = snap.data;
-            return user == null ? const LoginScreen() : HomeShell(user: user);
-          },
-        ),
+  Widget build(BuildContext context) => ValueListenableBuilder<String>(
+        valueListenable: ThemeCtl.mode,
+        builder: (context, mode, _) {
+          Pal.light = ThemeCtl.resolve(mode, WidgetsBinding.instance.platformDispatcher.platformBrightness);
+          final b = Pal.light ? Brightness.light : Brightness.dark;
+          return MaterialApp(
+            debugShowCheckedModeBanner: false,
+            title: 'SaviorFit',
+            theme: ThemeData(
+              brightness: b,
+              fontFamily: 'Inter',
+              scaffoldBackgroundColor: bg,
+              canvasColor: panel,
+              cardColor: panel,
+              dialogTheme: DialogThemeData(backgroundColor: panel),
+              iconTheme: IconThemeData(color: txt),
+              colorScheme: Pal.light ? const ColorScheme.light(primary: gold) : const ColorScheme.dark(primary: gold),
+            ),
+            home: StreamBuilder<User?>(
+              stream: FirebaseAuth.instance.authStateChanges(),
+              builder: (context, snap) {
+                if (snap.connectionState == ConnectionState.waiting) {
+                  return const Scaffold(body: Center(child: CircularProgressIndicator(color: gold)));
+                }
+                final user = snap.data;
+                return user == null ? const LoginScreen() : HomeShell(user: user);
+              },
+            ),
+          );
+        },
       );
 }

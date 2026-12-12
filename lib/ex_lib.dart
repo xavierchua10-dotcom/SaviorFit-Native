@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import 'ex_pic.dart';
 import 'theme.dart';
+import 'widgets.dart';
 
 class LibEx {
   LibEx(this.name, this.muscle, this.equipment, {this.cardio = false});
@@ -16,7 +17,7 @@ class LibEx {
 
 /// Cardio machines and activities. Same list as the web app. incline: shows an incline box. dist: shows a distance box.
 class CardioInfo {
-  const CardioInfo(this.name, this.equipment, {this.incline = false, this.dist = true});
+  CardioInfo(this.name, this.equipment, {this.incline = false, this.dist = true});
   final String name;
   final String equipment;
   final bool incline;
@@ -52,74 +53,303 @@ class ExLib {
   }
 }
 
-/// Bottom sheet: search the same exercise library as the web app. Returns the chosen exercise.
+/// Full-screen Add Exercise, like the web app: search, muscle pills, filters and a picture grid.
 Future<LibEx?> pickExercise(BuildContext context) {
-  return showModalBottomSheet<LibEx>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: panel,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
-    builder: (ctx) => const _Picker(),
-  );
+  return Navigator.of(context).push<LibEx>(MaterialPageRoute(builder: (_) => ExerciseSearchScreen()));
 }
 
-class _Picker extends StatefulWidget {
-  const _Picker();
+const _pillGroups = [
+  ['Chest', 'Chest'],
+  ['Back', 'Back,Traps'],
+  ['Legs', 'Quads,Hamstrings,Glutes,Calves'],
+  ['Shoulders', 'Shoulders'],
+  ['Arms', 'Biceps,Triceps,Forearms'],
+  ['Core', 'Abs'],
+];
+
+const _muscleImg = {
+  'Chest': 'chest', 'Back': 'back', 'Quads': 'quads', 'Abs': 'abs', 'Shoulders': 'shoulders', 'Glutes': 'glutes', 'Triceps': 'triceps',
+  'Biceps': 'biceps', 'Hamstrings': 'hamstrings', 'Forearms': 'forearms', 'Traps': 'traps', 'Calves': 'calves',
+};
+
+class ExerciseSearchScreen extends StatefulWidget {
+  ExerciseSearchScreen({super.key});
   @override
-  State<_Picker> createState() => _PickerState();
+  State<ExerciseSearchScreen> createState() => _ExerciseSearchState();
 }
 
-class _PickerState extends State<_Picker> {
+class _ExerciseSearchState extends State<ExerciseSearchScreen> {
+  final ctl = TextEditingController();
   String q = '';
+  String pill = ''; // '' = All, else the pill label
+  bool panelOpen = false;
+  final Set<String> fTypes = {}, fMuscles = {}, fEquip = {};
+
+  @override
+  void dispose() {
+    ctl.dispose();
+    super.dispose();
+  }
+
+  List<String> _pillMuscles() {
+    for (final g in _pillGroups) {
+      if (g[0] == pill) return g[1].split(',');
+    }
+    return const [];
+  }
+
+  bool get _filtered => fTypes.isNotEmpty || fMuscles.isNotEmpty || fEquip.isNotEmpty;
+
+  bool _isCal(LibEx e) => e.equipment == 'Bodyweight';
+
+  List<LibEx> _strength() {
+    final ql = q.trim().toLowerCase();
+    final pm = _pillMuscles();
+    final showStrength = fTypes.isEmpty || fTypes.contains('strength') || fTypes.contains('calisthenics');
+    if (!showStrength) return [];
+    final calOnly = fTypes.contains('calisthenics') && !fTypes.contains('strength');
+    return ExLib.all.where((e) {
+      if (pm.isNotEmpty && !pm.contains(e.muscle)) return false;
+      if (fMuscles.isNotEmpty && !fMuscles.contains(e.muscle)) return false;
+      if (fEquip.isNotEmpty && !fEquip.contains(e.equipment)) return false;
+      if (calOnly && !_isCal(e)) return false;
+      if (ql.isNotEmpty && !(e.name.toLowerCase().contains(ql) || e.muscle.toLowerCase().contains(ql) || e.equipment.toLowerCase().contains(ql))) return false;
+      return true;
+    }).toList();
+  }
+
+  List<LibEx> _cardio() {
+    if (pill.isNotEmpty || fMuscles.isNotEmpty) return [];
+    if (fTypes.isNotEmpty && !fTypes.contains('cardio')) return [];
+    final ql = q.trim().toLowerCase();
+    return [
+      for (final c in cardioLibrary)
+        if ((fEquip.isEmpty || fEquip.contains(c.equipment)) && (ql.isEmpty || c.name.toLowerCase().contains(ql) || 'cardio'.contains(ql) || c.equipment.toLowerCase().contains(ql)))
+          LibEx(c.name, 'Cardio', c.equipment, cardio: true)
+    ];
+  }
+
+  Widget _pic(LibEx e) {
+    if (ExPic.has(e.name)) return ExPic(name: e.name, size: 84);
+    final m = _muscleImg[e.muscle];
+    return Container(
+      width: 84,
+      height: 84,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: gold.withOpacity(.35), width: 1.5)),
+      child: e.cardio || m == null ? Icon(Icons.directions_run, color: gold, size: 34) : Image.asset('assets/muscles/$m.png', fit: BoxFit.cover, errorBuilder: (_, __, ___) => SizedBox.shrink()),
+    );
+  }
+
+  Widget _item(LibEx e) => GestureDetector(
+        onTap: () => Navigator.pop(context, e),
+        child: Container(
+          padding: EdgeInsets.all(10),
+          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
+          child: Column(children: [
+            _pic(e),
+            SizedBox(height: 8),
+            Expanded(child: Text(e.name, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, height: 1.2, color: txt))),
+            SizedBox(height: 4),
+            Container(
+              padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(color: panel3, borderRadius: BorderRadius.circular(10)),
+              child: Text(e.equipment, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: dim)),
+            ),
+          ]),
+        ),
+      );
+
+  Widget _grid(List<LibEx> l) => GridView.count(
+        shrinkWrap: true,
+        physics: NeverScrollableScrollPhysics(),
+        crossAxisCount: 2,
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 10,
+        childAspectRatio: .86,
+        children: [for (final e in l) _item(e)],
+      );
+
+  Widget _head(String t, int n) => Padding(
+        padding: EdgeInsets.fromLTRB(2, 16, 2, 8),
+        child: Row(children: [
+          Text(t.toUpperCase(), style: TextStyle(fontFamily: 'Oswald', fontSize: 14, fontWeight: FontWeight.w600, letterSpacing: 1.2, color: dim)),
+          Spacer(),
+          Text('$n', style: TextStyle(fontFamily: 'JBMono', fontSize: 11, color: faint)),
+        ]),
+      );
+
+  Widget _chip(String t, bool on, VoidCallback f) => GestureDetector(
+        onTap: f,
+        child: Container(
+          padding: EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          decoration: BoxDecoration(color: on ? gold : panel, borderRadius: BorderRadius.circular(99), border: Border.all(color: on ? gold : line)),
+          child: Text(t, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: on ? Color(0xFF1C1500) : dim)),
+        ),
+      );
+
+  Widget _filterPanel() {
+    final muscles = ExLib.all.map((e) => e.muscle).toSet().toList()..sort();
+    final equip = {...ExLib.all.map((e) => e.equipment), ...cardioLibrary.map((c) => c.equipment)}.toList()..sort();
+    Widget group(String t, List<String> items, Set<String> sel, {Map<String, String>? labels}) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Padding(padding: EdgeInsets.only(top: 10, bottom: 6), child: Text(t, style: TextStyle(fontFamily: 'JBMono', fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1.2, color: faint))),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final i in items) _chip(labels?[i] ?? i, sel.contains(i), () => setState(() => sel.contains(i) ? sel.remove(i) : sel.add(i)))
+          ]),
+        ]);
+    return Container(
+      margin: EdgeInsets.fromLTRB(16, 0, 16, 10),
+      padding: EdgeInsets.fromLTRB(14, 4, 14, 14),
+      decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        group('TYPE', ['strength', 'cardio', 'calisthenics'], fTypes, labels: {'strength': 'Strength', 'cardio': 'Cardio', 'calisthenics': 'Calisthenics'}),
+        group('MUSCLE', muscles, fMuscles),
+        group('EQUIPMENT', equip, fEquip),
+        if (_filtered)
+          Padding(
+            padding: EdgeInsets.only(top: 10),
+            child: GestureDetector(
+              onTap: () => setState(() {
+                fTypes.clear();
+                fMuscles.clear();
+                fEquip.clear();
+              }),
+              child: Text('Clear filters', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: gold)),
+            ),
+          ),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final ql = q.trim().toLowerCase();
-    final cardioMatches = [
-      for (final c in cardioLibrary)
-        if (ql.isEmpty || c.name.toLowerCase().contains(ql) || 'cardio'.contains(ql) || c.equipment.toLowerCase().contains(ql)) LibEx(c.name, 'Cardio', c.equipment, cardio: true)
-    ];
-    final matches = ExLib.all.where((e) => ql.isEmpty || e.name.toLowerCase().contains(ql) || e.muscle.toLowerCase().contains(ql) || e.equipment.toLowerCase().contains(ql)).take(80).toList();
+    final strength = _strength();
+    final cardio = _cardio();
+    final total = ExLib.all.length + cardioLibrary.length;
     final exact = ExLib.all.any((e) => e.name.toLowerCase() == ql) || cardioLibrary.any((e) => e.name.toLowerCase() == ql);
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: SizedBox(
-        height: MediaQuery.of(context).size.height * .8,
+    final body = <Widget>[];
+    if (ql.isNotEmpty && !exact) {
+      body.add(GestureDetector(
+        onTap: () => Navigator.pop(context, LibEx(q.trim(), '', '')),
+        child: Container(
+          margin: EdgeInsets.only(top: 6, bottom: 4),
+          padding: EdgeInsets.all(14),
+          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(14), border: Border.all(color: goldDim)),
+          child: Row(children: [
+            Icon(Icons.add_circle_outline, color: gold),
+            SizedBox(width: 10),
+            Expanded(child: Text('Use “${q.trim()}”', style: TextStyle(fontWeight: FontWeight.w600, color: txt))),
+          ]),
+        ),
+      ));
+    }
+    final flat = ql.isNotEmpty || pill.isNotEmpty || _filtered;
+    if (flat) {
+      final all = [...strength, ...cardio];
+      if (all.isEmpty) body.add(Padding(padding: EdgeInsets.all(30), child: Center(child: Text('No exercise found', style: TextStyle(color: dim)))));
+      if (all.isNotEmpty) {
+        body.add(_head('${all.length} exercises', all.length));
+        body.add(_grid(all));
+      }
+    } else {
+      final groups = <String, List<LibEx>>{};
+      for (final e in strength) {
+        groups.putIfAbsent(e.muscle, () => []).add(e);
+      }
+      for (final m in ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Forearms', 'Quads', 'Hamstrings', 'Glutes', 'Calves', 'Abs', 'Traps']) {
+        final l = groups[m];
+        if (l == null || l.isEmpty) continue;
+        body.add(_head(m, l.length));
+        body.add(_grid(l));
+      }
+      if (cardio.isNotEmpty) {
+        body.add(_head('Cardio', cardio.length));
+        body.add(_grid(cardio));
+      }
+    }
+    return Scaffold(
+      backgroundColor: bg,
+      body: SafeArea(
         child: Column(children: [
-          const SizedBox(height: 10),
-          Container(width: 40, height: 4, decoration: BoxDecoration(color: line, borderRadius: BorderRadius.circular(4))),
           Padding(
-            padding: const EdgeInsets.all(14),
-            child: TextField(
-              autofocus: false,
-              onChanged: (v) => setState(() => q = v),
-              decoration: InputDecoration(
-                hintText: 'Search exercises',
-                prefixIcon: const Icon(Icons.search, color: dim),
-                filled: true,
-                fillColor: panel2,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+            padding: EdgeInsets.fromLTRB(6, 8, 12, 8),
+            child: Row(children: [
+              IconButton(onPressed: () => Navigator.pop(context), icon: Icon(Icons.arrow_back, color: txt)),
+              Expanded(
+                child: SizedBox(
+                  height: 46,
+                  child: TextField(
+                    controller: ctl,
+                    onChanged: (v) => setState(() => q = v),
+                    style: TextStyle(color: txt),
+                    decoration: InputDecoration(
+                      hintText: 'Search exercises',
+                      hintStyle: TextStyle(color: faint),
+                      prefixIcon: Icon(Icons.search, color: dim),
+                      suffixIcon: q.isEmpty ? null : IconButton(icon: Icon(Icons.close, color: dim, size: 18), onPressed: () => setState(() {
+                            ctl.clear();
+                            q = '';
+                          })),
+                      filled: true,
+                      fillColor: panel2,
+                      contentPadding: EdgeInsets.zero,
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                    ),
+                  ),
+                ),
               ),
+              SizedBox(width: 8),
+              GestureDetector(
+                onTap: () => setState(() => panelOpen = !panelOpen),
+                child: Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(color: panelOpen || _filtered ? gold.withOpacity(.18) : panel2, borderRadius: BorderRadius.circular(14), border: Border.all(color: panelOpen || _filtered ? gold : line)),
+                  child: Icon(Icons.tune, color: panelOpen || _filtered ? gold : dim, size: 20),
+                ),
+              ),
+            ]),
+          ),
+          SizedBox(
+            height: 46,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: EdgeInsets.symmetric(horizontal: 16),
+              children: [
+                _pillBtn('All', total, pill.isEmpty),
+                for (final g in _pillGroups)
+                  _pillBtn(g[0], ExLib.all.where((e) => g[1].split(',').contains(e.muscle)).length, pill == g[0]),
+              ],
             ),
           ),
+          if (panelOpen) Flexible(flex: 0, child: SingleChildScrollView(child: _filterPanel())),
           Expanded(
-            child: ListView(children: [
-              if (ql.isNotEmpty && !exact)
-                ListTile(
-                  leading: const Icon(Icons.add_circle_outline, color: gold),
-                  title: Text('Add "${q.trim()}" as a custom exercise'),
-                  onTap: () => Navigator.pop(context, LibEx(q.trim(), '', '')),
-                ),
-              for (final e in [...cardioMatches, ...matches])
-                ListTile(
-                  leading: e.cardio ? const SizedBox(width: 44, height: 44, child: Icon(Icons.favorite_border, color: gold)) : (ExPic.has(e.name) ? ExPic(name: e.name, size: 44) : const SizedBox(width: 44, height: 44)),
-                  title: Text(e.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                  subtitle: Text('${e.muscle} · ${e.equipment}', style: const TextStyle(color: dim, fontSize: 12)),
-                  onTap: () => Navigator.pop(context, e),
-                ),
-            ]),
+            child: ListView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: EdgeInsets.fromLTRB(16, 0, 16, 30),
+              children: body,
+            ),
           ),
         ]),
       ),
     );
   }
+
+  Widget _pillBtn(String t, int n, bool on) => Padding(
+        padding: EdgeInsets.only(right: 8, bottom: 6, top: 2),
+        child: GestureDetector(
+          onTap: () => setState(() => pill = on ? '' : (t == 'All' ? '' : t)),
+          child: Container(
+            padding: EdgeInsets.symmetric(horizontal: 14),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: on ? gold : panel, borderRadius: BorderRadius.circular(99), border: Border.all(color: on ? gold : line)),
+            child: Row(children: [
+              Text(t, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: on ? Color(0xFF1C1500) : dim)),
+              SizedBox(width: 6),
+              Text('$n', style: TextStyle(fontSize: 11, color: (on ? Color(0xFF1C1500) : dim).withOpacity(.7))),
+            ]),
+          ),
+        ),
+      );
 }

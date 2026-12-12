@@ -13,7 +13,7 @@ import 'theme.dart';
 import 'widgets.dart';
 
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key, required this.user});
+  HomeShell({super.key, required this.user});
   final User user;
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -27,11 +27,11 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
   int shown = 0; // page on screen (changes half way through the slide)
   int dir = 1;
   bool swapped = true;
-  late final AnimationController slide = AnimationController(vsync: this, duration: const Duration(milliseconds: 280));
+  late final AnimationController slide = AnimationController(vsync: this, duration: Duration(milliseconds: 280));
 
   // Same motion as the web app's tab switch: old page slides out (110 ms), new page slides in (170 ms).
-  static const _out = Cubic(.4, 0, 1, 1);
-  static const _in = Cubic(.15, .8, .3, 1);
+  static final _out = Cubic(.4, 0, 1, 1);
+  static final _in = Cubic(.15, .8, .3, 1);
 
   double _dx(double w) {
     final ms = slide.value * 280;
@@ -103,20 +103,20 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
       body: Builder(
         builder: (context) {
           if (data == null && loading) {
-            return const Center(child: CircularProgressIndicator(color: gold));
+            return Center(child: CircularProgressIndicator(color: gold));
           }
           if (data == null) {
             return SafeArea(
               child: Center(
                 child: Padding(
-                  padding: const EdgeInsets.all(24),
+                  padding: EdgeInsets.all(24),
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    const Text('Could not load your data.', style: TextStyle(fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 8),
-                    Text('$error', style: const TextStyle(color: dim, fontSize: 12), textAlign: TextAlign.center),
-                    const SizedBox(height: 16),
-                    FilledButton(onPressed: reload, child: const Text('Try again')),
-                    TextButton(onPressed: () => FirebaseAuth.instance.signOut(), child: const Text('Sign out')),
+                    Text('Could not load your data.', style: TextStyle(fontWeight: FontWeight.w700)),
+                    SizedBox(height: 8),
+                    Text('$error', style: TextStyle(color: dim, fontSize: 12), textAlign: TextAlign.center),
+                    SizedBox(height: 16),
+                    FilledButton(onPressed: reload, child: Text('Try again')),
+                    TextButton(onPressed: () => FirebaseAuth.instance.signOut(), child: Text('Sign out')),
                   ]),
                 ),
               ),
@@ -152,7 +152,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                   child: IgnorePointer(
                     child: Container(
                       height: 128 + MediaQuery.of(context).padding.bottom,
-                      decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.bottomCenter, end: Alignment.topCenter, colors: [bg, bg.withOpacity(0)], stops: const [.55, 1])),
+                      decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.bottomCenter, end: Alignment.topCenter, colors: [bg, bg.withOpacity(0)], stops: [.55, 1])),
                     ),
                   ),
                 ),
@@ -163,14 +163,14 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                   bottom: 8 + MediaQuery.of(context).padding.bottom,
                   child: Center(
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 456),
+                      constraints: BoxConstraints(maxWidth: 456),
                       child: Container(
-                        padding: const EdgeInsets.all(6),
+                        padding: EdgeInsets.all(6),
                         decoration: BoxDecoration(
                           color: panel,
                           borderRadius: BorderRadius.circular(30),
                           border: Border.all(color: line),
-                          boxShadow: const [BoxShadow(color: Color(0x59000000), blurRadius: 28, offset: Offset(0, 10))],
+                          boxShadow: [BoxShadow(color: Color(0x59000000), blurRadius: 28, offset: Offset(0, 10))],
                         ),
                         child: Row(children: [
                           for (int i = 0; i < _tabs.length; i++) Expanded(child: TabItem(label: _tabs[i][0], svg: _tabs[i][1], active: tab == i, onTap: () => go(i))),
@@ -196,17 +196,17 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
 
     return Container(
       padding: EdgeInsets.fromLTRB(18, MediaQuery.of(context).padding.top + 6, 18, 4),
-      decoration: const BoxDecoration(color: bg, border: Border(bottom: BorderSide(color: line))),
+      decoration: BoxDecoration(color: bg, border: Border(bottom: BorderSide(color: line))),
       child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
         Row(children: [
-          Image.asset('assets/logo-mark.png', height: 46, errorBuilder: (_, __, ___) => const SizedBox(height: 46)),
-          const SizedBox(width: 12),
+          Image.asset('assets/logo-mark.png', height: 46, errorBuilder: (_, __, ___) => SizedBox(height: 46)),
+          SizedBox(width: 12),
           GestureDetector(
             onTap: () => note(isPro ? 'You are on Pro.' : 'Plans and upgrades are in the web app for now.'),
             child: Container(
               height: 24,
-              constraints: const BoxConstraints(minWidth: 36),
-              padding: const EdgeInsets.symmetric(horizontal: 7),
+              constraints: BoxConstraints(minWidth: 36),
+              padding: EdgeInsets.symmetric(horizontal: 7),
               alignment: Alignment.center,
               decoration: BoxDecoration(color: isPro ? gold : panel2, borderRadius: BorderRadius.circular(12), border: Border.all(color: isPro ? gold : line)),
               child: Text('PRO', style: TextStyle(fontFamily: 'Oswald', fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: .6, color: isPro ? ink : faint)),
@@ -215,9 +215,9 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
         ]),
         Row(children: [
           HeaderBtn(svg: svgBell, onTap: () => note('No notifications yet.')),
-          const SizedBox(width: 8),
+          SizedBox(width: 8),
           HeaderBtn(svg: svgClock, onTap: () => showRestPicker(context, cur.restSeconds, timer)),
-          const SizedBox(width: 8),
+          SizedBox(width: 8),
           HeaderBtn(svg: svgChat, accent: true, spark: true, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AssistantScreen(data: cur)))),
         ]),
       ]),
@@ -226,7 +226,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
 }
 
 class HeaderBtn extends StatelessWidget {
-  const HeaderBtn({super.key, required this.svg, required this.onTap, this.accent = false, this.spark = false});
+  HeaderBtn({super.key, required this.svg, required this.onTap, this.accent = false, this.spark = false});
   final String svg;
   final VoidCallback onTap;
   final bool accent;
@@ -251,7 +251,7 @@ class HeaderBtn extends StatelessWidget {
 
 /// One tab button: icon pops when it becomes active, and squeezes while a finger is down (like the web app).
 class TabItem extends StatefulWidget {
-  const TabItem({super.key, required this.label, required this.svg, required this.active, required this.onTap});
+  TabItem({super.key, required this.label, required this.svg, required this.active, required this.onTap});
   final String label;
   final String svg;
   final bool active;
@@ -261,7 +261,7 @@ class TabItem extends StatefulWidget {
 }
 
 class _TabItemState extends State<TabItem> with SingleTickerProviderStateMixin {
-  late final AnimationController pop = AnimationController(vsync: this, duration: const Duration(milliseconds: 450), value: 1);
+  late final AnimationController pop = AnimationController(vsync: this, duration: Duration(milliseconds: 450), value: 1);
   bool pressed = false;
 
   static final _dy = TweenSequence<double>([
@@ -301,16 +301,16 @@ class _TabItemState extends State<TabItem> with SingleTickerProviderStateMixin {
         child: AnimatedScale(
           scale: pressed ? .92 : 1,
           duration: Duration(milliseconds: pressed ? 70 : 240),
-          curve: pressed ? Curves.easeOut : const Cubic(.3, 1.7, .5, 1),
+          curve: pressed ? Curves.easeOut : Cubic(.3, 1.7, .5, 1),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(2, 8, 2, 6),
+            padding: EdgeInsets.fromLTRB(2, 8, 2, 6),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               AnimatedBuilder(
                 animation: curved,
                 builder: (context, child) => Transform.translate(offset: Offset(0, _dy.transform(curved.value)), child: Transform.scale(scale: _sc.transform(curved.value), child: child)),
                 child: Svg(widget.svg, size: 17, color: c),
               ),
-              const SizedBox(height: 3),
+              SizedBox(height: 3),
               Text(widget.label, style: TextStyle(fontFamily: 'Oswald', fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: .55, color: c)),
             ]),
           ),
@@ -321,25 +321,25 @@ class _TabItemState extends State<TabItem> with SingleTickerProviderStateMixin {
 }
 
 class RestPill extends StatelessWidget {
-  const RestPill({super.key, required this.timer});
+  RestPill({super.key, required this.timer});
   final RestTimer timer;
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: timer,
       builder: (context, _) {
-        if (!timer.running) return const SizedBox.shrink();
+        if (!timer.running) return SizedBox.shrink();
         final r = timer.remaining;
         return Container(
-          padding: const EdgeInsets.fromLTRB(16, 6, 6, 6),
+          padding: EdgeInsets.fromLTRB(16, 6, 6, 6),
           decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(26), border: Border.all(color: gold.withOpacity(.6))),
           child: Row(children: [
-            const Icon(Icons.timer_outlined, color: gold, size: 20),
-            const SizedBox(width: 10),
-            Text('${r ~/ 60}:${(r % 60).toString().padLeft(2, '0')}', style: const TextStyle(fontFamily: 'JBMono', fontWeight: FontWeight.w700, fontSize: 20, color: gold)),
-            const Spacer(),
-            TextButton(onPressed: () => timer.add(15), child: const Text('+15s', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700))),
-            TextButton(onPressed: timer.stop, child: const Text('Skip', style: TextStyle(color: dim, fontWeight: FontWeight.w700))),
+            Icon(Icons.timer_outlined, color: gold, size: 20),
+            SizedBox(width: 10),
+            Text('${r ~/ 60}:${(r % 60).toString().padLeft(2, '0')}', style: TextStyle(fontFamily: 'JBMono', fontWeight: FontWeight.w700, fontSize: 20, color: gold)),
+            Spacer(),
+            TextButton(onPressed: () => timer.add(15), child: Text('+15s', style: TextStyle(color: txt, fontWeight: FontWeight.w700))),
+            TextButton(onPressed: timer.stop, child: Text('Skip', style: TextStyle(color: dim, fontWeight: FontWeight.w700))),
           ]),
         );
       },

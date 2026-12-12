@@ -5,6 +5,7 @@ import 'assistant_screen.dart';
 import 'home.dart';
 import 'ex_lib.dart';
 import 'ex_pic.dart';
+import 'extras.dart';
 import 'history_screen.dart';
 import 'models.dart';
 import 'repo.dart';
@@ -15,7 +16,7 @@ import 'theme.dart';
 import 'widgets.dart';
 
 class LogScreen extends StatefulWidget {
-  const LogScreen({super.key, required this.data, required this.uid, required this.onData, required this.onReload, required this.timer});
+  LogScreen({super.key, required this.data, required this.uid, required this.onData, required this.onReload, required this.timer});
   final RestTimer timer;
   final UserData data;
   final String uid;
@@ -26,8 +27,33 @@ class LogScreen extends StatefulWidget {
 }
 
 class _LogScreenState extends State<LogScreen> {
-  String? openId; // all closed at start; only one open at a time
+  String? openId; // '' = all closed. null = pick the default one.
+  final Set<String> closedIds = {}; // used when the workout has fewer than 3 exercises
   bool busy = false;
+
+  /// Same rule as the web app: under 3 exercises all stay open, otherwise one open at a time.
+  String? _defaultOpen(WorkoutSession s) {
+    if (s.exercises.isEmpty) return null;
+    for (final e in s.exercises) {
+      if (!e.cardio && e.sets.length < (e.target ?? 3)) return e.id;
+    }
+    return s.exercises.last.id;
+  }
+
+  bool _isOpen(WorkoutSession s, Exercise e) {
+    if (s.exercises.length < 3) return !closedIds.contains(e.id);
+    return (openId ?? _defaultOpen(s)) == e.id;
+  }
+
+  void _toggleCard(WorkoutSession s, Exercise e) {
+    setState(() {
+      if (s.exercises.length < 3) {
+        if (!closedIds.remove(e.id)) closedIds.add(e.id);
+      } else {
+        openId = _isOpen(s, e) ? '' : e.id;
+      }
+    });
+  }
 
   Repo get repo => Repo(widget.uid);
 
@@ -70,17 +96,20 @@ class _LogScreenState extends State<LogScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: panel,
-        title: const Text('Reset log?'),
-        content: const Text('This clears every exercise, set and the title from today’s workout. The workout stays, just empty. Your History is not touched.'),
+        title: Text('Reset log?'),
+        content: Text('This clears every exercise, set and the title from today’s workout. The workout stays, just empty. Your History is not touched.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Reset log', style: TextStyle(color: Color(0xFFE5686B)))),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Reset log', style: TextStyle(color: Color(0xFFE5686B)))),
         ],
       ),
     );
     if (yes != true) return;
     final ok = await run(() => repo.resetSession(s.id));
-    if (ok && mounted) setState(() => openId = null);
+    if (ok && mounted) setState(() {
+      openId = null;
+      closedIds.clear();
+    });
   }
 
   Future<void> startTemplate(Tpl t) async {
@@ -110,7 +139,7 @@ class _LogScreenState extends State<LogScreen> {
   }
 
   Future<void> openTemplates() async {
-    final t = await Navigator.of(context).push<Tpl>(MaterialPageRoute(builder: (_) => const TemplatesScreen()));
+    final t = await Navigator.of(context).push<Tpl>(MaterialPageRoute(builder: (_) => TemplatesScreen()));
     if (t != null) await startTemplate(t);
   }
 
@@ -125,11 +154,11 @@ class _LogScreenState extends State<LogScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: panel,
-        title: const Text('Save as routine'),
-        content: TextField(controller: c, autofocus: true, decoration: const InputDecoration(hintText: 'Routine name')),
+        title: Text('Save as routine'),
+        content: TextField(controller: c, autofocus: true, decoration: InputDecoration(hintText: 'Routine name')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Save')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: Text('Save')),
         ],
       ),
     );
@@ -173,7 +202,10 @@ class _LogScreenState extends State<LogScreen> {
     if (pick == null) return;
     final id = newId();
     final ok = await run(() => repo.addExercise(s.id, id, pick.name, pick.muscle, cardio: pick.cardio));
-    if (ok && mounted) setState(() => openId = id); // the new one opens, the old one closes
+    if (ok && mounted) setState(() {
+      openId = id; // the new one opens, the old one closes
+      closedIds.remove(id);
+    });
   }
 
   Future<void> rename(WorkoutSession s) async {
@@ -182,11 +214,11 @@ class _LogScreenState extends State<LogScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: panel,
-        title: const Text('Workout name'),
-        content: TextField(controller: c, autofocus: true, decoration: const InputDecoration(hintText: 'e.g. Push Day')),
+        title: Text('Workout name'),
+        content: TextField(controller: c, autofocus: true, decoration: InputDecoration(hintText: 'e.g. Push Day')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Save')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: Text('Save')),
         ],
       ),
     );
@@ -199,31 +231,34 @@ class _LogScreenState extends State<LogScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: panel,
-        title: const Text('Finish workout?'),
+        title: Text('Finish workout?'),
         content: Text('${s.setCount} sets across ${s.exerciseCount} exercises. Exercises with no sets are left out.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Not yet')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Finish')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Not yet')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Finish')),
         ],
       ),
     );
     if (ok != true) return;
     final done = await run(() => repo.finishSession(s.id));
-    if (done && mounted) setState(() => openId = null);
+    if (done && mounted) setState(() {
+      openId = null;
+      closedIds.clear();
+    });
   }
 
   Widget _tile(IconData icon, String title, String sub, VoidCallback onTap) => InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: busy ? null : onTap,
         child: Container(
-          padding: const EdgeInsets.all(14),
+          padding: EdgeInsets.all(14),
           decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Icon(icon, color: gold, size: 22),
-            const SizedBox(height: 8),
-            Text(title, style: const TextStyle(fontFamily: 'Oswald', fontWeight: FontWeight.w600, fontSize: 15, letterSpacing: .4)),
-            const SizedBox(height: 2),
-            Text(sub, style: const TextStyle(color: dim, fontSize: 12)),
+            SizedBox(height: 8),
+            Text(title, style: TextStyle(fontFamily: 'Oswald', fontWeight: FontWeight.w600, fontSize: 15, letterSpacing: .4)),
+            SizedBox(height: 2),
+            Text(sub, style: TextStyle(color: dim, fontSize: 12)),
           ]),
         ),
       );
@@ -247,20 +282,26 @@ class _LogScreenState extends State<LogScreen> {
         onOpenTemplates: openTemplates,
         onOpenAssistant: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AssistantScreen(data: widget.data))),
         onToggleUnit: _toggleUnit,
+        onStartPlan: (title, exs) async {
+          final ok = await run(() => repo.startWith(title, exs));
+          if (ok) _toast('Started $title');
+        },
       ));
     } else {
       children.addAll([
         _NameField(key: ValueKey('name-${s.id}'), name: s.name, onCommit: (v) => run(() => repo.renameSession(s.id, v))),
-        const SizedBox(height: 8),
+        SizedBox(height: 8),
         DefaultTextStyle(
-          style: const TextStyle(fontFamily: 'JBMono', fontSize: 12, color: Color(0xFFC7CCD3)),
+          style: TextStyle(fontFamily: 'JBMono', fontSize: 12, color: dim),
           child: Row(children: [
             Text(fmtDate(s.when)),
-            const SizedBox(width: 14),
-            Text.rich(TextSpan(children: [TextSpan(text: '${s.exercises.length}', style: const TextStyle(color: gold, fontWeight: FontWeight.w600)), const TextSpan(text: ' exercises')])),
-            const SizedBox(width: 14),
-            Text.rich(TextSpan(children: [TextSpan(text: '${s.setCount}', style: const TextStyle(color: gold, fontWeight: FontWeight.w600)), const TextSpan(text: ' sets')])),
-            const Spacer(),
+            SizedBox(width: 14),
+            Text.rich(TextSpan(children: [TextSpan(text: '${s.exercises.length}', style: TextStyle(color: gold, fontWeight: FontWeight.w600)), TextSpan(text: ' exercises')])),
+            SizedBox(width: 14),
+            Text.rich(TextSpan(children: [TextSpan(text: '${s.setCount}', style: TextStyle(color: gold, fontWeight: FontWeight.w600)), TextSpan(text: ' sets')])),
+            Spacer(),
+            PlateButton(unit: data.unit),
+            SizedBox(width: 8),
             GestureDetector(
               onTap: busy ? null : _toggleUnit,
               child: Container(
@@ -268,11 +309,11 @@ class _LogScreenState extends State<LogScreen> {
                 height: 32,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: line)),
-                child: Text(data.unit.toUpperCase(), style: const TextStyle(fontFamily: 'JBMono', fontSize: 11, fontWeight: FontWeight.w700, color: dim)),
+                child: Text(data.unit.toUpperCase(), style: TextStyle(fontFamily: 'JBMono', fontSize: 11, fontWeight: FontWeight.w700, color: dim)),
               ),
             ),
             if (s.exercises.isNotEmpty) ...[
-              const SizedBox(width: 8),
+              SizedBox(width: 8),
               GestureDetector(
                 onTap: busy ? null : () => resetLog(s),
                 child: Container(
@@ -280,13 +321,32 @@ class _LogScreenState extends State<LogScreen> {
                   height: 32,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: line)),
-                  child: const Text('↻', style: TextStyle(fontSize: 16, color: dim, height: 1)),
+                  child: Text('↻', style: TextStyle(fontSize: 16, color: dim, height: 1)),
                 ),
               ),
             ],
           ]),
         ),
-        const SectionTitle('Exercises', top: 16),
+        if (s.exercises.any((e) => !e.cardio))
+          GestureDetector(
+            onTap: () => showCoachTips(context, data, s),
+            child: Container(
+              margin: EdgeInsets.only(top: 14),
+              padding: EdgeInsets.fromLTRB(12, 10, 12, 10),
+              decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(14), border: Border.all(color: gold.withOpacity(.35))),
+              child: Row(children: [
+                Container(width: 28, height: 28, alignment: Alignment.center, decoration: BoxDecoration(shape: BoxShape.circle, color: gold), child: Text('✦', style: TextStyle(fontSize: 14, color: ink))),
+                SizedBox(width: 10),
+                Expanded(child: Text('Coach: what to aim for today', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: txt))),
+                Container(
+                  padding: EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(99)),
+                  child: Text('Open', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: ink)),
+                ),
+              ]),
+            ),
+          ),
+        SectionTitle('Exercises', top: 16),
       ]);
       for (final ex in s.exercises) {
         children.add(ExerciseCard(
@@ -294,10 +354,13 @@ class _LogScreenState extends State<LogScreen> {
           ex: ex,
           factor: data.factor,
           unit: data.unit,
-          open: openId == ex.id,
+          open: _isOpen(s, ex),
           busy: busy,
           prefill: data.lastSetFor(ex.name),
-          onToggle: () => setState(() => openId = openId == ex.id ? null : ex.id),
+          prevSets: data.prevSetsFor(ex.name),
+          lastBest: data.lastBestFor(ex.name),
+          range: data.repRange,
+          onToggle: () => _toggleCard(s, ex),
           distUnit: data.unit == 'lb' ? 'mi' : 'km',
           onAddSet: (kg, reps, warm) => addSetAndRest(s, ex, kg, reps, warm),
           onAddCardio: (sec, km, inc) => run(() => repo.addCardio(s.id, ex.id, sec, km, inc)),
@@ -306,23 +369,26 @@ class _LogScreenState extends State<LogScreen> {
           onDeleteSet: (set) => run(() => repo.deleteSet(s.id, ex.id, set.id)),
           onDeleteExercise: () async {
             final ok = await run(() => repo.deleteExercise(s.id, ex.id));
-            if (ok && mounted) setState(() => openId = null);
+            if (ok && mounted) setState(() {
+      openId = null;
+      closedIds.clear();
+    });
           },
         ));
       }
       final canFinish = !busy && s.exerciseCount > 0;
       children.addAll([
-        const SizedBox(height: 6),
+        SizedBox(height: 6),
         GestureDetector(
           onTap: busy ? null : () => addExercise(s),
           child: Container(
             height: 46,
             alignment: Alignment.center,
             decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: goldDim, width: 1.5)),
-            child: const Text('+  ADD EXERCISE', style: TextStyle(fontFamily: 'Oswald', fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: .7, color: gold)),
+            child: Text('+  ADD EXERCISE', style: TextStyle(fontFamily: 'Oswald', fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: .7, color: gold)),
           ),
         ),
-        const SizedBox(height: 12),
+        SizedBox(height: 12),
         GestureDetector(
           onTap: busy ? null : () => saveAsRoutine(s),
           child: CustomPaint(
@@ -330,17 +396,17 @@ class _LogScreenState extends State<LogScreen> {
             child: Container(
               height: 46,
               alignment: Alignment.center,
-              child: const Text('SAVE AS ROUTINE', style: TextStyle(fontFamily: 'Oswald', fontSize: 13, fontWeight: FontWeight.w600, letterSpacing: .8, color: dim)),
+              child: Text('SAVE AS ROUTINE', style: TextStyle(fontFamily: 'Oswald', fontSize: 13, fontWeight: FontWeight.w600, letterSpacing: .8, color: dim)),
             ),
           ),
         ),
-        const SizedBox(height: 22),
+        SizedBox(height: 22),
         GestureDetector(
           onTap: canFinish ? () => finish(s) : null,
           child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 17),
+            padding: EdgeInsets.symmetric(vertical: 17),
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: canFinish ? gold : const Color(0xFF383F4B), borderRadius: BorderRadius.circular(18)),
+            decoration: BoxDecoration(color: canFinish ? gold : panel3, borderRadius: BorderRadius.circular(18)),
             child: Text('FINISH SESSION', style: TextStyle(fontFamily: 'Oswald', fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: 2.1, color: canFinish ? ink : faint)),
           ),
         ),
@@ -351,18 +417,18 @@ class _LogScreenState extends State<LogScreen> {
         color: gold,
         onRefresh: widget.onReload,
         child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 130),
+          physics: AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.fromLTRB(16, 16, 16, 130),
           children: children,
         ),
       ),
-      if (busy) const Positioned(top: 0, left: 0, right: 0, child: LinearProgressIndicator(minHeight: 2, color: gold, backgroundColor: Colors.transparent)),
+      if (busy) Positioned(top: 0, left: 0, right: 0, child: LinearProgressIndicator(minHeight: 2, color: gold, backgroundColor: Colors.transparent)),
     ]);
   }
 }
 
 class ExerciseCard extends StatefulWidget {
-  const ExerciseCard({
+  ExerciseCard({
     super.key,
     required this.ex,
     required this.factor,
@@ -370,6 +436,9 @@ class ExerciseCard extends StatefulWidget {
     required this.open,
     required this.busy,
     required this.prefill,
+    required this.prevSets,
+    required this.lastBest,
+    required this.range,
     required this.onToggle,
     required this.distUnit,
     required this.onAddSet,
@@ -385,6 +454,9 @@ class ExerciseCard extends StatefulWidget {
   final bool open;
   final bool busy;
   final SetEntry? prefill;
+  final List<SetEntry> prevSets;
+  final SetEntry? lastBest;
+  final (int, int) range;
   final VoidCallback onToggle;
   final String distUnit; // km or mi
   final Future<bool> Function(double kg, int reps, bool warm) onAddSet;
@@ -471,20 +543,20 @@ class _ExerciseCardState extends State<ExerciseCard> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: panel,
-        title: const Text('Edit set'),
+        title: Text('Edit set'),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           Row(children: [
-            Expanded(child: TextField(controller: w, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: widget.unit))),
-            const SizedBox(width: 12),
-            Expanded(child: TextField(controller: r, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'reps'))),
+            Expanded(child: TextField(controller: w, keyboardType: TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: widget.unit))),
+            SizedBox(width: 12),
+            Expanded(child: TextField(controller: r, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: 'reps'))),
           ]),
-          const SizedBox(height: 10),
-          TextField(controller: n, maxLength: 240, decoration: const InputDecoration(labelText: 'Note (optional)')),
+          SizedBox(height: 10),
+          TextField(controller: n, maxLength: 240, decoration: InputDecoration(labelText: 'Note (optional)')),
         ]),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, 'del'), child: const Text('Delete', style: TextStyle(color: Color(0xFFE5686B)))),
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(ctx, 'save'), child: const Text('Save')),
+          TextButton(onPressed: () => Navigator.pop(ctx, 'del'), child: Text('Delete', style: TextStyle(color: Color(0xFFE5686B)))),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx, 'save'), child: Text('Save')),
         ],
       ),
     );
@@ -570,39 +642,39 @@ class _ExerciseCardState extends State<ExerciseCard> {
     final showDist = info?.dist ?? true;
     final showInc = info?.incline ?? false;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+      padding: EdgeInsets.fromLTRB(14, 0, 14, 14),
       child: Column(children: [
         for (final c in ex.cardioList)
           Container(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0x0FFFFFFF)))),
+            padding: EdgeInsets.symmetric(vertical: 4),
+            decoration: BoxDecoration(border: Border(top: BorderSide(color: txt.withValues(alpha: .06)))),
             child: Row(children: [
-              Expanded(child: Text(_cardioText(c), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
-              IconButton(onPressed: widget.busy ? null : () => widget.onDeleteCardio(c), icon: const Icon(Icons.close, size: 18, color: dim)),
+              Expanded(child: Text(_cardioText(c), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
+              IconButton(onPressed: widget.busy ? null : () => widget.onDeleteCardio(c), icon: Icon(Icons.close, size: 18, color: dim)),
             ]),
           ),
-        const SizedBox(height: 8),
+        SizedBox(height: 8),
         Row(children: [
           Expanded(child: _field(cMin, 'min', decimal: true)),
-          const SizedBox(width: 8),
+          SizedBox(width: 8),
           Expanded(child: _field(cSec, 'sec')),
-          if (showDist) ...[const SizedBox(width: 8), Expanded(child: _field(cDist, widget.distUnit, decimal: true))],
-          if (showInc) ...[const SizedBox(width: 8), Expanded(child: _field(cInc, '% inc', decimal: true))],
+          if (showDist) ...[SizedBox(width: 8), Expanded(child: _field(cDist, widget.distUnit, decimal: true))],
+          if (showInc) ...[SizedBox(width: 8), Expanded(child: _field(cInc, '% inc', decimal: true))],
         ]),
-        const SizedBox(height: 8),
+        SizedBox(height: 8),
         Row(children: [
           Expanded(
             child: FilledButton(
               onPressed: widget.busy ? null : _addCardio,
-              style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Colors.black, minimumSize: const Size.fromHeight(44), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-              child: const Text('Add entry', style: TextStyle(fontWeight: FontWeight.w800)),
+              style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Colors.black, minimumSize: Size.fromHeight(44), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+              child: Text('Add entry', style: TextStyle(fontWeight: FontWeight.w800)),
             ),
           ),
           PopupMenuButton<String>(
             color: panel2,
             onSelected: _menu,
-            icon: const Icon(Icons.more_horiz, color: dim),
-            itemBuilder: (_) => const [PopupMenuItem(value: 'remove', child: Text('Remove exercise'))],
+            icon: Icon(Icons.more_horiz, color: dim),
+            itemBuilder: (_) => [PopupMenuItem(value: 'remove', child: Text('Remove exercise'))],
           ),
         ]),
       ]),
@@ -615,140 +687,271 @@ class _ExerciseCardState extends State<ExerciseCard> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: panel,
-        title: const Text('Remove exercise?'),
+        title: Text('Remove exercise?'),
         content: Text(widget.ex.sets.isEmpty ? widget.ex.name : '${widget.ex.name} and its ${widget.ex.sets.length} sets will be removed from this workout.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Remove', style: TextStyle(color: Color(0xFFE5686B)))),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Remove', style: TextStyle(color: Color(0xFFE5686B)))),
         ],
       ),
     );
     if (ok == true) await widget.onDeleteExercise();
   }
 
+  bool adding = false; // inline add row open
+
+  String _volText(Exercise ex) {
+    final v = ex.sets.fold(0.0, (a, x) => a + x.kg * x.reps) * widget.factor;
+    final r = v.round().toString();
+    final b = StringBuffer();
+    for (int i = 0; i < r.length; i++) {
+      if (i > 0 && (r.length - i) % 3 == 0) b.write(',');
+      b.write(r[i]);
+    }
+    return b.toString();
+  }
+
+  String _time(DateTime? t) => t == null ? '' : '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+  Widget _badge(String m) => Container(
+        padding: EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+        decoration: BoxDecoration(color: panel3, borderRadius: BorderRadius.circular(16)),
+        child: Text(m.toUpperCase(), style: TextStyle(fontFamily: 'JBMono', fontSize: 10, fontWeight: FontWeight.w700, color: dim, letterSpacing: .5)),
+      );
+
+  Widget _tile(String label, Widget value) => Expanded(
+        child: Container(
+          padding: EdgeInsets.fromLTRB(12, 10, 12, 10),
+          decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(12)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label, style: TextStyle(fontFamily: 'JBMono', fontSize: 9.5, fontWeight: FontWeight.w700, letterSpacing: 1.2, color: faint)),
+            SizedBox(height: 4),
+            value,
+          ]),
+        ),
+      );
+
+  Widget _tiles(Exercise ex) {
+    final n = ex.target ?? 3;
+    final lb = widget.lastBest;
+    final big = TextStyle(fontFamily: 'Oswald', fontSize: 16, fontWeight: FontWeight.w600, color: txt);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(14, 2, 14, 10),
+      child: Row(children: [
+        _tile('SUGGESTED', Text('$n sets × ${widget.range.$1}–${widget.range.$2} reps', style: big.copyWith(fontSize: 14))),
+        SizedBox(width: 8),
+        lb != null
+            ? _tile('LAST BEST', Text('${_fmt(lb.kg)} ${widget.unit} × ${lb.reps}', style: big.copyWith(fontSize: 14)))
+            : _tile('FIRST TIME', Text('Start light, focus on form', style: TextStyle(fontSize: 12, color: dim, height: 1.25))),
+      ]),
+    );
+  }
+
+  Widget _strengthBody(Exercise ex) {
+    final nextN = ex.sets.length + 1;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(14, 0, 14, 14),
+      child: Column(children: [
+        for (final w in ex.warmups) _setRow(w, 'W', true, null),
+        for (int i = 0; i < ex.sets.length; i++) _setRow(ex.sets[i], '${i + 1}', false, i < widget.prevSets.length ? widget.prevSets[i] : null),
+        SizedBox(height: 10),
+        if (!adding)
+          Row(children: [
+            Expanded(
+              flex: 38,
+              child: GestureDetector(
+                onTap: widget.busy ? null : () => setState(() {
+                  adding = true;
+                  warm = true;
+                }),
+                child: Container(
+                  height: 44,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: line)),
+                  child: Text('+ WARM-UP', style: TextStyle(fontFamily: 'Oswald', fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: .6, color: dim)),
+                ),
+              ),
+            ),
+            SizedBox(width: 8),
+            Expanded(
+              flex: 62,
+              child: GestureDetector(
+                onTap: widget.busy ? null : () => setState(() {
+                  adding = true;
+                  warm = false;
+                }),
+                child: CustomPaint(
+                  painter: DashedBorderPainter(color: goldDim, radius: 14),
+                  child: Container(
+                    height: 44,
+                    alignment: Alignment.center,
+                    child: Text('+ ADD SET $nextN', style: TextStyle(fontFamily: 'Oswald', fontSize: 13, fontWeight: FontWeight.w600, letterSpacing: .8, color: gold)),
+                  ),
+                ),
+              ),
+            ),
+          ])
+        else
+          Container(
+            padding: EdgeInsets.only(top: 10),
+            decoration: BoxDecoration(border: Border(top: BorderSide(color: line))),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(child: _field(wCtl, widget.unit, decimal: true)),
+                SizedBox(width: 8),
+                Expanded(child: _field(rCtl, 'reps')),
+                SizedBox(width: 8),
+                GestureDetector(
+                  onTap: widget.busy ? null : () async {
+                    final w = warm;
+                    final p = _parse(wCtl.text, rCtl.text);
+                    if (p == null) return;
+                    final ok = await widget.onAddSet(p.$1, p.$2, w);
+                    if (ok && mounted && w) setState(() => adding = false);
+                  },
+                  child: Container(
+                    width: 42,
+                    height: 42,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: Color(0xFF5AB7E8), borderRadius: BorderRadius.circular(12)),
+                    child: Icon(Icons.check, color: Color(0xFF06131C), size: 22),
+                  ),
+                ),
+                SizedBox(width: 6),
+                GestureDetector(
+                  onTap: () => setState(() => adding = false),
+                  child: Container(
+                    width: 40,
+                    height: 42,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: line)),
+                    child: Icon(Icons.close, color: dim, size: 18),
+                  ),
+                ),
+              ]),
+              if (warm) Padding(padding: EdgeInsets.only(top: 8), child: Text('Warm-up set · not counted in volume or PRs', style: TextStyle(fontSize: 11.5, color: dim))),
+            ]),
+          ),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final ex = widget.ex;
     final open = widget.open;
-    final countText = ex.cardio ? '${ex.cardioCount}' : (ex.target != null ? '${ex.sets.length}/${ex.target}' : '${ex.sets.length}');
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      decoration: BoxDecoration(
-        color: panel,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: open ? gold.withOpacity(.55) : line),
-      ),
-      child: AnimatedSize(
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOut,
-        alignment: Alignment.topCenter,
-        child: Column(children: [
-          InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: widget.onToggle,
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(14, open ? 14 : 12, 10, open ? 8 : 12),
-              child: Row(children: [
-                if (ex.done && !open) ...[
-                  const CircleAvatar(radius: 10, backgroundColor: ok, child: Icon(Icons.check, size: 13, color: Colors.black)),
-                  const SizedBox(width: 10),
-                ],
-                if (ExPic.has(ex.name)) ...[
-                  ExPic(name: ex.name, size: open ? 72 : 40),
-                  const SizedBox(width: 12),
-                ],
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(ex.name.toUpperCase(), style: TextStyle(fontFamily: 'Oswald', fontSize: open ? 17 : 15, fontWeight: FontWeight.w700, letterSpacing: .3, color: open ? Colors.white : dim)),
-                    if (ex.muscle.isNotEmpty) ...[
-                      const SizedBox(height: 3),
-                      Text(ex.muscle.toUpperCase(), style: const TextStyle(fontSize: 10, color: dim, letterSpacing: 1)),
-                    ],
-                  ]),
-                ),
-                Text(countText, style: TextStyle(fontFamily: 'JBMono', fontWeight: FontWeight.w700, fontSize: 13, color: ex.done ? ok : (ex.sets.isEmpty && !ex.cardio ? dim : gold))),
-                const SizedBox(width: 6),
-                // This only closes the card. It does not mark the exercise done.
-                Icon(open ? Icons.keyboard_arrow_up : Icons.chevron_right, color: dim),
-              ]),
-            ),
-          ),
-          if (open && ex.cardio) _cardioPanel(ex),
-          if (open && !ex.cardio)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-              child: Column(children: [
-                for (final w in ex.warmups) _setRow(w, 'W', true),
-                for (int i = 0; i < ex.sets.length; i++) _setRow(ex.sets[i], '${i + 1}', false),
-                const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: FilterChip(
-                    label: const Text('Warm-up'),
-                    selected: warm,
-                    showCheckmark: false,
-                    selectedColor: gold.withOpacity(.25),
-                    backgroundColor: panel2,
-                    side: BorderSide(color: warm ? gold : line),
-                    onSelected: (v) => setState(() => warm = v),
-                  ),
-                ),
-                Row(children: [
-                  Expanded(child: _field(wCtl, widget.unit, decimal: true)),
-                  const SizedBox(width: 8),
-                  Expanded(child: _field(rCtl, 'reps')),
-                  const SizedBox(width: 8),
-                  SizedBox(
-                    height: 46,
-                    width: 56,
-                    child: FilledButton(
-                      onPressed: widget.busy ? null : _add,
-                      style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Colors.black, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-                      child: const Icon(Icons.check),
-                    ),
-                  ),
-                ]),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: PopupMenuButton<String>(
-                    color: panel2,
-                    onSelected: _menu,
-                    icon: const Icon(Icons.more_horiz, color: dim),
-                    itemBuilder: (_) => const [PopupMenuItem(value: 'remove', child: Text('Remove exercise'))],
-                  ),
-                ),
-              ]),
-            ),
-        ]),
-      ),
-    );
-  }
-
-  Widget _setRow(SetEntry st, String label, bool isWarm) => InkWell(
-        onTap: widget.busy ? null : () => _edit(st),
+    final hasPic = ExPic.has(ex.name);
+    if (!open) {
+      final trained = ex.cardio ? ex.cardioCount > 0 : ex.sets.isNotEmpty;
+      return GestureDetector(
+        onTap: widget.onToggle,
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 9),
-          decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0x0FFFFFFF)))),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              CircleAvatar(radius: 12, backgroundColor: panel2, child: Text(label, style: TextStyle(fontSize: 11, color: isWarm ? gold : dim, fontWeight: FontWeight.w700))),
-              const SizedBox(width: 12),
-              Text('${_fmt(st.kg)} ${widget.unit.toUpperCase()}  ×  ${st.reps} reps', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: isWarm ? dim : Colors.white)),
-              if (st.isPR) ...[
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(6)),
-                  child: const Text('PR', style: TextStyle(color: Colors.black, fontSize: 10, fontWeight: FontWeight.w800)),
+          margin: EdgeInsets.only(bottom: 8),
+          padding: EdgeInsets.fromLTRB(12, 10, 10, 10),
+          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
+          child: Row(children: [
+            if (hasPic) ...[ExPic(name: ex.name, size: 38), SizedBox(width: 10)],
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(ex.name.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Oswald', fontSize: 15, fontWeight: FontWeight.w600, letterSpacing: .3, color: dim)),
+                if (ex.muscle.isNotEmpty) ...[SizedBox(height: 4), Align(alignment: Alignment.centerLeft, child: _badge(ex.muscle))],
+              ]),
+            ),
+            if (trained)
+              Padding(
+                padding: EdgeInsets.only(left: 6),
+                child: Text(
+                  ex.cardio ? '✓ ${ex.cardioCount} entr${ex.cardioCount == 1 ? 'y' : 'ies'}' : '✓ ${ex.sets.length} set${ex.sets.length == 1 ? '' : 's'} · ${_volText(ex)} ${widget.unit.toUpperCase()}',
+                  style: TextStyle(fontFamily: 'JBMono', fontSize: 11, fontWeight: FontWeight.w600, color: gold),
                 ),
-              ],
-              const Spacer(),
-              const Icon(Icons.edit_outlined, size: 16, color: dim),
-            ]),
-            if (st.note != null) Padding(padding: const EdgeInsets.only(left: 36, top: 3), child: Text(st.note!, style: const TextStyle(color: dim, fontSize: 12))),
+              ),
+            SizedBox(width: 4),
+            Icon(Icons.chevron_right, color: dim),
           ]),
         ),
       );
+    }
+    return Container(
+      margin: EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: gold.withOpacity(.45))),
+      child: Column(children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(14, 14, 4, 10),
+          child: Row(children: [
+            if (hasPic) ...[ExPic(name: ex.name, size: 58), SizedBox(width: 12)],
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: widget.onToggle,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(ex.name.toUpperCase(), style: TextStyle(fontFamily: 'Oswald', fontSize: 16, fontWeight: FontWeight.w600, letterSpacing: .3, color: txt)),
+                  if (ex.muscle.isNotEmpty) ...[SizedBox(height: 6), _badge(ex.muscle)],
+                ]),
+              ),
+            ),
+            IconButton(onPressed: widget.onToggle, icon: Icon(Icons.keyboard_arrow_up, color: dim)),
+            PopupMenuButton<String>(
+              color: panel2,
+              onSelected: _menu,
+              icon: Icon(Icons.more_vert, color: dim, size: 20),
+              itemBuilder: (_) => [PopupMenuItem(value: 'remove', child: Text('Remove exercise'))],
+            ),
+          ]),
+        ),
+        if (!ex.cardio) _tiles(ex),
+        if (ex.cardio) _cardioPanel(ex) else _strengthBody(ex),
+      ]),
+    );
+  }
+
+  Widget _setRow(SetEntry st, String label, bool isWarm, SetEntry? prev) {
+    final up = !isWarm && prev != null && st.kg * st.reps > prev.kg * prev.reps + .001;
+    return Dismissible(
+      key: ValueKey('set-${st.id}-$label'),
+      direction: widget.busy ? DismissDirection.none : DismissDirection.endToStart,
+      confirmDismiss: (_) async {
+        await widget.onDeleteSet(st);
+        return false;
+      },
+      background: Container(alignment: Alignment.centerRight, padding: EdgeInsets.only(right: 16), color: Color(0xFFE5686B).withOpacity(.25), child: Icon(Icons.delete_outline, color: Color(0xFFE5686B))),
+      child: InkWell(
+        onTap: widget.busy ? null : () => _edit(st),
+        child: Container(
+          padding: EdgeInsets.symmetric(vertical: 9),
+          decoration: BoxDecoration(border: Border(top: BorderSide(color: txt.withValues(alpha: .06)))),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              CircleAvatar(radius: 12, backgroundColor: panel2, child: Text(label, style: TextStyle(fontSize: 11, color: isWarm ? gold : dim, fontWeight: FontWeight.w700))),
+              SizedBox(width: 12),
+              Text('${_fmt(st.kg)} ${widget.unit.toUpperCase()}  ×  ${st.reps}', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: isWarm ? dim : txt)),
+              if (up) ...[SizedBox(width: 6), Icon(Icons.arrow_upward, size: 14, color: ok)],
+              if (st.isPR) ...[
+                SizedBox(width: 8),
+                Container(
+                  padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(6)),
+                  child: Text('PR', style: TextStyle(color: Color(0xFF1A1300), fontSize: 10, fontWeight: FontWeight.w800)),
+                ),
+              ],
+              Spacer(),
+              Text(_time(st.ts), style: TextStyle(fontFamily: 'JBMono', fontSize: 11, color: faint)),
+              SizedBox(width: 6),
+              Icon(Icons.more_vert, size: 16, color: faint),
+            ]),
+            if (st.note != null)
+              Padding(
+                padding: EdgeInsets.only(left: 36, top: 4),
+                child: Container(
+                  padding: EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(8)),
+                  child: Text(st.note!, style: TextStyle(color: dim, fontSize: 12)),
+                ),
+              ),
+          ]),
+        ),
+      ),
+    );
+  }
 
   Widget _field(TextEditingController c, String hint, {bool decimal = false}) => SizedBox(
         height: 46,
@@ -771,7 +974,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
 
 /// Workout name, typed straight into the page like the web app. Saves when you leave the box.
 class _NameField extends StatefulWidget {
-  const _NameField({super.key, required this.name, required this.onCommit});
+  _NameField({super.key, required this.name, required this.onCommit});
   final String name;
   final void Function(String) onCommit;
   @override
@@ -812,11 +1015,11 @@ class _NameFieldState extends State<_NameField> {
         textInputAction: TextInputAction.done,
         onSubmitted: (_) => _commit(),
         maxLength: 60,
-        style: const TextStyle(fontFamily: 'Oswald', fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: .78, color: Color(0xFFE9E6DF)),
-        decoration: const InputDecoration(
+        style: TextStyle(fontFamily: 'Oswald', fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: .78, color: txt),
+        decoration: InputDecoration(
           counterText: '',
           hintText: 'NAME YOUR WORKOUT',
-          hintStyle: TextStyle(fontFamily: 'Oswald', fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: .66, color: Color(0xFF5D636E)),
+          hintStyle: TextStyle(fontFamily: 'Oswald', fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: .66, color: faint),
           border: InputBorder.none,
           isDense: true,
           contentPadding: EdgeInsets.fromLTRB(0, 4, 30, 9),

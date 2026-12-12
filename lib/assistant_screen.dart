@@ -12,7 +12,7 @@ class _Msg {
 
 /// Log Assistant. Asks the same AI the web app uses. It answers questions. It does not change your workout.
 class AssistantScreen extends StatefulWidget {
-  const AssistantScreen({super.key, required this.data});
+  AssistantScreen({super.key, required this.data});
   final UserData data;
   @override
   State<AssistantScreen> createState() => _AssistantScreenState();
@@ -65,28 +65,28 @@ class _AssistantScreenState extends State<AssistantScreen> {
   }
 
   void _down() => WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (scroll.hasClients) scroll.animateTo(scroll.position.maxScrollExtent, duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
+        if (scroll.hasClients) scroll.animateTo(scroll.position.maxScrollExtent, duration: Duration(milliseconds: 200), curve: Curves.easeOut);
       });
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(backgroundColor: bg, elevation: 0, title: const Text('LOG ASSISTANT', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600, letterSpacing: .5))),
+      appBar: AppBar(backgroundColor: bg, elevation: 0, title: Text('LOG ASSISTANT', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600, letterSpacing: .5))),
       body: Column(children: [
         Expanded(
-          child: ListView(controller: scroll, padding: const EdgeInsets.all(14), children: [
+          child: ListView(controller: scroll, padding: EdgeInsets.all(14), children: [
             for (final m in msgs)
               Align(
                 alignment: m.mine ? Alignment.centerRight : Alignment.centerLeft,
                 child: Container(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  margin: EdgeInsets.only(bottom: 8),
+                  padding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .8),
                   decoration: BoxDecoration(color: m.mine ? gold : panel, borderRadius: BorderRadius.circular(16), border: m.mine ? null : Border.all(color: line)),
-                  child: Text(m.text, style: TextStyle(color: m.mine ? Colors.black : Colors.white, height: 1.35)),
+                  child: Text(m.text, style: TextStyle(color: m.mine ? Colors.black : txt, height: 1.35)),
                 ),
               ),
-            if (busy) const Padding(padding: EdgeInsets.all(8), child: Text('Thinking…', style: TextStyle(color: dim))),
+            if (busy) Padding(padding: EdgeInsets.all(8), child: Text('Thinking…', style: TextStyle(color: dim))),
           ]),
         ),
         SafeArea(
@@ -102,8 +102,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
                   decoration: InputDecoration(hintText: 'Ask something', filled: true, fillColor: panel2, border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none)),
                 ),
               ),
-              const SizedBox(width: 8),
-              IconButton.filled(onPressed: busy ? null : _send, style: IconButton.styleFrom(backgroundColor: gold, foregroundColor: Colors.black), icon: const Icon(Icons.arrow_upward)),
+              SizedBox(width: 8),
+              IconButton.filled(onPressed: busy ? null : _send, style: IconButton.styleFrom(backgroundColor: gold, foregroundColor: Colors.black), icon: Icon(Icons.arrow_upward)),
             ]),
           ),
         ),

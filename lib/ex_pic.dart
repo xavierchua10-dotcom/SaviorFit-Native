@@ -7,7 +7,7 @@ import 'theme.dart';
 
 /// Exercise pictures, same photos and names as the web app.
 class ExPic extends StatelessWidget {
-  const ExPic({super.key, required this.name, required this.size});
+  ExPic({super.key, required this.name, required this.size});
   final String name;
   final double size;
 
@@ -23,7 +23,7 @@ class ExPic extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final f = map[name];
-    if (f == null) return const SizedBox.shrink();
+    if (f == null) return SizedBox.shrink();
     return Container(
       width: size,
       height: size,
@@ -33,7 +33,7 @@ class ExPic extends StatelessWidget {
         borderRadius: BorderRadius.circular(size * .22),
         border: Border.all(color: gold.withOpacity(.5), width: 1.5),
       ),
-      child: Image.asset('assets/exercise-photos/$f', fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+      child: Image.asset('assets/exercise-photos/$f', fit: BoxFit.contain, errorBuilder: (_, __, ___) => SizedBox.shrink()),
     );
   }
 }

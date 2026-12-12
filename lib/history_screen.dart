@@ -9,7 +9,7 @@ import 'widgets.dart';
 const _oswald = 'Oswald';
 
 class HistoryScreen extends StatefulWidget {
-  const HistoryScreen({super.key, required this.data});
+  HistoryScreen({super.key, required this.data});
   final UserData data;
   @override
   State<HistoryScreen> createState() => _HistoryScreenState();
@@ -51,20 +51,20 @@ class _HistoryScreenState extends State<HistoryScreen> {
       Expanded(
         child: TextField(
           onChanged: (v) => setState(() => query = v),
-          style: const TextStyle(fontSize: 16),
+          style: TextStyle(fontSize: 16),
           decoration: InputDecoration(
             hintText: 'Search workouts',
-            hintStyle: const TextStyle(color: faint),
+            hintStyle: TextStyle(color: faint),
             filled: true,
             fillColor: panel,
             isDense: true,
-            contentPadding: const EdgeInsets.all(12),
-            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: line)),
-            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: gold)),
+            contentPadding: EdgeInsets.all(12),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: line)),
+            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: gold)),
           ),
         ),
       ),
-      const SizedBox(width: 8),
+      SizedBox(width: 8),
       GestureDetector(
         onTap: () => setState(() => cal = !cal),
         child: Container(
@@ -76,13 +76,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
         ),
       ),
     ]);
-    final children = <Widget>[searchRow, const SizedBox(height: 14)];
+    final children = <Widget>[searchRow, SizedBox(height: 14)];
     if (cal) {
       children.addAll(_calendar());
     } else if (all.isEmpty) {
-      children.add(const Padding(padding: EdgeInsets.symmetric(vertical: 30), child: Center(child: Text('Finish a workout in the Log tab and it is saved here.', style: TextStyle(color: dim), textAlign: TextAlign.center))));
+      children.add(Padding(padding: EdgeInsets.symmetric(vertical: 30), child: Center(child: Text('Finish a workout in the Log tab and it is saved here.', style: TextStyle(color: dim), textAlign: TextAlign.center))));
     } else if (list.isEmpty) {
-      children.add(const Padding(padding: EdgeInsets.symmetric(vertical: 24), child: Center(child: Text('No sessions match your search.', style: TextStyle(color: dim)))));
+      children.add(Padding(padding: EdgeInsets.symmetric(vertical: 24), child: Center(child: Text('No sessions match your search.', style: TextStyle(color: dim)))));
     } else {
       // Monday to Sunday weeks, newest first. This week is open, older ones start closed.
       final order = <String>[];
@@ -98,12 +98,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
         weeks.putIfAbsent(k, () => []).add(s);
       }
       final thisK = _key(_monday(DateTime.now()));
-      final lastK = _key(_monday(DateTime.now()).subtract(const Duration(days: 7)));
+      final lastK = _key(_monday(DateTime.now()).subtract(Duration(days: 7)));
       int lastMonth = -1;
       for (int i = 0; i < order.length; i++) {
         final k = order[i];
         final mon = mondays[k]!;
-        final sun = mon.add(const Duration(days: 6));
+        final sun = mon.add(Duration(days: 6));
         final tag = mon.year * 12 + mon.month;
         if (tag != lastMonth) {
           lastMonth = tag;
@@ -113,46 +113,46 @@ class _HistoryScreenState extends State<HistoryScreen> {
         final range = '${_short(mon)} – ${_short(sun)}';
         final isOpen = q.isNotEmpty || (open[k] ?? i == 0);
         children.add(Container(
-          margin: const EdgeInsets.only(bottom: 10),
+          margin: EdgeInsets.only(bottom: 10),
           decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: isOpen ? gold.withOpacity(.40) : line)),
           clipBehavior: Clip.antiAlias,
           child: Column(children: [
             InkWell(
               onTap: q.isNotEmpty ? null : () => setState(() => open[k] = !isOpen),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                decoration: BoxDecoration(gradient: isOpen ? LinearGradient(stops: const [0, .7], colors: [gold.withOpacity(.14), gold.withOpacity(0)]) : null),
+                padding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                decoration: BoxDecoration(gradient: isOpen ? LinearGradient(stops: [0, .7], colors: [gold.withOpacity(.14), gold.withOpacity(0)]) : null),
                 child: Row(children: [
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text((k == thisK ? 'This week' : (k == lastK ? 'Last week' : range)).toUpperCase(), style: const TextStyle(fontFamily: _oswald, fontSize: 19, fontWeight: FontWeight.w700, letterSpacing: 1.1, color: Color(0xFFF4F1EA), height: 1)),
-                      if (named) ...[const SizedBox(height: 5), Text(range, style: const TextStyle(fontFamily: 'JBMono', fontSize: 11, letterSpacing: .4, color: Color(0xFF8B9098), height: 1))],
+                      Text((k == thisK ? 'This week' : (k == lastK ? 'Last week' : range)).toUpperCase(), style: TextStyle(fontFamily: _oswald, fontSize: 19, fontWeight: FontWeight.w700, letterSpacing: 1.1, color: txt, height: 1)),
+                      if (named) ...[SizedBox(height: 5), Text(range, style: TextStyle(fontFamily: 'JBMono', fontSize: 11, letterSpacing: .4, color: faint, height: 1))],
                     ]),
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: BoxDecoration(color: Colors.white.withOpacity(.07), borderRadius: BorderRadius.circular(99), border: Border.all(color: Colors.white.withOpacity(.10))),
-                    child: Text('${weeks[k]!.length} session${weeks[k]!.length == 1 ? '' : 's'}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: .4, color: Color(0xFFC7CCD3), height: 1)),
+                    padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(color: txt.withOpacity(.07), borderRadius: BorderRadius.circular(99), border: Border.all(color: txt.withOpacity(.10))),
+                    child: Text('${weeks[k]!.length} session${weeks[k]!.length == 1 ? '' : 's'}', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: .4, color: dim, height: 1)),
                   ),
-                  const SizedBox(width: 10),
-                  AnimatedRotation(turns: isOpen ? .5 : 0, duration: const Duration(milliseconds: 200), child: Svg(svgCaret, size: 20, color: gold)),
+                  SizedBox(width: 10),
+                  AnimatedRotation(turns: isOpen ? .5 : 0, duration: Duration(milliseconds: 200), child: Svg(svgCaret, size: 20, color: gold)),
                 ]),
               ),
             ),
             if (isOpen)
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
-                decoration: const BoxDecoration(border: Border(top: BorderSide(color: line))),
+                padding: EdgeInsets.fromLTRB(14, 0, 14, 12),
+                decoration: BoxDecoration(border: Border(top: BorderSide(color: line))),
                 child: Column(children: [
-                  for (final s in weeks[k]!) Padding(padding: const EdgeInsets.only(top: 10), child: SessionTile(data: data, s: s, flat: true)),
+                  for (final s in weeks[k]!) Padding(padding: EdgeInsets.only(top: 10), child: SessionTile(data: data, s: s, flat: true)),
                 ]),
               ),
           ]),
         ));
       }
     }
-    return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 130), children: children);
+    return ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, 130), children: children);
   }
 
   List<Widget> _calendar() {
@@ -175,7 +175,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     }
     final cells = <Widget>[];
     for (int i = 0; i < offset; i++) {
-      cells.add(const SizedBox.shrink());
+      cells.add(SizedBox.shrink());
     }
     for (int d = 1; d <= daysIn; d++) {
       final dt = DateTime(month.year, month.month, d);
@@ -186,11 +186,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
       cells.add(GestureDetector(
         onTap: () => setState(() => selDay = k),
         child: Container(
-          margin: const EdgeInsets.all(3),
+          margin: EdgeInsets.all(3),
           decoration: BoxDecoration(
             color: has ? gold.withOpacity(.9) : Colors.transparent,
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: sel ? Colors.white : (today ? gold : Colors.transparent), width: sel || today ? 1.5 : 0),
+            border: Border.all(color: sel ? txt : (today ? gold : Colors.transparent), width: sel || today ? 1.5 : 0),
           ),
           alignment: Alignment.center,
           child: Text('$d', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: has ? Colors.black : (dt.isAfter(DateTime.now()) ? line : dim))),
@@ -200,18 +200,18 @@ class _HistoryScreenState extends State<HistoryScreen> {
     final shown = map[selDay] ?? [];
     return [
       Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        IconButton(onPressed: () => setState(() => month = DateTime(month.year, month.month - 1, 1)), icon: const Icon(Icons.chevron_left, color: dim)),
-        Text(monthLabel(month).toUpperCase(), style: const TextStyle(fontFamily: _oswald, fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: .8)),
-        IconButton(onPressed: () => setState(() => month = DateTime(month.year, month.month + 1, 1)), icon: const Icon(Icons.chevron_right, color: dim)),
+        IconButton(onPressed: () => setState(() => month = DateTime(month.year, month.month - 1, 1)), icon: Icon(Icons.chevron_left, color: dim)),
+        Text(monthLabel(month).toUpperCase(), style: TextStyle(fontFamily: _oswald, fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: .8)),
+        IconButton(onPressed: () => setState(() => month = DateTime(month.year, month.month + 1, 1)), icon: Icon(Icons.chevron_right, color: dim)),
       ]),
       Row(children: [
-        for (final d in ['M', 'T', 'W', 'T', 'F', 'S', 'S']) Expanded(child: Center(child: Text(d, style: const TextStyle(color: dim, fontSize: 11, fontWeight: FontWeight.w700)))),
+        for (final d in ['M', 'T', 'W', 'T', 'F', 'S', 'S']) Expanded(child: Center(child: Text(d, style: TextStyle(color: dim, fontSize: 11, fontWeight: FontWeight.w700)))),
       ]),
-      const SizedBox(height: 4),
-      GridView.count(crossAxisCount: 7, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), children: cells),
-      const SizedBox(height: 8),
+      SizedBox(height: 4),
+      GridView.count(crossAxisCount: 7, shrinkWrap: true, physics: NeverScrollableScrollPhysics(), children: cells),
+      SizedBox(height: 8),
       Container(
-        padding: const EdgeInsets.symmetric(vertical: 10),
+        padding: EdgeInsets.symmetric(vertical: 10),
         decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(14), border: Border.all(color: line)),
         child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
           _mini('$sessionsN', 'WORKOUTS'),
@@ -219,20 +219,20 @@ class _HistoryScreenState extends State<HistoryScreen> {
           _mini(data.vol(vol), data.unit.toUpperCase()),
         ]),
       ),
-      const SizedBox(height: 14),
+      SizedBox(height: 14),
       for (final s in shown) SessionTile(data: data, s: s),
-      if (shown.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Center(child: Text('No workout on this day.', style: TextStyle(color: dim)))),
+      if (shown.isEmpty) Padding(padding: EdgeInsets.all(12), child: Center(child: Text('No workout on this day.', style: TextStyle(color: dim)))),
     ];
   }
 
   Widget _mini(String a, String b) => Column(children: [
-        Text(a, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: gold)),
-        Text(b, style: const TextStyle(color: dim, fontSize: 10, letterSpacing: 1)),
+        Text(a, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: gold)),
+        Text(b, style: TextStyle(color: dim, fontSize: 10, letterSpacing: 1)),
       ]);
 }
 
 class SessionTile extends StatelessWidget {
-  const SessionTile({super.key, required this.data, required this.s, this.flat = false});
+  SessionTile({super.key, required this.data, required this.s, this.flat = false});
   final UserData data;
   final WorkoutSession s;
   final bool flat; // inside a week panel: no bottom margin
@@ -255,34 +255,34 @@ class SessionTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SessionDetail(data: data, s: s))),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+          padding: EdgeInsets.symmetric(horizontal: 14, vertical: 13),
           child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(s.title.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: _oswald, fontSize: 15, fontWeight: FontWeight.w600, letterSpacing: .3)),
-                const SizedBox(height: 2),
-                Text('${fmtDate(s.when)} · ${_time(s.when)}', style: const TextStyle(fontFamily: 'JBMono', fontSize: 11, color: Color(0xFFA9AEB5))),
+                Text(s.title.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: _oswald, fontSize: 15, fontWeight: FontWeight.w600, letterSpacing: .3)),
+                SizedBox(height: 2),
+                Text('${fmtDate(s.when)} · ${_time(s.when)}', style: TextStyle(fontFamily: 'JBMono', fontSize: 11, color: dim)),
                 if (muscles.isNotEmpty) ...[
-                  const SizedBox(height: 8),
+                  SizedBox(height: 8),
                   Wrap(spacing: 6, runSpacing: 4, children: [
                     for (final m in muscles.take(3))
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                        padding: EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                         decoration: BoxDecoration(color: gold.withOpacity(.12), borderRadius: BorderRadius.circular(99)),
-                        child: Text(m.toUpperCase(), style: const TextStyle(fontFamily: 'JBMono', fontSize: 10, fontWeight: FontWeight.w600, letterSpacing: .8, color: gold, height: 1)),
+                        child: Text(m.toUpperCase(), style: TextStyle(fontFamily: 'JBMono', fontSize: 10, fontWeight: FontWeight.w600, letterSpacing: .8, color: gold, height: 1)),
                       ),
                   ]),
                 ],
               ]),
             ),
-            const SizedBox(width: 10),
+            SizedBox(width: 10),
             Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
               Text.rich(TextSpan(children: [
-                TextSpan(text: data.vol(s.volumeKg), style: const TextStyle(fontFamily: _oswald, fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: .7, color: Color(0xFFF4F1EA))),
-                TextSpan(text: ' ${data.unit}', style: const TextStyle(fontFamily: 'JBMono', fontSize: 11, color: Color(0xFF8B9098))),
+                TextSpan(text: data.vol(s.volumeKg), style: TextStyle(fontFamily: _oswald, fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: .7, color: txt)),
+                TextSpan(text: ' ${data.unit}', style: TextStyle(fontFamily: 'JBMono', fontSize: 11, color: faint)),
               ])),
-              const SizedBox(height: 4),
-              Text('${s.exercises.length} ex · ${s.setCount} sets', style: const TextStyle(fontSize: 11, color: Color(0xFF8B9098))),
+              SizedBox(height: 4),
+              Text('${s.exercises.length} ex · ${s.setCount} sets', style: TextStyle(fontSize: 11, color: faint)),
             ]),
           ]),
         ),
@@ -292,7 +292,7 @@ class SessionTile extends StatelessWidget {
 }
 
 class SessionDetail extends StatelessWidget {
-  const SessionDetail({super.key, required this.data, required this.s});
+  SessionDetail({super.key, required this.data, required this.s});
   final UserData data;
   final WorkoutSession s;
   @override
@@ -301,53 +301,53 @@ class SessionDetail extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: bg,
         elevation: 0,
-        title: Text(s.title.toUpperCase(), style: const TextStyle(fontFamily: _oswald, fontSize: 18, fontWeight: FontWeight.w600, letterSpacing: .5)),
-        actions: [IconButton(onPressed: () => shareWorkout(data, s), icon: const Icon(Icons.ios_share, size: 20), tooltip: 'Share')],
+        title: Text(s.title.toUpperCase(), style: TextStyle(fontFamily: _oswald, fontSize: 18, fontWeight: FontWeight.w600, letterSpacing: .5)),
+        actions: [IconButton(onPressed: () => shareWorkout(data, s), icon: Icon(Icons.ios_share, size: 20), tooltip: 'Share')],
       ),
-      body: ListView(padding: const EdgeInsets.fromLTRB(14, 4, 14, 40), children: [
-        Text('${fmtDate(s.when)} · ${s.setCount} sets · ${data.vol(s.volumeKg)} ${data.unit.toUpperCase()}', style: const TextStyle(color: dim, fontSize: 12)),
-        const SizedBox(height: 12),
+      body: ListView(padding: EdgeInsets.fromLTRB(14, 4, 14, 40), children: [
+        Text('${fmtDate(s.when)} · ${s.setCount} sets · ${data.vol(s.volumeKg)} ${data.unit.toUpperCase()}', style: TextStyle(color: dim, fontSize: 12)),
+        SizedBox(height: 12),
         for (final e in s.exercises)
           Container(
-            margin: const EdgeInsets.only(bottom: 8),
-            padding: const EdgeInsets.all(14),
+            margin: EdgeInsets.only(bottom: 8),
+            padding: EdgeInsets.all(14),
             decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                if (ExPic.has(e.name)) ...[ExPic(name: e.name, size: 44), const SizedBox(width: 12)],
+                if (ExPic.has(e.name)) ...[ExPic(name: e.name, size: 44), SizedBox(width: 12)],
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(e.name.toUpperCase(), style: const TextStyle(fontFamily: _oswald, fontSize: 15, fontWeight: FontWeight.w600)),
-                    if (e.muscle.isNotEmpty) Text(e.muscle.toUpperCase(), style: const TextStyle(fontSize: 10, color: dim, letterSpacing: 1)),
+                    Text(e.name.toUpperCase(), style: TextStyle(fontFamily: _oswald, fontSize: 15, fontWeight: FontWeight.w600)),
+                    if (e.muscle.isNotEmpty) Text(e.muscle.toUpperCase(), style: TextStyle(fontSize: 10, color: dim, letterSpacing: 1)),
                   ]),
                 ),
               ]),
-              const SizedBox(height: 6),
+              SizedBox(height: 6),
               for (final c in e.cardioList)
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  padding: EdgeInsets.symmetric(vertical: 3),
                   child: Text(
                     [
                       '${c.sec ~/ 60}:${(c.sec % 60).toString().padLeft(2, '0')} min',
                       if (c.km != null && c.km! > 0) '${((c.km! * (data.unit == 'lb' ? 0.621371 : 1)) * 100).round() / 100} ${data.unit == 'lb' ? 'mi' : 'km'}',
                       if (c.incline != null && c.incline! > 0) '${c.incline!.toStringAsFixed(c.incline! == c.incline!.roundToDouble() ? 0 : 1)}% incline',
                     ].join(' · '),
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                   ),
                 ),
               for (int i = 0; i < e.sets.length; i++)
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  padding: EdgeInsets.symmetric(vertical: 4),
                   child: Row(children: [
-                    CircleAvatar(radius: 11, backgroundColor: panel2, child: Text('${i + 1}', style: const TextStyle(fontSize: 10, color: dim, fontWeight: FontWeight.w700))),
-                    const SizedBox(width: 12),
-                    Text('${data.w(e.sets[i].kg)} ${data.unit.toUpperCase()}  ×  ${e.sets[i].reps} reps', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                    CircleAvatar(radius: 11, backgroundColor: panel2, child: Text('${i + 1}', style: TextStyle(fontSize: 10, color: dim, fontWeight: FontWeight.w700))),
+                    SizedBox(width: 12),
+                    Text('${data.w(e.sets[i].kg)} ${data.unit.toUpperCase()}  ×  ${e.sets[i].reps} reps', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
                     if (e.sets[i].isPR) ...[
-                      const SizedBox(width: 8),
+                      SizedBox(width: 8),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(6)),
-                        child: const Text('PR', style: TextStyle(color: Colors.black, fontSize: 10, fontWeight: FontWeight.w800)),
+                        child: Text('PR', style: TextStyle(color: Colors.black, fontSize: 10, fontWeight: FontWeight.w800)),
                       ),
                     ],
                   ]),

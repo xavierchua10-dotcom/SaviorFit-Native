@@ -3,13 +3,12 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import 'theme.dart';
 
-const faint = Color(0xFFA1A7B0);
-const goldDim = Color(0xFF7A6224);
-const ink = Color(0xFF1C1500); // dark text on gold, same as the web app
+final goldDim = Color(0xFF7A6224);
+final ink = Color(0xFF1C1500); // dark text on gold, same as the web app
 
 /// The web app's own icons, drawn from the same SVG shapes.
 class Svg extends StatelessWidget {
-  const Svg(this.svg, {super.key, this.size = 17, this.color = dim});
+  Svg(this.svg, {super.key, this.size = 17, this.color = dim});
   final String svg;
   final double size;
   final Color color;
@@ -36,7 +35,7 @@ const svgCaret = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 
 /// Section title used on every page: gold bar on the left, gold line fading out to the right.
 class SectionTitle extends StatelessWidget {
-  const SectionTitle(this.text, {super.key, this.top = 20});
+  SectionTitle(this.text, {super.key, this.top = 20});
   final String text;
   final double top;
   @override
@@ -45,9 +44,9 @@ class SectionTitle extends StatelessWidget {
         child: IntrinsicHeight(
           child: Row(children: [
             Container(width: 3, decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(2))),
-            const SizedBox(width: 7),
-            Text(text.toUpperCase(), style: const TextStyle(fontFamily: 'Oswald', fontSize: 12.5, fontWeight: FontWeight.w600, letterSpacing: 2.0, color: Color(0xFFAAB0B8), height: 1)),
-            const SizedBox(width: 10),
+            SizedBox(width: 7),
+            Text(text.toUpperCase(), style: TextStyle(fontFamily: 'Oswald', fontSize: 12.5, fontWeight: FontWeight.w600, letterSpacing: 2.0, color: dim, height: 1)),
+            SizedBox(width: 10),
             Expanded(child: Container(height: 1, decoration: BoxDecoration(gradient: LinearGradient(colors: [gold.withOpacity(.35), gold.withOpacity(0)])))),
           ]),
         ),
@@ -81,44 +80,44 @@ class DashedBorderPainter extends CustomPainter {
 
 /// A card of settings rows (web app: .settings-group).
 class SettingsGroup extends StatelessWidget {
-  const SettingsGroup({super.key, required this.rows});
+  SettingsGroup({super.key, required this.rows});
   final List<Widget> rows;
   @override
   Widget build(BuildContext context) => Container(
-        margin: const EdgeInsets.only(bottom: 16),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        margin: EdgeInsets.only(bottom: 16),
+        padding: EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
         child: Column(children: [
-          for (int i = 0; i < rows.length; i++) Container(decoration: BoxDecoration(border: i == 0 ? null : const Border(top: BorderSide(color: line))), child: rows[i]),
+          for (int i = 0; i < rows.length; i++) Container(decoration: BoxDecoration(border: i == 0 ? null : Border(top: BorderSide(color: line))), child: rows[i]),
         ]),
       );
 }
 
 class SettingsRow extends StatelessWidget {
-  const SettingsRow({super.key, required this.label, this.sub, this.value, this.trailing});
+  SettingsRow({super.key, required this.label, this.sub, this.value, this.trailing});
   final String label;
   final String? sub;
   final String? value;
   final Widget? trailing;
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 16),
+        padding: EdgeInsets.symmetric(vertical: 16),
         child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFFE9E6DF))),
-              if (sub != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(sub!, style: const TextStyle(fontSize: 11.5, color: faint, height: 1.4))),
-              if (value != null) Padding(padding: const EdgeInsets.only(top: 7), child: Text(value!, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: gold, letterSpacing: .24))),
+              Text(label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: txt)),
+              if (sub != null) Padding(padding: EdgeInsets.only(top: 4), child: Text(sub!, style: TextStyle(fontSize: 11.5, color: faint, height: 1.4))),
+              if (value != null) Padding(padding: EdgeInsets.only(top: 7), child: Text(value!, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: gold, letterSpacing: .24))),
             ]),
           ),
-          if (trailing != null) ...[const SizedBox(width: 12), trailing!],
+          if (trailing != null) ...[SizedBox(width: 12), trailing!],
         ]),
       );
 }
 
 /// Small gold-outlined action button (web app: .sr-action).
 class SrAction extends StatelessWidget {
-  const SrAction(this.text, {super.key, required this.onTap, this.danger = false});
+  SrAction(this.text, {super.key, required this.onTap, this.danger = false});
   final String text;
   final VoidCallback? onTap;
   final bool danger;
@@ -126,23 +125,23 @@ class SrAction extends StatelessWidget {
   Widget build(BuildContext context) => GestureDetector(
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(12), border: Border.all(color: danger ? const Color(0xFF4A2321) : line)),
-          child: Text(text, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: danger ? const Color(0xFFC1443C) : gold)),
+          padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(12), border: Border.all(color: danger ? Color(0xFF4A2321) : line)),
+          child: Text(text, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: danger ? Color(0xFFC1443C) : gold)),
         ),
       );
 }
 
 /// Pill switch with a gold thumb that slides (web app: .seg).
 class Seg extends StatelessWidget {
-  const Seg({super.key, required this.options, required this.selected, required this.onChanged});
+  Seg({super.key, required this.options, required this.selected, required this.onChanged});
   final List<String> options;
   final int selected;
   final void Function(int) onChanged;
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(3),
+      padding: EdgeInsets.all(3),
       decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(999)),
       child: IntrinsicHeight(
         child: Stack(children: [
@@ -151,7 +150,7 @@ class Seg extends StatelessWidget {
               final w = box.maxWidth / options.length;
               return Stack(children: [
                 AnimatedPositioned(
-                  duration: const Duration(milliseconds: 220),
+                  duration: Duration(milliseconds: 220),
                   curve: Curves.easeOutCubic,
                   left: w * selected,
                   width: w,
@@ -168,7 +167,7 @@ class Seg extends StatelessWidget {
                 behavior: HitTestBehavior.opaque,
                 onTap: () => onChanged(i),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  padding: EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                   child: Text(options[i], style: TextStyle(fontFamily: 'JBMono', fontSize: 12, fontWeight: FontWeight.w700, color: i == selected ? ink : faint)),
                 ),
               ),

@@ -29,7 +29,7 @@ const _mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oc
 const _views = ['Session', 'Week', 'Month'];
 
 class ProgressScreen extends StatefulWidget {
-  const ProgressScreen({super.key, required this.data, this.onStart});
+  ProgressScreen({super.key, required this.data, this.onStart});
   final UserData data;
   final VoidCallback? onStart;
   @override
@@ -134,7 +134,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: panel,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
       builder: (ctx) => _NamePicker(names: names),
     );
     if (v != null) setState(() => picked = v);
@@ -166,81 +166,81 @@ class _ProgressScreenState extends State<ProgressScreen> {
 
     Widget delta(double now, double before) {
       final diff = now - before;
-      if (diff.abs() < 0.05) return const SizedBox.shrink();
+      if (diff.abs() < 0.05) return SizedBox.shrink();
       final up = diff > 0;
       return Container(
-        margin: const EdgeInsets.only(left: 8),
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-        decoration: BoxDecoration(color: (up ? ok : const Color(0xFFC1443C)).withValues(alpha: .15), borderRadius: BorderRadius.circular(8)),
-        child: Text('${up ? '▲' : '▼'} ${d(diff.abs())}', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: up ? ok : const Color(0xFFE0645C))),
+        margin: EdgeInsets.only(left: 8),
+        padding: EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+        decoration: BoxDecoration(color: (up ? ok : Color(0xFFC1443C)).withValues(alpha: .15), borderRadius: BorderRadius.circular(8)),
+        child: Text('${up ? '▲' : '▼'} ${d(diff.abs())}', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: up ? ok : Color(0xFFE0645C))),
       );
     }
 
     Widget block(String label, Widget value) => Expanded(
           child: Container(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            padding: EdgeInsets.fromLTRB(14, 12, 14, 12),
             decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(label, style: const TextStyle(fontSize: 10, color: faint, letterSpacing: 1.2, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 6),
+              Text(label, style: TextStyle(fontSize: 10, color: faint, letterSpacing: 1.2, fontWeight: FontWeight.w700)),
+              SizedBox(height: 6),
               value,
             ]),
           ),
         );
 
     final unit = data.unit.toUpperCase();
-    return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 130), children: [
-      if (muscle.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 4), child: Text(muscle.toUpperCase(), style: const TextStyle(fontSize: 11, color: faint, letterSpacing: 1.6, fontWeight: FontWeight.w700))),
+    return ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, 130), children: [
+      if (muscle.isNotEmpty) Padding(padding: EdgeInsets.only(bottom: 4), child: Text(muscle.toUpperCase(), style: TextStyle(fontSize: 11, color: faint, letterSpacing: 1.6, fontWeight: FontWeight.w700))),
       GestureDetector(
         onTap: () => _choose(names),
         child: Container(
-          padding: const EdgeInsets.fromLTRB(10, 10, 14, 10),
+          padding: EdgeInsets.fromLTRB(10, 10, 14, 10),
           decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
           child: Row(children: [
             ExPic(name: name, size: 44),
-            const SizedBox(width: 12),
-            Expanded(child: Text(name.toUpperCase(), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: 'Oswald', fontSize: 19, fontWeight: FontWeight.w600, letterSpacing: .6))),
-            const Icon(Icons.keyboard_arrow_down_rounded, color: gold),
+            SizedBox(width: 12),
+            Expanded(child: Text(name.toUpperCase(), maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Oswald', fontSize: 19, fontWeight: FontWeight.w600, letterSpacing: .6))),
+            Icon(Icons.keyboard_arrow_down_rounded, color: gold),
           ]),
         ),
       ),
-      const SizedBox(height: 12),
+      SizedBox(height: 12),
       Row(children: [
         block('EST. BEST 1RM', Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Text(d(bestE), style: const TextStyle(fontFamily: 'Oswald', fontSize: 26, fontWeight: FontWeight.w700, color: gold, height: 1)),
-          Padding(padding: const EdgeInsets.only(left: 4, bottom: 2), child: Text(unit, style: const TextStyle(fontSize: 11, color: faint))),
+          Text(d(bestE), style: TextStyle(fontFamily: 'Oswald', fontSize: 26, fontWeight: FontWeight.w700, color: gold, height: 1)),
+          Padding(padding: EdgeInsets.only(left: 4, bottom: 2), child: Text(unit, style: TextStyle(fontSize: 11, color: faint))),
           if (last != null && prev != null) delta(last.e1rm, prev.e1rm),
         ])),
-        const SizedBox(width: 10),
+        SizedBox(width: 10),
         block('LATEST TOP SET', Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Text(last == null ? '-' : d(last.top), style: const TextStyle(fontFamily: 'Oswald', fontSize: 26, fontWeight: FontWeight.w700, height: 1)),
-          Padding(padding: const EdgeInsets.only(left: 4, bottom: 2), child: Text(unit, style: const TextStyle(fontSize: 11, color: faint))),
+          Text(last == null ? '-' : d(last.top), style: TextStyle(fontFamily: 'Oswald', fontSize: 26, fontWeight: FontWeight.w700, height: 1)),
+          Padding(padding: EdgeInsets.only(left: 4, bottom: 2), child: Text(unit, style: TextStyle(fontSize: 11, color: faint))),
           if (last != null && prev != null) delta(last.top, prev.top),
         ])),
       ]),
-      const SizedBox(height: 14),
+      SizedBox(height: 14),
       Row(children: [
-        Expanded(child: Text(page == 0 ? 'Est. 1RM trend' : 'Weight & 1RM bars', style: const TextStyle(fontSize: 12, color: dim, fontWeight: FontWeight.w600))),
+        Expanded(child: Text(page == 0 ? 'Est. 1RM trend' : 'Weight & 1RM bars', style: TextStyle(fontSize: 12, color: dim, fontWeight: FontWeight.w600))),
         GestureDetector(
           onTap: () => setState(() => view = (view + 1) % 3),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            padding: EdgeInsets.symmetric(horizontal: 12, vertical: 7),
             decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(12), border: Border.all(color: line)),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              const Svg(svgCalendar, size: 11, color: gold),
-              const SizedBox(width: 6),
-              Text(_views[view], style: const TextStyle(fontSize: 12, color: gold, fontWeight: FontWeight.w700)),
+              Svg(svgCalendar, size: 11, color: gold),
+              SizedBox(width: 6),
+              Text(_views[view], style: TextStyle(fontSize: 12, color: gold, fontWeight: FontWeight.w700)),
             ]),
           ),
         ),
       ]),
-      const SizedBox(height: 8),
+      SizedBox(height: 8),
       Container(
         height: 220,
-        padding: const EdgeInsets.fromLTRB(6, 12, 12, 8),
+        padding: EdgeInsets.fromLTRB(6, 12, 12, 8),
         decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
         child: pts.length < 2
-            ? Center(child: Text(view == 0 ? 'Log this exercise once more to see a chart' : 'Not enough history for a ${view == 1 ? 'weekly' : 'monthly'} view yet', textAlign: TextAlign.center, style: const TextStyle(color: faint, fontSize: 13)))
+            ? Center(child: Text(view == 0 ? 'Log this exercise once more to see a chart' : 'Not enough history for a ${view == 1 ? 'weekly' : 'monthly'} view yet', textAlign: TextAlign.center, style: TextStyle(color: faint, fontSize: 13)))
             : PageView(
                 controller: pc,
                 onPageChanged: (i) => setState(() => page = i),
@@ -250,34 +250,34 @@ class _ProgressScreenState extends State<ProgressScreen> {
                 ],
               ),
       ),
-      const SizedBox(height: 8),
+      SizedBox(height: 8),
       Row(mainAxisAlignment: MainAxisAlignment.center, children: [
         for (int i = 0; i < 2; i++)
           AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            margin: const EdgeInsets.symmetric(horizontal: 3),
+            duration: Duration(milliseconds: 200),
+            margin: EdgeInsets.symmetric(horizontal: 3),
             width: i == page ? 16 : 6,
             height: 6,
             decoration: BoxDecoration(color: i == page ? gold : line, borderRadius: BorderRadius.circular(3)),
           ),
       ]),
-      const SectionTitle('Personal Records'),
+      SectionTitle('Personal Records'),
       if (prs.isEmpty)
-        const Padding(padding: EdgeInsets.symmetric(vertical: 14), child: Text('No PRs on this exercise yet.', style: TextStyle(color: faint, fontSize: 13)))
+        Padding(padding: EdgeInsets.symmetric(vertical: 14), child: Text('No PRs on this exercise yet.', style: TextStyle(color: faint, fontSize: 13)))
       else
         Container(
-          padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
+          padding: EdgeInsets.fromLTRB(14, 6, 14, 6),
           decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
           child: Column(children: [
             for (int i = 0; i < prs.length && i < 20; i++)
               Container(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                decoration: BoxDecoration(border: i == 0 ? null : const Border(top: BorderSide(color: line))),
+                padding: EdgeInsets.symmetric(vertical: 12),
+                decoration: BoxDecoration(border: i == 0 ? null : Border(top: BorderSide(color: line))),
                 child: Row(children: [
-                  const Text('🏆', style: TextStyle(fontSize: 15)),
-                  const SizedBox(width: 10),
-                  Expanded(child: Text('${d(prs[i].kg)} ${data.unit} × ${prs[i].reps}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700))),
-                  Text(_fmtDate(prs[i].when), style: const TextStyle(fontSize: 11.5, color: faint)),
+                  Text('🏆', style: TextStyle(fontSize: 15)),
+                  SizedBox(width: 10),
+                  Expanded(child: Text('${d(prs[i].kg)} ${data.unit} × ${prs[i].reps}', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700))),
+                  Text(_fmtDate(prs[i].when), style: TextStyle(fontSize: 11.5, color: faint)),
                 ]),
               ),
           ]),
@@ -288,29 +288,29 @@ class _ProgressScreenState extends State<ProgressScreen> {
   /// Web app empty state: "Your progress starts here" with steps toward the first 3 sessions.
   Widget _empty(int n) {
     final shown = n.clamp(0, 3);
-    return ListView(padding: const EdgeInsets.fromLTRB(16, 40, 16, 130), children: [
+    return ListView(padding: EdgeInsets.fromLTRB(16, 40, 16, 130), children: [
       Container(
-        padding: const EdgeInsets.all(22),
+        padding: EdgeInsets.all(22),
         decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(20), border: Border.all(color: line)),
         child: Column(children: [
-          const Text('Your progress starts here', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Oswald', fontSize: 22, fontWeight: FontWeight.w600, letterSpacing: .6)),
-          const SizedBox(height: 8),
-          const Text('Log a few sessions and your charts and records appear.', textAlign: TextAlign.center, style: TextStyle(color: faint, fontSize: 13, height: 1.4)),
-          const SizedBox(height: 18),
+          Text('Your progress starts here', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Oswald', fontSize: 22, fontWeight: FontWeight.w600, letterSpacing: .6)),
+          SizedBox(height: 8),
+          Text('Log a few sessions and your charts and records appear.', textAlign: TextAlign.center, style: TextStyle(color: faint, fontSize: 13, height: 1.4)),
+          SizedBox(height: 18),
           ClipRRect(
             borderRadius: BorderRadius.circular(4),
             child: LinearProgressIndicator(value: shown / 3, minHeight: 6, backgroundColor: panel2, color: gold),
           ),
-          const SizedBox(height: 8),
-          Text('$shown of 3 sessions', style: const TextStyle(fontSize: 12, color: dim)),
-          const SizedBox(height: 18),
+          SizedBox(height: 8),
+          Text('$shown of 3 sessions', style: TextStyle(fontSize: 12, color: dim)),
+          SizedBox(height: 18),
           if (widget.onStart != null)
             GestureDetector(
               onTap: widget.onStart,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 12),
+                padding: EdgeInsets.symmetric(horizontal: 26, vertical: 12),
                 decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(14)),
-                child: Text('Start session ${shown + 1}', style: const TextStyle(fontFamily: 'Oswald', fontSize: 15, letterSpacing: 2, fontWeight: FontWeight.w600, color: ink)),
+                child: Text('Start session ${shown + 1}', style: TextStyle(fontFamily: 'Oswald', fontSize: 15, letterSpacing: 2, fontWeight: FontWeight.w600, color: ink)),
               ),
             ),
         ]),
@@ -320,7 +320,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
 }
 
 class _NamePicker extends StatefulWidget {
-  const _NamePicker({required this.names});
+  _NamePicker({required this.names});
   final List<String> names;
   @override
   State<_NamePicker> createState() => _NamePickerState();
@@ -337,7 +337,7 @@ class _NamePickerState extends State<_NamePicker> {
         height: MediaQuery.of(context).size.height * .7,
         child: Column(children: [
           Padding(
-            padding: const EdgeInsets.all(14),
+            padding: EdgeInsets.all(14),
             child: TextField(
               onChanged: (v) => setState(() => q = v),
               decoration: InputDecoration(hintText: 'Search your exercises', filled: true, fillColor: panel2, border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none)),
@@ -412,8 +412,8 @@ class _ChartPainter extends CustomPainter {
         final cx = x(i);
         final r1 = Rect.fromLTRB(cx - bw - 1, y(pts[i].top * f), cx - 1, y(minV));
         final r2 = Rect.fromLTRB(cx + 1, y(pts[i].e1rm * f), cx + bw + 1, y(minV));
-        canvas.drawRRect(RRect.fromRectAndCorners(r1, topLeft: const Radius.circular(3), topRight: const Radius.circular(3)), Paint()..color = const Color(0xFFE9E6DF).withValues(alpha: .85));
-        canvas.drawRRect(RRect.fromRectAndCorners(r2, topLeft: const Radius.circular(3), topRight: const Radius.circular(3)), Paint()..color = gold);
+        canvas.drawRRect(RRect.fromRectAndCorners(r1, topLeft: Radius.circular(3), topRight: Radius.circular(3)), Paint()..color = txt.withValues(alpha: .85));
+        canvas.drawRRect(RRect.fromRectAndCorners(r2, topLeft: Radius.circular(3), topRight: Radius.circular(3)), Paint()..color = gold);
       }
     } else {
       final path = Path();

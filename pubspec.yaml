@@ -13,6 +13,7 @@ dependencies:
   cloud_functions: ^5.1.3
   share_plus: ^10.0.0
   flutter_svg: ^2.0.10+1
+  shared_preferences: ^2.3.2
 flutter:
   uses-material-design: true
   assets:
@@ -24,6 +25,7 @@ flutter:
     - assets/muscles/
     - assets/body.bin
     - assets/body_anchors.json
+    - assets/stretch/
   fonts:
     - family: Oswald
       fonts:

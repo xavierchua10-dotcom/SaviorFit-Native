@@ -8,13 +8,14 @@ String fmtDate(DateTime? d) => d == null ? '' : '${d.day} ${_months[d.month - 1]
 String monthLabel(DateTime d) => '${_months[d.month - 1]} ${d.year}';
 
 class SetEntry {
-  SetEntry(this.kg, this.reps, [this.id = '', this.isPR = false, this.prType, this.note]);
+  SetEntry(this.kg, this.reps, [this.id = '', this.isPR = false, this.prType, this.note, this.ts]);
   double kg; // always kg, same as the web app
   int reps;
   String id;
   bool isPR;
   String? prType;
   String? note;
+  DateTime? ts;
 
   static SetEntry fromMap(Map s) => SetEntry(
         _d(s['weightKg']),
@@ -23,6 +24,7 @@ class SetEntry {
         s['isPR'] == true,
         s['prType'] == null ? null : '${s['prType']}',
         (s['note'] == null || '${s['note']}'.isEmpty) ? null : '${s['note']}',
+        DateTime.tryParse('${s['timestamp'] ?? ''}')?.toLocal(),
       );
 }
 
@@ -260,6 +262,30 @@ class UserData {
     }
     return copyWith(sessions: l);
   }
+
+  /// Working sets of this exercise from the most recent finished workout.
+  List<SetEntry> prevSetsFor(String name) {
+    for (final s in done) {
+      for (final e in s.exercises) {
+        if (e.name == name && e.sets.isNotEmpty) return e.sets;
+      }
+    }
+    return const [];
+  }
+
+  /// Best set of the last finished workout (heaviest, then most reps).
+  SetEntry? lastBestFor(String name) {
+    final l = prevSetsFor(name);
+    if (l.isEmpty) return null;
+    var b = l.first;
+    for (final x in l) {
+      if (x.kg > b.kg + .001 || ((x.kg - b.kg).abs() <= .001 && x.reps > b.reps)) b = x;
+    }
+    return b;
+  }
+
+  /// Rep range for the goal, same as the web app.
+  (int, int) get repRange => goal == 'strength' ? (1, 5) : (goal == 'endurance' ? (15, 20) : (8, 12));
 
   /// Last set of this exercise: today's workout first, otherwise the most recent finished one.
   SetEntry? lastSetFor(String name) {

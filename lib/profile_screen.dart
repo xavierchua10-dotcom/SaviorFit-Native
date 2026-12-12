@@ -11,7 +11,7 @@ import 'widgets.dart';
 
 /// Profile tab = the web app's Settings page, in the same order and wording.
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key, required this.data, required this.uid, required this.onData, required this.onReload});
+  ProfileScreen({super.key, required this.data, required this.uid, required this.onData, required this.onReload});
   final UserData data;
   final String uid;
   final void Function(UserData) onData;
@@ -46,19 +46,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final v = await showModalBottomSheet<int>(
       context: context,
       backgroundColor: panel,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(18),
+          padding: EdgeInsets.all(18),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('REST TIMER DURATION', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 12),
+            Text('REST TIMER DURATION', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600)),
+            SizedBox(height: 12),
             Wrap(spacing: 8, runSpacing: 8, children: [
-              for (final s in const [30, 45, 60, 75, 90, 120, 150, 180, 240, 300])
+              for (final s in [30, 45, 60, 75, 90, 120, 150, 180, 240, 300])
                 ActionChip(
                   backgroundColor: panel2,
                   side: BorderSide(color: s == data.restSeconds ? gold : line),
-                  label: Text(fmtMMSS(s), style: const TextStyle(fontFamily: 'JBMono', fontWeight: FontWeight.w700)),
+                  label: Text(fmtMMSS(s), style: TextStyle(fontFamily: 'JBMono', fontWeight: FontWeight.w700)),
                   onPressed: () => Navigator.pop(ctx, s),
                 ),
             ]),
@@ -74,11 +74,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: panel,
-        title: const Text('Delete routine?'),
+        title: Text('Delete routine?'),
         content: Text('"${r.name}" will be removed. Your past workouts stay.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Keep')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Delete')),
         ],
       ),
     );
@@ -95,12 +95,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     final isPro = data.tier.toLowerCase().contains('pro');
     final done = data.done.length;
-    return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 130), children: [
-      const SectionTitle('Account', top: 0),
+    return ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, 130), children: [
+      SectionTitle('Account', top: 0),
       SettingsGroup(rows: [
         SettingsRow(label: data.email.isEmpty ? 'Signed in' : data.email, sub: 'Synced to your account', trailing: SrAction('Log out', onTap: () => FirebaseAuth.instance.signOut())),
       ]),
-      const SectionTitle('Plan', top: 4),
+      SectionTitle('Plan', top: 4),
       SettingsGroup(rows: [
         SettingsRow(
           label: isPro ? 'Pro' : 'Basic',
@@ -108,42 +108,50 @@ class _ProfileScreenState extends State<ProfileScreen> {
           trailing: SrAction(isPro ? 'Manage' : 'Upgrade', onTap: () => _toast('Plans and billing are in the web app for now.')),
         ),
       ]),
-      const SectionTitle('Preferences', top: 4),
+      SectionTitle('Preferences', top: 4),
       SettingsGroup(rows: [
+        SettingsRow(
+          label: 'Dark / Light mode',
+          sub: 'Dark is the default · this phone only',
+          trailing: ValueListenableBuilder<String>(
+            valueListenable: ThemeCtl.mode,
+            builder: (context, m, _) => Seg(options: ['Dark', 'Light', 'Auto'], selected: m == 'light' ? 1 : (m == 'auto' ? 2 : 0), onChanged: (i) => ThemeCtl.set(i == 1 ? 'light' : (i == 2 ? 'auto' : 'dark'))),
+          ),
+        ),
         SettingsRow(
           label: 'Units',
           sub: 'Applies to new and existing entries',
-          trailing: Seg(options: const ['KG', 'LB'], selected: data.unit == 'lb' ? 1 : 0, onChanged: (i) => _save('unit', i == 1 ? 'lb' : 'kg', data.copyWith(unit: i == 1 ? 'lb' : 'kg'))),
+          trailing: Seg(options: ['KG', 'LB'], selected: data.unit == 'lb' ? 1 : 0, onChanged: (i) => _save('unit', i == 1 ? 'lb' : 'kg', data.copyWith(unit: i == 1 ? 'lb' : 'kg'))),
         ),
         SettingsRow(
           label: 'Rest timer start',
           sub: 'Auto starts the moment you log a set',
-          trailing: Seg(options: const ['Manual', 'Auto'], selected: data.restAuto ? 1 : 0, onChanged: (i) => _save('restTimerAutoStart', i == 1, data.copyWith(restAuto: i == 1))),
+          trailing: Seg(options: ['Manual', 'Auto'], selected: data.restAuto ? 1 : 0, onChanged: (i) => _save('restTimerAutoStart', i == 1, data.copyWith(restAuto: i == 1))),
         ),
         SettingsRow(label: 'Rest timer duration', sub: 'Starting time each time you open the rest timer', trailing: SrAction(fmtMMSS(data.restSeconds), onTap: _pickRest)),
         SettingsRow(
           label: 'Rest timer sound',
           sub: 'Chime when rest ends',
-          trailing: Seg(options: const ['ON', 'OFF'], selected: data.restSound ? 0 : 1, onChanged: (i) => _save('restTimerSound', i == 0, data.copyWith(restSound: i == 0))),
+          trailing: Seg(options: ['ON', 'OFF'], selected: data.restSound ? 0 : 1, onChanged: (i) => _save('restTimerSound', i == 0, data.copyWith(restSound: i == 0))),
         ),
         SettingsRow(
           label: 'Rest timer vibrate',
           sub: 'Vibration pulse when rest ends',
-          trailing: Seg(options: const ['ON', 'OFF'], selected: data.restVibrate ? 0 : 1, onChanged: (i) => _save('restTimerVibrate', i == 0, data.copyWith(restVibrate: i == 0))),
+          trailing: Seg(options: ['ON', 'OFF'], selected: data.restVibrate ? 0 : 1, onChanged: (i) => _save('restTimerVibrate', i == 0, data.copyWith(restVibrate: i == 0))),
         ),
         SettingsRow(
           label: 'Haptic feedback',
           sub: 'Short vibration when you hit a PR',
-          trailing: Seg(options: const ['ON', 'OFF'], selected: data.haptic ? 0 : 1, onChanged: (i) => _save('hapticFeedback', i == 0, data.copyWith(haptic: i == 0))),
+          trailing: Seg(options: ['ON', 'OFF'], selected: data.haptic ? 0 : 1, onChanged: (i) => _save('hapticFeedback', i == 0, data.copyWith(haptic: i == 0))),
         ),
       ]),
-      const SectionTitle('Routines', top: 4),
+      SectionTitle('Routines', top: 4),
       SettingsGroup(rows: [
-        if (data.routines.isEmpty) const SettingsRow(label: 'No saved routines yet', sub: 'Start a workout, then tap "Save as Routine".'),
+        if (data.routines.isEmpty) SettingsRow(label: 'No saved routines yet', sub: 'Start a workout, then tap "Save as Routine".'),
         for (final r in data.routines)
           SettingsRow(label: r.name, sub: '${r.exercises.length} exercise${r.exercises.length == 1 ? '' : 's'}', trailing: SrAction('Delete', danger: true, onTap: () => _deleteRoutine(r))),
       ]),
-      const SectionTitle('Your data', top: 4),
+      SectionTitle('Your data', top: 4),
       SettingsGroup(rows: [
         SettingsRow(label: '$done finished session${done == 1 ? '' : 's'}', sub: 'Everything is stored in your account', trailing: SrAction('Refresh', onTap: widget.onReload)),
         SettingsRow(

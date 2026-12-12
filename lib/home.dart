@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'challenge.dart';
+import 'extras.dart';
 import 'models.dart';
 import 'templates_screen.dart';
 import 'theme.dart';
@@ -61,10 +62,10 @@ _Info _info(List<String> muscles) {
   return _Info(label, n, est, _bucketImg[keys.isEmpty ? '' : keys.first] ?? 'chest', [for (final k in keys.take(2)) k == 'Core' ? 'core' : k.toLowerCase()]);
 }
 
-enum _Kind { repeat, day, routine, tpl, picker }
+enum _Kind { rest, repeat, day, routine, tpl, picker }
 
 class _Cand {
-  _Cand(this.kind, {this.routine, this.session, this.dayKey, this.dayName, this.gap = 0, this.buckets = const [], this.rest = const {}, this.tpl, this.fresh = false, this.info, this.weekday = ''});
+  _Cand(this.kind, {this.routine, this.session, this.dayKey, this.dayName, this.gap = 0, this.buckets = [], this.rest = {}, this.tpl, this.fresh = false, this.info, this.weekday = '', this.stretch = '', this.tomorrow = ''});
   final _Kind kind;
   final Routine? routine;
   final WorkoutSession? session;
@@ -77,10 +78,12 @@ class _Cand {
   final bool fresh;
   final _Info? info;
   final String weekday;
+  final String stretch;
+  final String tomorrow;
 }
 
 class LogHome extends StatefulWidget {
-  const LogHome({
+  LogHome({
     super.key,
     required this.data,
     required this.uid,
@@ -93,6 +96,7 @@ class LogHome extends StatefulWidget {
     required this.onOpenRoutines,
     required this.onOpenTemplates,
     required this.onOpenAssistant,
+    required this.onStartPlan,
     required this.onToggleUnit,
   });
   final UserData data;
@@ -106,6 +110,7 @@ class LogHome extends StatefulWidget {
   final VoidCallback onOpenRoutines;
   final VoidCallback onOpenTemplates;
   final VoidCallback onOpenAssistant;
+  final void Function(String, List<Map<String, dynamic>>) onStartPlan;
   final VoidCallback onToggleUnit;
   @override
   State<LogHome> createState() => _LogHomeState();
@@ -204,6 +209,22 @@ class _LogHomeState extends State<LogHome> {
         if (t.isNotEmpty) out.add(_Cand(_Kind.tpl, tpl: t.first, info: _info([for (final e in t.first.exercises) e.muscle])));
       }
     }
+    // Trained today: show a recharge card first.
+    final tc = <String, int>{};
+    for (final x in done) {
+      if (x.when == null || _day(x.when!) != today) continue;
+      for (final e in x.exercises) {
+        if (e.sets.isEmpty) continue;
+        final b = _bucketOf[e.muscle];
+        if (b != null) tc[b] = (tc[b] ?? 0) + 1;
+      }
+    }
+    if (tc.isNotEmpty) {
+      final keys = tc.keys.toList()..sort((a, b) => tc[b]!.compareTo(tc[a]!));
+      final top = keys.take(2).toList();
+      final nextDay = out.where((c) => c.kind == _Kind.day).toList();
+      out.insert(0, _Cand(_Kind.rest, buckets: top, stretch: stretchFor[top.first] ?? 'child', tomorrow: nextDay.isEmpty ? '' : '${nextDay.first.dayName}'));
+    }
     return out;
   }
 
@@ -220,11 +241,11 @@ class _LogHomeState extends State<LogHome> {
       if (now.difference(s.when!).inDays < 7 && s.exercises.any((e) => e.sets.any((x) => x.isPR))) prs++;
     }
     var d = _day(now);
-    if (!days.contains(d)) d = d.subtract(const Duration(days: 1));
+    if (!days.contains(d)) d = d.subtract(Duration(days: 1));
     var streak = 0;
     while (days.contains(d)) {
       streak++;
-      d = d.subtract(const Duration(days: 1));
+      d = d.subtract(Duration(days: 1));
     }
     return (streak: streak, week: week, prs: prs);
   }
@@ -242,6 +263,8 @@ class _LogHomeState extends State<LogHome> {
 
   void _start(_Cand c) {
     switch (c.kind) {
+      case _Kind.rest:
+        showStretch(context, c.stretch);
       case _Kind.repeat:
         widget.onStartRepeat(c.session!);
       case _Kind.day:
@@ -259,10 +282,10 @@ class _LogHomeState extends State<LogHome> {
   Widget _chip(String t, {Color? fg, Color? bd, Color? bgc, VoidCallback? onTap}) => GestureDetector(
         onTap: onTap,
         child: Container(
-          margin: const EdgeInsets.only(right: 8),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          margin: EdgeInsets.only(right: 8),
+          padding: EdgeInsets.symmetric(horizontal: 12, vertical: 7),
           decoration: BoxDecoration(color: bgc ?? panel2, borderRadius: BorderRadius.circular(99), border: Border.all(color: bd ?? line)),
-          child: Text(t, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: fg ?? const Color(0xFFE9E6DF))),
+          child: Text(t, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: fg ?? txt)),
         ),
       );
 
@@ -279,19 +302,21 @@ class _LogHomeState extends State<LogHome> {
     final fresh = data.routines.isEmpty && data.done.isEmpty;
     final hi = fresh ? 'Welcome to SaviorFit 👋' : '${hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening'} 👋';
 
-    const bigStyle = TextStyle(fontFamily: 'Oswald', fontSize: 34, fontWeight: FontWeight.w700, height: 1.05, letterSpacing: .34, color: Color(0xFFE9E6DF));
-    TextSpan b(String t) => TextSpan(text: t, style: const TextStyle(color: gold));
+    final bigStyle = TextStyle(fontFamily: 'Oswald', fontSize: 34, fontWeight: FontWeight.w700, height: 1.05, letterSpacing: .34, color: txt);
+    TextSpan b(String t) => TextSpan(text: t, style: TextStyle(color: gold));
     late TextSpan big;
     switch (c.kind) {
+      case _Kind.rest:
+        big = TextSpan(children: [TextSpan(text: 'Nice work '), TextSpan(text: 'today', style: TextStyle(color: Color(0xFF4FC3B0)))]);
       case _Kind.repeat:
-        big = TextSpan(children: [const TextSpan(text: 'Repeat last '), b('${c.weekday}?')]);
+        big = TextSpan(children: [TextSpan(text: 'Repeat last '), b('${c.weekday}?')]);
       case _Kind.day:
         big = TextSpan(children: [TextSpan(text: '${c.dayName} ${c.dayKey == 'legs' ? 'are' : 'is'} '), b(c.gap >= 2 ? 'fresh today' : 'ready again')]);
       case _Kind.routine:
         big = TextSpan(children: [TextSpan(text: '${c.info!.label} '), b('today?')]);
       case _Kind.tpl:
       case _Kind.picker:
-        big = c.fresh ? TextSpan(children: [const TextSpan(text: 'Let’s get '), b('started')]) : TextSpan(children: [const TextSpan(text: 'Not sure '), b('what to train?')]);
+        big = c.fresh ? TextSpan(children: [TextSpan(text: 'Let’s get '), b('started')]) : TextSpan(children: [TextSpan(text: 'Not sure '), b('what to train?')]);
     }
 
     // hero content
@@ -302,6 +327,11 @@ class _LogHomeState extends State<LogHome> {
     String? orb;
     var chipsR = <Widget>[];
     switch (c.kind) {
+      case _Kind.rest:
+        small = 'Done for today ✓';
+        title = 'Time to recharge';
+        body = 'You trained ${c.buckets.map((x) => x.toLowerCase()).join(' and ')} today. Rest up, or stretch for a few minutes while it recovers.';
+        chipsR = [_tag('${c.buckets.first} · ready in 2d', true), if (c.tomorrow.isNotEmpty) _tag('Tomorrow: ${c.tomorrow}', false)];
       case _Kind.repeat:
         title = c.session!.title;
         body = 'Same as last ${c.weekday}: ${c.info!.n} exercise${c.info!.n == 1 ? '' : 's'}, about ${c.info!.est} min.${c.info!.focus.isEmpty ? '' : ' Focus: ${c.info!.focus.join(', ')}.'}';
@@ -331,17 +361,18 @@ class _LogHomeState extends State<LogHome> {
 
     final routineCands = cands.where((x) => x.kind == _Kind.routine).toList();
     final hero = Container(
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.all(20),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(26),
-        gradient: LinearGradient(begin: const Alignment(-.5, -1), end: const Alignment(.5, 1), colors: [gold.withOpacity(.24), panel], stops: const [0, .62]),
+        gradient: LinearGradient(begin: Alignment(-.5, -1), end: Alignment(.5, 1), colors: [gold.withOpacity(.24), panel], stops: [0, .62]),
         border: Border.all(color: gold.withOpacity(.4)),
-        boxShadow: const [BoxShadow(color: Color(0x47000000), blurRadius: 34, offset: Offset(0, 14))],
+        boxShadow: [BoxShadow(color: Color(0x47000000), blurRadius: 34, offset: Offset(0, 14))],
       ),
       child: LayoutBuilder(builder: (context, box) {
         final w = box.maxWidth;
         return Stack(children: [
-          if (img != null) Positioned(right: -6, top: -6, child: Image.asset('assets/muscles/$img.png', width: 104, height: 104, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox(width: 104, height: 104))),
+          if (c.kind == _Kind.rest) Positioned(right: -6, top: -6, child: ClipRRect(borderRadius: BorderRadius.circular(22), child: Container(color: Colors.white, width: 104, height: 104, child: Image.asset('assets/stretch/${c.stretch}.webp', fit: BoxFit.contain, errorBuilder: (_, __, ___) => SizedBox.shrink())))),
+          if (img != null) Positioned(right: -6, top: -6, child: Image.asset('assets/muscles/$img.png', width: 104, height: 104, fit: BoxFit.cover, errorBuilder: (_, __, ___) => SizedBox(width: 104, height: 104))),
           if (orb != null)
             Positioned(
               right: -6,
@@ -350,33 +381,33 @@ class _LogHomeState extends State<LogHome> {
                 width: 104,
                 height: 104,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(borderRadius: BorderRadius.circular(22), gradient: const SweepGradient(startAngle: 3.49, colors: [Color(0xFFFFD45C), Color(0xFFF2B134), Color(0xFFFF9D2E), Color(0xFFFFD45C)])),
-                child: Text(orb, style: const TextStyle(fontSize: 44)),
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(22), gradient: SweepGradient(startAngle: 3.49, colors: [Color(0xFFFFD45C), Color(0xFFF2B134), Color(0xFFFF9D2E), Color(0xFFFFD45C)])),
+                child: Text(orb, style: TextStyle(fontSize: 44)),
               ),
             ),
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(small.toUpperCase(), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 1.54, color: gold)),
-            const SizedBox(height: 6),
-            SizedBox(width: w * .58, child: Text(title, style: const TextStyle(fontFamily: 'Oswald', fontSize: 28, fontWeight: FontWeight.w700, height: 1.1, color: Color(0xFFE9E6DF)))),
-            const SizedBox(height: 6),
-            ConstrainedBox(constraints: const BoxConstraints(minHeight: 60), child: SizedBox(width: w * .64, child: Text(body, style: const TextStyle(fontSize: 14, height: 1.4, color: dim)))),
-            if (chipsR.isNotEmpty) ...[const SizedBox(height: 10), Wrap(spacing: 6, runSpacing: 6, children: chipsR)],
-            const SizedBox(height: 16),
+            Text(small.toUpperCase(), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 1.54, color: gold)),
+            SizedBox(height: 6),
+            SizedBox(width: w * .58, child: Text(title, style: TextStyle(fontFamily: 'Oswald', fontSize: 28, fontWeight: FontWeight.w700, height: 1.1, color: txt))),
+            SizedBox(height: 6),
+            ConstrainedBox(constraints: BoxConstraints(minHeight: 60), child: SizedBox(width: w * .64, child: Text(body, style: TextStyle(fontSize: 14, height: 1.4, color: dim)))),
+            if (chipsR.isNotEmpty) ...[SizedBox(height: 10), Wrap(spacing: 6, runSpacing: 6, children: chipsR)],
+            SizedBox(height: 16),
             Row(children: [
               GestureDetector(
                 onTap: widget.busy ? null : () => _start(c),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
-                  decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(16), boxShadow: [BoxShadow(color: gold.withOpacity(.32), blurRadius: 22, offset: const Offset(0, 8))]),
-                  child: Text(c.kind == _Kind.picker ? 'CHOOSE' : (c.kind == _Kind.repeat ? 'REPEAT' : 'START'), style: const TextStyle(fontFamily: 'Oswald', fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: 1.6, color: Color(0xFF1A1300))),
+                  padding: EdgeInsets.symmetric(horizontal: 28, vertical: 14),
+                  decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(16), boxShadow: [BoxShadow(color: gold.withOpacity(.32), blurRadius: 22, offset: Offset(0, 8))]),
+                  child: Text(c.kind == _Kind.picker ? 'CHOOSE' : (c.kind == _Kind.repeat ? 'REPEAT' : (c.kind == _Kind.rest ? 'STRETCH' : 'START')), style: TextStyle(fontFamily: 'Oswald', fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: 1.6, color: Color(0xFF1A1300))),
                 ),
               ),
-              const SizedBox(width: 12),
+              SizedBox(width: 12),
               if (cands.length > 1)
                 Flexible(
                   child: GestureDetector(
                     onTap: () => setState(() => pick = idx + 1),
-                    child: const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('Not feeling it? Next →', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: dim))),
+                    child: Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('Not feeling it? Next →', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: dim))),
                   ),
                 ),
             ]),
@@ -387,76 +418,80 @@ class _LogHomeState extends State<LogHome> {
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(
-        padding: const EdgeInsets.only(top: 18, bottom: 28),
+        padding: EdgeInsets.only(top: 18, bottom: 28),
         child: SizedBox(
           height: 44,
           child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            Flexible(child: Text(hi, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: dim))),
-            GestureDetector(
-              onTap: widget.busy ? null : widget.onToggleUnit,
-              child: Container(
-                width: 32,
-                height: 32,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: line)),
-                child: Text(data.unit.toUpperCase(), style: const TextStyle(fontFamily: 'JBMono', fontSize: 11, fontWeight: FontWeight.w700, color: dim)),
+            Flexible(child: Text(hi, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: dim))),
+            Row(children: [
+              PlateButton(unit: data.unit),
+              SizedBox(width: 8),
+              GestureDetector(
+                onTap: widget.busy ? null : widget.onToggleUnit,
+                child: Container(
+                  width: 32,
+                  height: 32,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: line)),
+                  child: Text(data.unit.toUpperCase(), style: TextStyle(fontFamily: 'JBMono', fontSize: 11, fontWeight: FontWeight.w700, color: dim)),
+                ),
               ),
-            ),
+            ]),
           ]),
         ),
       ),
       Text.rich(TextSpan(style: bigStyle, children: [big])),
       Padding(
-        padding: const EdgeInsets.only(top: 12, bottom: 16),
+        padding: EdgeInsets.only(top: 12, bottom: 16),
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(children: [
             if (!fresh && st.streak >= 2) _chip('🔥 ${st.streak} day streak'),
             if (!fresh) _chip('💪 ${st.week}${data.weekGoal != null ? '/${data.weekGoal}' : ''} this week'),
             if (!fresh && st.prs > 0) _chip('🏆 ${st.prs} PR${st.prs == 1 ? '' : 's'}'),
-            _chip('🎯 Daily challenge', fg: const Color(0xFFF5A623), bd: const Color(0xFFF5A623).withOpacity(.5), bgc: const Color(0xFFF5A623).withOpacity(.08), onTap: () => setState(() => chOpen = !chOpen)),
+            _chip('🎯 Daily challenge', fg: Color(0xFFF5A623), bd: Color(0xFFF5A623).withOpacity(.5), bgc: Color(0xFFF5A623).withOpacity(.08), onTap: () => setState(() => chOpen = !chOpen)),
           ]),
         ),
       ),
-      if (chOpen) ...[ChallengeCard(data: data, uid: widget.uid, onData: widget.onData), const SizedBox(height: 12)],
+      if (chOpen) ...[ChallengeCard(data: data, uid: widget.uid, onData: widget.onData), SizedBox(height: 12)],
       hero,
-      const SizedBox(height: 12),
+      SizedBox(height: 12),
       IntrinsicHeight(
         child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Expanded(
             child: GestureDetector(
-              onTap: widget.onOpenAssistant,
+              onTap: () => showCoachPlan(context, data, widget.onStartPlan),
               child: CustomPaint(
                 painter: DashedBorderPainter(color: gold.withOpacity(.5), radius: 20),
                 child: Container(
-                  constraints: const BoxConstraints(minHeight: 96),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  constraints: BoxConstraints(minHeight: 96),
+                  padding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(20)),
                   child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Container(
                       width: 40,
                       height: 40,
                       alignment: Alignment.center,
-                      decoration: const BoxDecoration(shape: BoxShape.circle, gradient: SweepGradient(startAngle: 3.49, colors: [Color(0xFFFFD45C), Color(0xFFF2B134), Color(0xFFFF9D2E), Color(0xFFFFD45C)])),
-                      child: const Text('✦', style: TextStyle(fontSize: 20, color: Color(0xFF1A1300))),
+                      decoration: BoxDecoration(shape: BoxShape.circle, gradient: SweepGradient(startAngle: 3.49, colors: [Color(0xFFFFD45C), Color(0xFFF2B134), Color(0xFFFF9D2E), Color(0xFFFFD45C)])),
+                      child: Text('✦', style: TextStyle(fontSize: 20, color: Color(0xFF1A1300))),
                     ),
-                    const SizedBox(height: 8),
-                    const Text('Coach plan', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                    const Text('Tell it how you feel', style: TextStyle(fontSize: 12, color: dim)),
+                    SizedBox(height: 8),
+                    Text('Coach plan', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                    Text('Tell it how you feel', style: TextStyle(fontSize: 12, color: dim)),
                   ]),
                 ),
               ),
             ),
           ),
-          const SizedBox(width: 10),
+          SizedBox(width: 10),
           Expanded(
             child: GestureDetector(
               onTap: widget.busy ? null : widget.onStartBlank,
               child: Container(
-                constraints: const BoxConstraints(minHeight: 96),
-                padding: const EdgeInsets.all(10),
+                constraints: BoxConstraints(minHeight: 96),
+                padding: EdgeInsets.all(10),
                 decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(20), border: Border.all(color: line)),
-                child: const Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                   Text('+', style: TextStyle(fontSize: 22, color: gold, height: 1)),
                   SizedBox(height: 6),
                   Text('BUILD WORKOUT', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Oswald', fontSize: 15, fontWeight: FontWeight.w600, letterSpacing: 1.5, height: 1.15)),
@@ -468,36 +503,36 @@ class _LogHomeState extends State<LogHome> {
       ),
       if (routineCands.isNotEmpty) ...[
         Padding(
-          padding: const EdgeInsets.fromLTRB(2, 24, 2, 10),
+          padding: EdgeInsets.fromLTRB(2, 24, 2, 10),
           child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-            const Text('YOUR ROUTINES', style: TextStyle(fontFamily: 'Oswald', fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: 1.8)),
-            if (routineCands.length > 2) GestureDetector(onTap: widget.onOpenRoutines, child: Text('See all (${routineCands.length})', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: gold))),
+            Text('YOUR ROUTINES', style: TextStyle(fontFamily: 'Oswald', fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: 1.8)),
+            if (routineCands.length > 2) GestureDetector(onTap: widget.onOpenRoutines, child: Text('See all (${routineCands.length})', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: gold))),
           ]),
         ),
         Row(children: [
           for (int i = 0; i < routineCands.take(2).length; i++) ...[
-            if (i > 0) const SizedBox(width: 10),
+            if (i > 0) SizedBox(width: 10),
             Expanded(
               child: GestureDetector(
                 onTap: () => setState(() => pick = cands.indexOf(routineCands[i])),
                 child: Container(
-                  padding: const EdgeInsets.all(14),
+                  padding: EdgeInsets.all(14),
                   decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(20), border: Border.all(color: identical(routineCands[i], c) ? gold : line)),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(routineCands[i].routine!.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-                    const SizedBox(height: 3),
-                    Text('${routineCands[i].info!.n} exercise${routineCands[i].info!.n == 1 ? '' : 's'} · ${routineCands[i].gap >= 999 ? 'new' : (routineCands[i].gap == 0 ? 'today' : '${routineCands[i].gap}d ago')}', style: const TextStyle(fontSize: 12, color: dim)),
+                    Text(routineCands[i].routine!.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                    SizedBox(height: 3),
+                    Text('${routineCands[i].info!.n} exercise${routineCands[i].info!.n == 1 ? '' : 's'} · ${routineCands[i].gap >= 999 ? 'new' : (routineCands[i].gap == 0 ? 'today' : '${routineCands[i].gap}d ago')}', style: TextStyle(fontSize: 12, color: dim)),
                   ]),
                 ),
               ),
             ),
           ],
-          if (routineCands.length == 1) const Expanded(child: SizedBox()),
+          if (routineCands.length == 1) Expanded(child: SizedBox()),
         ]),
       ],
       GestureDetector(
         onTap: widget.onOpenTemplates,
-        child: const Padding(
+        child: Padding(
           padding: EdgeInsets.fromLTRB(0, 20, 0, 8),
           child: Center(child: Text.rich(TextSpan(children: [TextSpan(text: 'Browse templates', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: dim)), TextSpan(text: '  ›', style: TextStyle(color: gold, fontSize: 15))]))),
         ),
@@ -506,8 +541,8 @@ class _LogHomeState extends State<LogHome> {
   }
 
   Widget _tag(String t, bool good) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-        decoration: BoxDecoration(color: good ? gold.withOpacity(.14) : Colors.white.withOpacity(.07), borderRadius: BorderRadius.circular(99)),
+        padding: EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        decoration: BoxDecoration(color: good ? gold.withOpacity(.14) : txt.withOpacity(.07), borderRadius: BorderRadius.circular(99)),
         child: Text(t, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: good ? gold : dim)),
       );
 }

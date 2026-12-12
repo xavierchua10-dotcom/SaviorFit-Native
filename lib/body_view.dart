@@ -47,7 +47,7 @@ class _View {
 const _top = 58.0, _bot = 44.0, _gutter = 42.0;
 
 class BodyView extends StatefulWidget {
-  const BodyView({super.key, required this.data});
+  BodyView({super.key, required this.data});
   final UserData data;
   @override
   State<BodyView> createState() => _BodyViewState();
@@ -191,13 +191,13 @@ class _BodyViewState extends State<BodyView> with SingleTickerProviderStateMixin
     final height = math.min(MediaQuery.of(context).size.height * .62, 560.0);
     return Container(
       height: height,
-      decoration: BoxDecoration(color: const Color(0xFF171B21), borderRadius: BorderRadius.circular(22), border: Border.all(color: line)),
+      decoration: BoxDecoration(color: sceneBg, borderRadius: BorderRadius.circular(22), border: Border.all(color: line)),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(21),
         child: _failed
-            ? const Center(child: Text('Model failed to load', style: TextStyle(color: dim)))
+            ? Center(child: Text('Model failed to load', style: TextStyle(color: dim)))
             : _mesh == null
-                ? const Center(child: Column(mainAxisSize: MainAxisSize.min, children: [CircularProgressIndicator(color: gold, strokeWidth: 3), SizedBox(height: 12), Text('Loading model…', style: TextStyle(color: dim, fontSize: 12))]))
+                ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [CircularProgressIndicator(color: gold, strokeWidth: 3), SizedBox(height: 12), Text('Loading model…', style: TextStyle(color: dim, fontSize: 12))]))
                 : Stack(children: [
                     Positioned.fill(
                       child: GestureDetector(
@@ -245,12 +245,12 @@ class _BodyViewState extends State<BodyView> with SingleTickerProviderStateMixin
                         child: Container(
                           width: 32,
                           height: 32,
-                          decoration: BoxDecoration(color: const Color(0xCC282D36), shape: BoxShape.circle, border: Border.all(color: line)),
-                          child: const Icon(Icons.refresh_rounded, size: 17, color: gold),
+                          decoration: BoxDecoration(color: panel.withValues(alpha: .8), shape: BoxShape.circle, border: Border.all(color: line)),
+                          child: Icon(Icons.refresh_rounded, size: 17, color: gold),
                         ),
                       ),
                     ),
-                    const Positioned(left: 10, right: 10, bottom: 10, child: IgnorePointer(child: _Legend())),
+                    Positioned(left: 10, right: 10, bottom: 10, child: IgnorePointer(child: _Legend())),
                   ]),
       ),
     );
@@ -258,7 +258,7 @@ class _BodyViewState extends State<BodyView> with SingleTickerProviderStateMixin
 }
 
 class _Banner extends StatelessWidget {
-  const _Banner({required this.stats});
+  _Banner({required this.stats});
   final Map<String, MgStat> stats;
   @override
   Widget build(BuildContext context) {
@@ -276,7 +276,7 @@ class _Banner extends StatelessWidget {
     Color c;
     String bold, rest;
     if (over.isNotEmpty) {
-      c = const Color(0xFFE6473F);
+      c = Color(0xFFE6473F);
       bold = nm(over);
       rest = ' past weekly cap';
     } else if (under.isNotEmpty) {
@@ -284,21 +284,21 @@ class _Banner extends StatelessWidget {
       bold = nm(under);
       rest = zero == under.length ? ' untrained this week' : ' still under target';
     } else {
-      c = const Color(0xFF47C773);
+      c = Color(0xFF47C773);
       bold = 'Balanced week';
       rest = ' · every muscle in range';
     }
     return Center(
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        padding: EdgeInsets.symmetric(horizontal: 14, vertical: 9),
         decoration: BoxDecoration(color: c.withValues(alpha: .14), borderRadius: BorderRadius.circular(20), border: Border.all(color: c.withValues(alpha: .5))),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(Icons.lightbulb_outline_rounded, size: 15, color: c),
-          const SizedBox(width: 8),
+          SizedBox(width: 8),
           Flexible(
             child: Text.rich(
-              TextSpan(children: [TextSpan(text: bold, style: const TextStyle(fontWeight: FontWeight.w800, color: Colors.white)), TextSpan(text: rest, style: const TextStyle(color: dim))]),
-              style: const TextStyle(fontSize: 12.5),
+              TextSpan(children: [TextSpan(text: bold, style: TextStyle(fontWeight: FontWeight.w800, color: txt)), TextSpan(text: rest, style: TextStyle(color: dim))]),
+              style: TextStyle(fontSize: 12.5),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -310,21 +310,21 @@ class _Banner extends StatelessWidget {
 }
 
 class _Legend extends StatelessWidget {
-  const _Legend();
+  _Legend();
   @override
   Widget build(BuildContext context) {
     Widget item(String t, Color c) => Row(mainAxisSize: MainAxisSize.min, children: [
           Container(width: 9, height: 9, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
-          const SizedBox(width: 5),
-          Text(t, style: const TextStyle(fontSize: 11, color: dim)),
+          SizedBox(width: 5),
+          Text(t, style: TextStyle(fontSize: 11, color: dim)),
         ]);
     return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
       item('Untrained', _stColor('off')),
-      const SizedBox(width: 12),
+      SizedBox(width: 12),
       item('Building', _stColor('build')),
-      const SizedBox(width: 12),
+      SizedBox(width: 12),
       item('On target', _stColor('good')),
-      const SizedBox(width: 12),
+      SizedBox(width: 12),
       item('Over cap', _stColor('over')),
     ]);
   }
@@ -485,9 +485,9 @@ class _BodyPainter extends CustomPainter {
       final dim2 = (v.sel != null && v.sel != d.key) ? .55 : 1.0;
       final col = _stColor(st.st);
       final isSel = v.sel == d.key;
-      canvas.drawCircle(Offset(px, py), isSel ? 11 : 8.5, Paint()..color = const Color(0xFF171B21).withValues(alpha: .7 * op * dim2));
+      canvas.drawCircle(Offset(px, py), isSel ? 11 : 8.5, Paint()..color = sceneBg.withValues(alpha: .7 * op * dim2));
       canvas.drawCircle(Offset(px, py), isSel ? 8 : 6, Paint()..color = col.withValues(alpha: op * dim2));
-      canvas.drawCircle(Offset(px, py), isSel ? 8 : 6, Paint()..style = PaintingStyle.stroke..strokeWidth = 1.6..color = Colors.white.withValues(alpha: op * dim2));
+      canvas.drawCircle(Offset(px, py), isSel ? 8 : 6, Paint()..style = PaintingStyle.stroke..strokeWidth = 1.6..color = txt.withValues(alpha: op * dim2));
       if (isSel) selDot = d;
     }
     final sd = selDot;
@@ -521,17 +521,17 @@ class _BodyPainter extends CustomPainter {
     final ex = cx < d.x ? cx + cw : cx;
     final double ey = d.y.clamp(cy + 10, cy + ch - 10).toDouble();
     canvas.drawLine(Offset(ex, ey), Offset(d.x, d.y), Paint()..color = col.withValues(alpha: a)..strokeWidth = 1.4);
-    final rr = RRect.fromRectAndRadius(Rect.fromLTWH(cx, cy, cw, ch), const Radius.circular(12));
-    canvas.drawRRect(rr, Paint()..color = const Color(0xF2282D36).withValues(alpha: .95 * a));
+    final rr = RRect.fromRectAndRadius(Rect.fromLTWH(cx, cy, cw, ch), Radius.circular(12));
+    canvas.drawRRect(rr, Paint()..color = panel.withValues(alpha: .95).withValues(alpha: .95 * a));
     canvas.drawRRect(rr, Paint()..style = PaintingStyle.stroke..strokeWidth = 1.2..color = col.withValues(alpha: .6 * a));
-    _text(canvas, st.key.toUpperCase(), TextStyle(fontFamily: 'Oswald', fontSize: 12, letterSpacing: 1.4, fontWeight: FontWeight.w600, color: Colors.white.withValues(alpha: a)), Offset(cx + 11, cy + 8));
-    final big = TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w700, color: (st.sets > st.cap ? const Color(0xFFFF6B66) : Colors.white).withValues(alpha: a), height: 1);
+    _text(canvas, st.key.toUpperCase(), TextStyle(fontFamily: 'Oswald', fontSize: 12, letterSpacing: 1.4, fontWeight: FontWeight.w600, color: txt.withValues(alpha: a)), Offset(cx + 11, cy + 8));
+    final big = TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w700, color: (st.sets > st.cap ? Color(0xFFFF6B66) : txt).withValues(alpha: a), height: 1);
     _text(canvas, '${st.sets}', big, Offset(cx + 11, cy + 26));
     final bw = _textW('${st.sets}', big);
     _text(canvas, '/${st.cap}', TextStyle(fontSize: 12, color: dim.withValues(alpha: a)), Offset(cx + 12 + bw, cy + 38));
     final bar = Rect.fromLTWH(cx + 11, cy + 57, cw - 22, 5);
-    canvas.drawRRect(RRect.fromRectAndRadius(bar, const Radius.circular(3)), Paint()..color = const Color(0xFF303641).withValues(alpha: a));
-    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(bar.left, bar.top, bar.width * math.min(1.0, st.sets / st.cap), bar.height), const Radius.circular(3)), Paint()..color = col.withValues(alpha: a));
+    canvas.drawRRect(RRect.fromRectAndRadius(bar, Radius.circular(3)), Paint()..color = panel2.withValues(alpha: a));
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(bar.left, bar.top, bar.width * math.min(1.0, st.sets / st.cap), bar.height), Radius.circular(3)), Paint()..color = col.withValues(alpha: a));
     _text(canvas, st.statusText, TextStyle(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: .8, color: col.withValues(alpha: a)), Offset(cx + 11, cy + 66));
   }
 
@@ -540,14 +540,13 @@ class _BodyPainter extends CustomPainter {
     final zt = TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: v.tzoom >= 1.999 ? gold : dim);
     _text(canvas, '${v.zoom.toStringAsFixed(1)}×', zt, Offset(x - 2, top));
     final trackTop = top + 16, trackH = 70.0;
-    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x + 8, trackTop, 4, trackH), const Radius.circular(2)), Paint()..color = const Color(0x22FFFFFF));
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x + 8, trackTop, 4, trackH), Radius.circular(2)), Paint()..color = txt.withValues(alpha: .13));
     final fh = trackH * (.06 + (v.zoom - 1) * .94);
-    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x + 8, trackTop + trackH - fh, 4, fh), const Radius.circular(2)), Paint()..color = gold);
-    _text(canvas, 'MAX 2×', const TextStyle(fontSize: 8, color: faintTxt), Offset(x - 4, trackTop + trackH + 4));
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x + 8, trackTop + trackH - fh, 4, fh), Radius.circular(2)), Paint()..color = gold);
+    _text(canvas, 'MAX 2×', TextStyle(fontSize: 8, color: faint), Offset(x - 4, trackTop + trackH + 4));
   }
 
   @override
   bool shouldRepaint(covariant _BodyPainter old) => true;
 }
 
-const faintTxt = Color(0xFF7C8491);
