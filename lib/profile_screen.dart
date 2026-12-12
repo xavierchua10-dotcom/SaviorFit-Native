@@ -20,7 +20,7 @@ class ProfileScreen extends StatelessWidget {
           ]),
         );
     return ListView(padding: const EdgeInsets.fromLTRB(14, 16, 14, 130), children: [
-      const Text('PROFILE', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: 1)),
+      const Text('PROFILE', style: TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: 1)),
       const SizedBox(height: 14),
       Container(
         padding: const EdgeInsets.all(16),

@@ -103,7 +103,7 @@ class _HomeShellState extends State<HomeShell> {
                           child: Column(mainAxisSize: MainAxisSize.min, children: [
                             Icon(_tabs[i][1] as IconData, size: 20, color: tab == i ? gold : const Color(0xFFA1A7B0)),
                             const SizedBox(height: 3),
-                            Text(_tabs[i][0] as String, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: .6, color: tab == i ? gold : const Color(0xFFA1A7B0))),
+                            Text(_tabs[i][0] as String, style: TextStyle(fontFamily: 'Oswald', fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: .6, color: tab == i ? gold : const Color(0xFFA1A7B0))),
                           ]),
                         ),
                       ),

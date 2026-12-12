@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
+import 'ex_pic.dart';
 import 'login_screen.dart';
 import 'shell.dart';
 import 'theme.dart';
@@ -18,6 +19,9 @@ Future<void> main() async {
       authDomain: 'iron-ledge.firebaseapp.com',
     ),
   );
+  try {
+    await ExPic.load();
+  } catch (_) {}
   runApp(const SaviorFitApp());
 }
 
@@ -29,6 +33,7 @@ class SaviorFitApp extends StatelessWidget {
         title: 'SaviorFit',
         theme: ThemeData(
           brightness: Brightness.dark,
+          fontFamily: 'Inter',
           scaffoldBackgroundColor: bg,
           colorScheme: const ColorScheme.dark(primary: gold),
         ),

@@ -42,12 +42,18 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: SafeArea(
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: RadialGradient(center: Alignment(0, -0.6), radius: 1.1, colors: [Color(0x40F2B134), Color(0x00F2B134)]),
+        ),
+        child: SafeArea(
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              const Text('SAVIORFIT', textAlign: TextAlign.center, style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: 2, color: gold)),
+              Image.asset('assets/logo-mark.png', height: 84, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+              const SizedBox(height: 12),
+              const Text('SAVIORFIT', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Oswald', fontSize: 32, fontWeight: FontWeight.w700, letterSpacing: 3, color: gold)),
               const SizedBox(height: 4),
               const Text('Native test', textAlign: TextAlign.center, style: TextStyle(color: dim)),
               const SizedBox(height: 28),
@@ -69,6 +75,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ]),
           ),
         ),
+      ),
       ),
     );
   }

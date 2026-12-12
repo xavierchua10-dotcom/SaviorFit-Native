@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'ex_pic.dart';
 import 'models.dart';
 import 'theme.dart';
 
@@ -54,7 +55,7 @@ class _LogScreenState extends State<LogScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(14, 16, 14, 130),
         children: [
-          Text(title, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: 1)),
+          Text(title, style: const TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: 1)),
           if (sub.isNotEmpty) Text(sub, style: const TextStyle(color: dim, fontSize: 12)),
           const SizedBox(height: 10),
           ClipRRect(
@@ -159,16 +160,20 @@ class _ExerciseCardState extends State<ExerciseCard> {
                   const CircleAvatar(radius: 10, backgroundColor: ok, child: Icon(Icons.check, size: 13, color: Colors.black)),
                   const SizedBox(width: 10),
                 ],
+                if (ExPic.has(ex.name)) ...[
+                  ExPic(name: ex.name, size: open ? 72 : 40),
+                  const SizedBox(width: 12),
+                ],
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(ex.name.toUpperCase(), style: TextStyle(fontSize: open ? 17 : 15, fontWeight: FontWeight.w700, letterSpacing: .3, color: open ? Colors.white : dim)),
+                    Text(ex.name.toUpperCase(), style: TextStyle(fontFamily: 'Oswald', fontSize: open ? 17 : 15, fontWeight: FontWeight.w700, letterSpacing: .3, color: open ? Colors.white : dim)),
                     if (ex.muscle.isNotEmpty) ...[
                       const SizedBox(height: 3),
                       Text(ex.muscle.toUpperCase(), style: const TextStyle(fontSize: 10, color: dim, letterSpacing: 1)),
                     ],
                   ]),
                 ),
-                Text(countText, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: ex.done ? ok : (ex.sets.isEmpty && !ex.cardio ? dim : gold))),
+                Text(countText, style: TextStyle(fontFamily: 'JBMono', fontWeight: FontWeight.w700, fontSize: 13, color: ex.done ? ok : (ex.sets.isEmpty && !ex.cardio ? dim : gold))),
                 const SizedBox(width: 6),
                 // This only closes the card. It does not mark the exercise done.
                 Icon(open ? Icons.keyboard_arrow_up : Icons.chevron_right, color: dim),

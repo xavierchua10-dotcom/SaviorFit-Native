@@ -1,7 +1,7 @@
 name: saviorfit_native
 description: SaviorFit native trial
 publish_to: "none"
-version: 0.2.0+2
+version: 0.3.0+3
 environment:
   sdk: ">=3.3.0 <4.0.0"
 dependencies:
@@ -12,3 +12,32 @@ dependencies:
   cloud_firestore: ^5.4.4
 flutter:
   uses-material-design: true
+  assets:
+    - assets/exercise_img.json
+    - assets/logo-mark.png
+    - assets/exercise-photos/
+  fonts:
+    - family: Oswald
+      fonts:
+        - asset: assets/fonts/oswald-500.ttf
+          weight: 500
+        - asset: assets/fonts/oswald-600.ttf
+          weight: 600
+        - asset: assets/fonts/oswald-700.ttf
+          weight: 700
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/inter-400.ttf
+          weight: 400
+        - asset: assets/fonts/inter-500.ttf
+          weight: 500
+        - asset: assets/fonts/inter-600.ttf
+          weight: 600
+        - asset: assets/fonts/inter-700.ttf
+          weight: 700
+    - family: JBMono
+      fonts:
+        - asset: assets/fonts/jbmono-500.ttf
+          weight: 500
+        - asset: assets/fonts/jbmono-700.ttf
+          weight: 700
