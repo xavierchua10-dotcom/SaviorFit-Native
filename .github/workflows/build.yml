@@ -40,6 +40,11 @@ jobs:
           mkdir -p ~/.gradle/init.d
           cat > ~/.gradle/init.d/nolint.gradle <<'EOF'
           allprojects {
+            afterEvaluate { p ->
+              if (p.hasProperty('android') && p.name == 'file_picker') {
+                p.android.compileSdkVersion 36
+              }
+            }
             tasks.configureEach { t ->
               if (t.name.startsWith('lint')) { t.enabled = false }
             }
