@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'assistant_screen.dart';
 import 'challenge.dart';
 import 'ex_lib.dart';
 import 'ex_pic.dart';
@@ -12,6 +11,7 @@ import 'rest_timer.dart';
 import 'routines_screen.dart';
 import 'templates_screen.dart';
 import 'theme.dart';
+import 'widgets.dart';
 
 class LogScreen extends StatefulWidget {
   const LogScreen({super.key, required this.data, required this.uid, required this.onData, required this.onReload, required this.timer});
@@ -63,8 +63,6 @@ class _LogScreenState extends State<LogScreen> {
     final ok = await run(() => repo.startWith(t.label, [for (final e in t.exercises) {'name': e.name, 'muscle': e.muscle, 'targetSets': e.sets}]));
     if (ok) _toast('Started ${t.label}');
   }
-
-  void openAssistant() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AssistantScreen(data: widget.data)));
 
   Future<void> openRoutines() async {
     final r = await Navigator.of(context).push<Routine>(MaterialPageRoute(
@@ -125,31 +123,14 @@ class _LogScreenState extends State<LogScreen> {
     if (mounted) setState(() => busy = false);
   }
 
-  Future<void> pickTimer() async {
-    final secs = await showModalBottomSheet<int>(
-      context: context,
-      backgroundColor: panel,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(18),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('REST TIMER', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 12),
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              for (final v in const [30, 45, 60, 90, 120, 150, 180, 240])
-                ActionChip(
-                  backgroundColor: panel2,
-                  side: BorderSide(color: v == widget.data.restSeconds ? gold : line),
-                  label: Text(fmtMMSS(v), style: const TextStyle(fontFamily: 'JBMono', fontWeight: FontWeight.w700)),
-                  onPressed: () => Navigator.pop(ctx, v),
-                ),
-            ]),
-          ]),
-        ),
-      ),
-    );
-    if (secs != null) widget.timer.start(secs);
+  Future<void> _toggleUnit() async {
+    final next = widget.data.unit == 'kg' ? 'lb' : 'kg';
+    try {
+      await repo.setSetting('unit', next);
+      widget.onData(widget.data.copyWith(unit: next));
+    } catch (_) {
+      _toast('Could not save. Check your internet.');
+    }
   }
 
   Future<bool> addSetAndRest(WorkoutSession s, Exercise ex, double kg, int reps, bool warm) async {
@@ -230,11 +211,7 @@ class _LogScreenState extends State<LogScreen> {
     final children = <Widget>[];
     if (s == null) {
       children.addAll([
-        Row(children: [
-          const Expanded(child: Text('LOG', style: TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: 1))),
-          IconButton(onPressed: openAssistant, icon: const Icon(Icons.chat_bubble_outline, color: dim, size: 22), tooltip: 'Log Assistant'),
-        ]),
-        const SizedBox(height: 8),
+        const SectionTitle('Start here', top: 0),
         Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: gold.withOpacity(.45))),
@@ -273,29 +250,31 @@ class _LogScreenState extends State<LogScreen> {
         ]);
       }
     } else {
-      final title = s.name.trim().isEmpty ? "TODAY'S WORKOUT" : s.name.trim().toUpperCase();
       children.addAll([
-        Row(children: [
-          Expanded(child: Text(title, style: const TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: 1))),
-          IconButton(onPressed: pickTimer, icon: const Icon(Icons.timer_outlined, color: dim, size: 22), tooltip: 'Rest timer'),
-          PopupMenuButton<String>(
-            color: panel2,
-            icon: const Icon(Icons.more_vert, color: dim),
-            onSelected: (v) {
-              if (busy) return;
-              if (v == 'rename') rename(s);
-              if (v == 'routine') saveAsRoutine(s);
-              if (v == 'assistant') openAssistant();
-            },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'rename', child: Text('Rename workout')),
-              PopupMenuItem(value: 'routine', child: Text('Save as routine')),
-              PopupMenuItem(value: 'assistant', child: Text('Log Assistant')),
-            ],
-          ),
-        ]),
-        Text('${s.setCount} sets · ${s.exerciseCount} exercises', style: const TextStyle(color: dim, fontSize: 12)),
-        const SizedBox(height: 14),
+        _NameField(key: ValueKey('name-${s.id}'), name: s.name, onCommit: (v) => run(() => repo.renameSession(s.id, v))),
+        const SizedBox(height: 8),
+        DefaultTextStyle(
+          style: const TextStyle(fontFamily: 'JBMono', fontSize: 12, color: Color(0xFFC7CCD3)),
+          child: Row(children: [
+            Text(fmtDate(s.when)),
+            const SizedBox(width: 14),
+            Text.rich(TextSpan(children: [TextSpan(text: '${s.exercises.length}', style: const TextStyle(color: gold, fontWeight: FontWeight.w600)), const TextSpan(text: ' exercises')])),
+            const SizedBox(width: 14),
+            Text.rich(TextSpan(children: [TextSpan(text: '${s.setCount}', style: const TextStyle(color: gold, fontWeight: FontWeight.w600)), const TextSpan(text: ' sets')])),
+            const Spacer(),
+            GestureDetector(
+              onTap: busy ? null : _toggleUnit,
+              child: Container(
+                width: 32,
+                height: 32,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: line)),
+                child: Text(data.unit.toUpperCase(), style: const TextStyle(fontFamily: 'JBMono', fontSize: 11, fontWeight: FontWeight.w700, color: dim)),
+              ),
+            ),
+          ]),
+        ),
+        const SectionTitle('Exercises', top: 16),
       ]);
       for (final ex in s.exercises) {
         children.add(ExerciseCard(
@@ -319,25 +298,38 @@ class _LogScreenState extends State<LogScreen> {
           },
         ));
       }
+      final canFinish = !busy && s.exerciseCount > 0;
       children.addAll([
-        const SizedBox(height: 4),
-        OutlinedButton(
-          onPressed: busy ? null : () => addExercise(s),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: gold,
-            side: BorderSide(color: gold.withOpacity(.5)),
-            minimumSize: const Size.fromHeight(46),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        const SizedBox(height: 6),
+        GestureDetector(
+          onTap: busy ? null : () => addExercise(s),
+          child: Container(
+            height: 46,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: goldDim, width: 1.5)),
+            child: const Text('+  ADD EXERCISE', style: TextStyle(fontFamily: 'Oswald', fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: .7, color: gold)),
           ),
-          child: const Text('+ Add exercise', style: TextStyle(fontWeight: FontWeight.w600)),
         ),
-        const SizedBox(height: 10),
-        SizedBox(
-          height: 50,
-          child: FilledButton(
-            onPressed: (busy || s.setCount == 0) ? null : () => finish(s),
-            style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Colors.black, disabledBackgroundColor: panel2, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-            child: const Text('Finish workout', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+        const SizedBox(height: 12),
+        GestureDetector(
+          onTap: busy ? null : () => saveAsRoutine(s),
+          child: CustomPaint(
+            painter: DashedBorderPainter(color: line, radius: 16),
+            child: Container(
+              height: 46,
+              alignment: Alignment.center,
+              child: const Text('SAVE AS ROUTINE', style: TextStyle(fontFamily: 'Oswald', fontSize: 13, fontWeight: FontWeight.w600, letterSpacing: .8, color: dim)),
+            ),
+          ),
+        ),
+        const SizedBox(height: 22),
+        GestureDetector(
+          onTap: canFinish ? () => finish(s) : null,
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 17),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: canFinish ? gold : const Color(0xFF383F4B), borderRadius: BorderRadius.circular(18)),
+            child: Text('FINISH SESSION', style: TextStyle(fontFamily: 'Oswald', fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: 2.1, color: canFinish ? ink : faint)),
           ),
         ),
       ]);
@@ -348,7 +340,7 @@ class _LogScreenState extends State<LogScreen> {
         onRefresh: widget.onReload,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(14, 16, 14, 130),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 130),
           children: children,
         ),
       ),
@@ -764,4 +756,61 @@ class _ExerciseCardState extends State<ExerciseCard> {
 }
 
 
-String fmtMMSS(int s) => '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
+
+/// Workout name, typed straight into the page like the web app. Saves when you leave the box.
+class _NameField extends StatefulWidget {
+  const _NameField({super.key, required this.name, required this.onCommit});
+  final String name;
+  final void Function(String) onCommit;
+  @override
+  State<_NameField> createState() => _NameFieldState();
+}
+
+class _NameFieldState extends State<_NameField> {
+  late final TextEditingController ctl = TextEditingController(text: widget.name);
+  final focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    focus.addListener(() {
+      if (!focus.hasFocus) _commit();
+    });
+  }
+
+  void _commit() {
+    final t = ctl.text.trim();
+    if (t != widget.name.trim()) widget.onCommit(t);
+  }
+
+  @override
+  void dispose() {
+    ctl.dispose();
+    focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(children: [
+      TextField(
+        controller: ctl,
+        focusNode: focus,
+        textCapitalization: TextCapitalization.characters,
+        textInputAction: TextInputAction.done,
+        onSubmitted: (_) => _commit(),
+        maxLength: 60,
+        style: const TextStyle(fontFamily: 'Oswald', fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: .78, color: Color(0xFFE9E6DF)),
+        decoration: const InputDecoration(
+          counterText: '',
+          hintText: 'NAME YOUR WORKOUT',
+          hintStyle: TextStyle(fontFamily: 'Oswald', fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: .66, color: Color(0xFF5D636E)),
+          border: InputBorder.none,
+          isDense: true,
+          contentPadding: EdgeInsets.fromLTRB(0, 4, 30, 9),
+        ),
+      ),
+      Container(height: 1, decoration: BoxDecoration(gradient: LinearGradient(colors: [gold, gold.withOpacity(0)]))),
+    ]);
+  }
+}

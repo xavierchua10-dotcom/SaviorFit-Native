@@ -4,6 +4,7 @@ import 'ex_pic.dart';
 import 'export.dart';
 import 'models.dart';
 import 'theme.dart';
+import 'widgets.dart';
 
 const _oswald = 'Oswald';
 
@@ -16,6 +17,8 @@ class HistoryScreen extends StatefulWidget {
 
 class _HistoryScreenState extends State<HistoryScreen> {
   bool cal = false;
+  String query = '';
+  final Map<String, bool> open = {};
   late DateTime month = DateTime(DateTime.now().year, DateTime.now().month, 1);
   late String selDay = _key(DateTime.now());
 
@@ -30,44 +33,126 @@ class _HistoryScreenState extends State<HistoryScreen> {
     return m;
   }
 
+  static const _mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  static String _short(DateTime d) => '${d.day} ${_mon[d.month - 1]}';
+  static DateTime _monday(DateTime d) {
+    final x = DateTime(d.year, d.month, d.day);
+    return x.subtract(Duration(days: x.weekday - 1));
+  }
+
   @override
   Widget build(BuildContext context) {
     final data = widget.data;
-    final list = data.done;
-    final header = Row(children: [
+    final q = query.trim().toLowerCase();
+    final all = data.done;
+    final list = q.isEmpty ? all : all.where((s) => s.title.toLowerCase().contains(q) || s.exercises.any((e) => e.name.toLowerCase().contains(q))).toList();
+
+    final searchRow = Row(children: [
       Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('HISTORY', style: TextStyle(fontFamily: _oswald, fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: 1)),
-          Text('${list.length} workouts', style: const TextStyle(color: dim, fontSize: 12)),
-        ]),
+        child: TextField(
+          onChanged: (v) => setState(() => query = v),
+          style: const TextStyle(fontSize: 16),
+          decoration: InputDecoration(
+            hintText: 'Search workouts',
+            hintStyle: const TextStyle(color: faint),
+            filled: true,
+            fillColor: panel,
+            isDense: true,
+            contentPadding: const EdgeInsets.all(12),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: line)),
+            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: gold)),
+          ),
+        ),
       ),
-      IconButton(
-        tooltip: cal ? 'List' : 'Calendar',
-        onPressed: () => setState(() => cal = !cal),
-        icon: Icon(cal ? Icons.view_list_rounded : Icons.calendar_month_rounded, color: gold),
+      const SizedBox(width: 8),
+      GestureDetector(
+        onTap: () => setState(() => cal = !cal),
+        child: Container(
+          width: 46,
+          height: 48,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: cal ? gold : line)),
+          child: Svg(svgCalendar, size: 19, color: cal ? gold : dim),
+        ),
       ),
     ]);
-    final children = <Widget>[header, const SizedBox(height: 14)];
+    final children = <Widget>[searchRow, const SizedBox(height: 14)];
     if (cal) {
       children.addAll(_calendar());
+    } else if (all.isEmpty) {
+      children.add(const Padding(padding: EdgeInsets.symmetric(vertical: 30), child: Center(child: Text('Finish a workout in the Log tab and it is saved here.', style: TextStyle(color: dim), textAlign: TextAlign.center))));
+    } else if (list.isEmpty) {
+      children.add(const Padding(padding: EdgeInsets.symmetric(vertical: 24), child: Center(child: Text('No sessions match your search.', style: TextStyle(color: dim)))));
     } else {
-      String? lastMonth;
+      // Monday to Sunday weeks, newest first. This week is open, older ones start closed.
+      final order = <String>[];
+      final weeks = <String, List<WorkoutSession>>{};
+      final mondays = <String, DateTime>{};
       for (final s in list) {
-        final m = s.when == null ? '' : monthLabel(s.when!);
-        if (m != lastMonth) {
-          lastMonth = m;
-          children.add(Padding(
-            padding: const EdgeInsets.only(top: 8, bottom: 8, left: 2),
-            child: Text(m.toUpperCase(), style: const TextStyle(color: dim, fontSize: 11, letterSpacing: 1.2, fontWeight: FontWeight.w700)),
-          ));
+        final m = _monday(s.when ?? DateTime.now());
+        final k = _key(m);
+        if (!weeks.containsKey(k)) {
+          order.add(k);
+          mondays[k] = m;
         }
-        children.add(SessionTile(data: data, s: s));
+        weeks.putIfAbsent(k, () => []).add(s);
       }
-      if (list.isEmpty) {
-        children.add(const Padding(padding: EdgeInsets.symmetric(vertical: 30), child: Center(child: Text('No finished workouts yet.', style: TextStyle(color: dim)))));
+      final thisK = _key(_monday(DateTime.now()));
+      final lastK = _key(_monday(DateTime.now()).subtract(const Duration(days: 7)));
+      int lastMonth = -1;
+      for (int i = 0; i < order.length; i++) {
+        final k = order[i];
+        final mon = mondays[k]!;
+        final sun = mon.add(const Duration(days: 6));
+        final tag = mon.year * 12 + mon.month;
+        if (tag != lastMonth) {
+          lastMonth = tag;
+          children.add(SectionTitle(monthLabel(mon), top: i == 0 ? 4 : 20));
+        }
+        final named = k == thisK || k == lastK;
+        final range = '${_short(mon)} – ${_short(sun)}';
+        final isOpen = q.isNotEmpty || (open[k] ?? i == 0);
+        children.add(Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: isOpen ? gold.withOpacity(.40) : line)),
+          clipBehavior: Clip.antiAlias,
+          child: Column(children: [
+            InkWell(
+              onTap: q.isNotEmpty ? null : () => setState(() => open[k] = !isOpen),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                decoration: BoxDecoration(gradient: isOpen ? LinearGradient(stops: const [0, .7], colors: [gold.withOpacity(.14), gold.withOpacity(0)]) : null),
+                child: Row(children: [
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text((k == thisK ? 'This week' : (k == lastK ? 'Last week' : range)).toUpperCase(), style: const TextStyle(fontFamily: _oswald, fontSize: 19, fontWeight: FontWeight.w700, letterSpacing: 1.1, color: Color(0xFFF4F1EA), height: 1)),
+                      if (named) ...[const SizedBox(height: 5), Text(range, style: const TextStyle(fontFamily: 'JBMono', fontSize: 11, letterSpacing: .4, color: Color(0xFF8B9098), height: 1))],
+                    ]),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(color: Colors.white.withOpacity(.07), borderRadius: BorderRadius.circular(99), border: Border.all(color: Colors.white.withOpacity(.10))),
+                    child: Text('${weeks[k]!.length} session${weeks[k]!.length == 1 ? '' : 's'}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: .4, color: Color(0xFFC7CCD3), height: 1)),
+                  ),
+                  const SizedBox(width: 10),
+                  AnimatedRotation(turns: isOpen ? .5 : 0, duration: const Duration(milliseconds: 200), child: Svg(svgCaret, size: 20, color: gold)),
+                ]),
+              ),
+            ),
+            if (isOpen)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+                decoration: const BoxDecoration(border: Border(top: BorderSide(color: line))),
+                child: Column(children: [
+                  for (final s in weeks[k]!) Padding(padding: const EdgeInsets.only(top: 10), child: SessionTile(data: data, s: s, flat: true)),
+                ]),
+              ),
+          ]),
+        ));
       }
     }
-    return ListView(padding: const EdgeInsets.fromLTRB(14, 16, 14, 130), children: children);
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 130), children: children);
   }
 
   List<Widget> _calendar() {
@@ -147,29 +232,58 @@ class _HistoryScreenState extends State<HistoryScreen> {
 }
 
 class SessionTile extends StatelessWidget {
-  const SessionTile({super.key, required this.data, required this.s});
+  const SessionTile({super.key, required this.data, required this.s, this.flat = false});
   final UserData data;
   final WorkoutSession s;
+  final bool flat; // inside a week panel: no bottom margin
+  static String _time(DateTime? d) {
+    if (d == null) return '';
+    final h = d.hour % 12 == 0 ? 12 : d.hour % 12;
+    return '$h:${d.minute.toString().padLeft(2, '0')} ${d.hour < 12 ? 'AM' : 'PM'}';
+  }
+
   @override
   Widget build(BuildContext context) {
+    final muscles = <String>[];
+    for (final e in s.exercises) {
+      if (e.muscle.isNotEmpty && !muscles.contains(e.muscle)) muscles.add(e.muscle);
+    }
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
+      margin: EdgeInsets.only(bottom: flat ? 0 : 10),
       decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SessionDetail(data: data, s: s))),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
-          child: Row(children: [
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(s.title.toUpperCase(), style: const TextStyle(fontFamily: _oswald, fontSize: 15, fontWeight: FontWeight.w600, letterSpacing: .3)),
-                const SizedBox(height: 3),
-                Text('${fmtDate(s.when)} · ${s.exerciseCount} ex · ${s.setCount} sets', style: const TextStyle(color: dim, fontSize: 12)),
+                Text(s.title.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: _oswald, fontSize: 15, fontWeight: FontWeight.w600, letterSpacing: .3)),
+                const SizedBox(height: 2),
+                Text('${fmtDate(s.when)} · ${_time(s.when)}', style: const TextStyle(fontFamily: 'JBMono', fontSize: 11, color: Color(0xFFA9AEB5))),
+                if (muscles.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 6, runSpacing: 4, children: [
+                    for (final m in muscles.take(3))
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                        decoration: BoxDecoration(color: gold.withOpacity(.12), borderRadius: BorderRadius.circular(99)),
+                        child: Text(m.toUpperCase(), style: const TextStyle(fontFamily: 'JBMono', fontSize: 10, fontWeight: FontWeight.w600, letterSpacing: .8, color: gold, height: 1)),
+                      ),
+                  ]),
+                ],
               ]),
             ),
-            Text('${data.vol(s.volumeKg)} ${data.unit.toUpperCase()}', style: const TextStyle(fontFamily: 'JBMono', color: gold, fontWeight: FontWeight.w700, fontSize: 12)),
-            const Icon(Icons.chevron_right, color: dim),
+            const SizedBox(width: 10),
+            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Text.rich(TextSpan(children: [
+                TextSpan(text: data.vol(s.volumeKg), style: const TextStyle(fontFamily: _oswald, fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: .7, color: Color(0xFFF4F1EA))),
+                TextSpan(text: ' ${data.unit}', style: const TextStyle(fontFamily: 'JBMono', fontSize: 11, color: Color(0xFF8B9098))),
+              ])),
+              const SizedBox(height: 4),
+              Text('${s.exercises.length} ex · ${s.setCount} sets', style: const TextStyle(fontSize: 11, color: Color(0xFF8B9098))),
+            ]),
           ]),
         ),
       ),

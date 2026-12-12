@@ -71,8 +71,7 @@ class InsightScreen extends StatelessWidget {
     }
     final rows = counts.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
     final maxV = rows.isEmpty ? 1 : rows.first.value;
-    return ListView(padding: const EdgeInsets.fromLTRB(14, 16, 14, 130), children: [
-      const Text('INSIGHT', style: TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: 1)),
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 130), children: [
       const Text('Sets per muscle, last 7 days', style: TextStyle(color: dim, fontSize: 12)),
       const SizedBox(height: 14),
       Container(

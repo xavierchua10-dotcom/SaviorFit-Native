@@ -1,7 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
+import 'theme.dart';
 
 class RestTimer extends ChangeNotifier {
   DateTime? _endsAt;
@@ -59,4 +62,34 @@ class RestTimer extends ChangeNotifier {
     _t?.cancel();
     super.dispose();
   }
+}
+
+String fmtMMSS(int s) => '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
+
+/// The rest timer picker (opened from the clock button in the header).
+Future<void> showRestPicker(BuildContext context, int defaultSecs, RestTimer timer) async {
+  final secs = await showModalBottomSheet<int>(
+    context: context,
+    backgroundColor: panel,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+    builder: (ctx) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('REST TIMER', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 12),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final v in const [30, 45, 60, 90, 120, 150, 180, 240])
+              ActionChip(
+                backgroundColor: panel2,
+                side: BorderSide(color: v == defaultSecs ? gold : line),
+                label: Text(fmtMMSS(v), style: const TextStyle(fontFamily: 'JBMono', fontWeight: FontWeight.w700)),
+                onPressed: () => Navigator.pop(ctx, v),
+              ),
+          ]),
+        ]),
+      ),
+    ),
+  );
+  if (secs != null) timer.start(secs);
 }

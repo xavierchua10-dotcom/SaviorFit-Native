@@ -54,8 +54,7 @@ class ProgressScreen extends StatelessWidget {
           ),
         );
 
-    return ListView(padding: const EdgeInsets.fromLTRB(14, 16, 14, 130), children: [
-      const Text('PROGRESS', style: TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: 1)),
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 130), children: [
       const SizedBox(height: 14),
       Row(children: [
         stat('THIS WEEK', '${week.length}'),

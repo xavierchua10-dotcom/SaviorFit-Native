@@ -45,9 +45,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             Text(b, style: const TextStyle(fontWeight: FontWeight.w700)),
           ]),
         );
-    return ListView(padding: const EdgeInsets.fromLTRB(14, 16, 14, 130), children: [
-      const Text('PROFILE', style: TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: 1)),
-      const SizedBox(height: 14),
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 130), children: [
       Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
