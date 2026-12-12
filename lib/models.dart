@@ -76,12 +76,63 @@ class WorkoutSession {
   }
 }
 
+class RoutineEx {
+  RoutineEx(this.name, this.muscle, this.cardio);
+  final String name;
+  final String muscle;
+  final bool cardio;
+}
+
+class Routine {
+  Routine({required this.id, required this.name, required this.exercises});
+  final String id;
+  final String name;
+  final List<RoutineEx> exercises;
+
+  static Routine? fromMap(dynamic m) {
+    if (m is! Map || m['id'] == null) return null;
+    final exs = (m['exercises'] is List) ? m['exercises'] as List : const [];
+    final list = [
+      for (final e in exs)
+        if (e is Map && e['name'] != null) RoutineEx('${e['name']}', e['muscle'] == null ? '' : '${e['muscle']}', e['kind'] == 'cardio')
+    ];
+    if (list.isEmpty) return null;
+    return Routine(id: '${m['id']}', name: m['name'] == null ? 'Routine' : '${m['name']}', exercises: list);
+  }
+}
+
+List<Routine> parseRoutines(dynamic raw) {
+  final l = raw is List ? raw : const [];
+  return [for (final r in l) if (Routine.fromMap(r) != null) Routine.fromMap(r)!];
+}
+
 class UserData {
-  UserData({required this.unit, required this.tier, required this.email, required this.sessions});
+  UserData({
+    required this.unit,
+    required this.tier,
+    required this.email,
+    required this.sessions,
+    this.routines = const [],
+    this.restSeconds = 90,
+    this.restAuto = false,
+  });
   final String unit; // 'kg' or 'lb'
   final String tier;
   final String email;
   final List<WorkoutSession> sessions;
+  final List<Routine> routines;
+  final int restSeconds;
+  final bool restAuto;
+
+  UserData copyWith({String? unit, List<WorkoutSession>? sessions, List<Routine>? routines, int? restSeconds, bool? restAuto}) => UserData(
+        unit: unit ?? this.unit,
+        tier: tier,
+        email: email,
+        sessions: sessions ?? this.sessions,
+        routines: routines ?? this.routines,
+        restSeconds: restSeconds ?? this.restSeconds,
+        restAuto: restAuto ?? this.restAuto,
+      );
 
   double get factor => unit == 'lb' ? 2.2046226 : 1.0;
   String w(double kg) {
@@ -123,7 +174,7 @@ class UserData {
     } else {
       l.insert(0, ws);
     }
-    return UserData(unit: unit, tier: tier, email: email, sessions: l);
+    return copyWith(sessions: l);
   }
 
   /// Last set of this exercise: today's workout first, otherwise the most recent finished one.
@@ -177,10 +228,14 @@ Future<UserData> loadUserData(String uid, String email) async {
   for (final c in chunks) {
     if (c != null) take(c['sessions']);
   }
+  final rs = settings['restTimerDefaultSeconds'];
   return UserData(
     unit: settings['unit'] == 'lb' ? 'lb' : 'kg',
     tier: '${data['tier'] ?? 'basic'}',
     email: email,
     sessions: [for (final m in all) WorkoutSession.fromMap(m)],
+    routines: parseRoutines(data['routines']),
+    restSeconds: rs is num && rs > 0 ? rs.toInt() : 90,
+    restAuto: settings['restTimerAutoStart'] == true,
   );
 }

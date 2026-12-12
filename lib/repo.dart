@@ -151,4 +151,63 @@ class Repo {
       s['finishedAt'] ??= isoNow();
     });
   }
+
+  /// Starts a workout with exercises already in it (a routine or a template).
+  Future<Map<String, dynamic>> startWith(String name, List<Map<String, dynamic>> exercises) {
+    final id = newId();
+    return _mutate(id, (s) {}, create: {
+      'id': id,
+      'name': name,
+      'date': isoNow(),
+      'status': 'active',
+      'exercises': [
+        for (final e in exercises)
+          {
+            'id': newId(),
+            'name': e['name'],
+            'muscle': (e['muscle'] == null || e['muscle'] == '') ? null : e['muscle'],
+            'sets': <dynamic>[],
+            'done': false,
+            if (e['targetSets'] != null) 'targetSets': e['targetSets'],
+            if (e['kind'] == 'cardio') ...{'kind': 'cardio', 'cardio': <dynamic>[]},
+          }
+      ],
+    });
+  }
+
+  Future<List<dynamic>> _mutateRoutines(void Function(List<dynamic> l) fn, int expectDelta) {
+    return FirebaseFirestore.instance.runTransaction<List<dynamic>>((tx) async {
+      final snap = await tx.get(_ref);
+      if (!snap.exists) throw SaveException('Account data not found. Nothing was saved.');
+      final raw = (snap.data() ?? <String, dynamic>{})['routines'];
+      final list = raw is List ? (_deep(raw) as List<dynamic>) : <dynamic>[];
+      final before = list.length;
+      fn(list);
+      if (list.length != before + expectDelta) throw SaveException('Safety stop: nothing was saved.');
+      tx.set(_ref, {'routines': list, 'updatedAt': DateTime.now().millisecondsSinceEpoch}, SetOptions(merge: true));
+      return list;
+    });
+  }
+
+  Future<List<dynamic>> saveRoutine(String name, List<Map<String, dynamic>> exercises) {
+    return _mutateRoutines((l) {
+      l.insert(0, {
+        'id': newId(),
+        'name': name,
+        'exercises': [
+          for (final e in exercises)
+            {'name': e['name'], 'muscle': (e['muscle'] == null || e['muscle'] == '') ? null : e['muscle'], if (e['kind'] == 'cardio') 'kind': 'cardio'}
+        ],
+      });
+    }, 1);
+  }
+
+  Future<List<dynamic>> deleteRoutine(String id) {
+    return _mutateRoutines((l) => l.removeWhere((x) => x is Map && '${x['id']}' == id), -1);
+  }
+
+  /// Changes ONE setting only (for example settings.unit). Everything else in settings stays as it is.
+  Future<void> setSetting(String key, dynamic value) {
+    return _ref.update({'settings.$key': value, 'updatedAt': DateTime.now().millisecondsSinceEpoch});
+  }
 }

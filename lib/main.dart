@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'ex_lib.dart';
 import 'ex_pic.dart';
 import 'login_screen.dart';
+import 'templates_screen.dart';
 import 'shell.dart';
 import 'theme.dart';
 
@@ -23,6 +24,7 @@ Future<void> main() async {
   try {
     await ExPic.load();
     await ExLib.load();
+    await Templates.load();
   } catch (_) {}
   runApp(const SaviorFitApp());
 }

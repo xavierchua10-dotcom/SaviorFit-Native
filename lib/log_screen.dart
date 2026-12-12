@@ -5,10 +5,14 @@ import 'ex_pic.dart';
 import 'history_screen.dart';
 import 'models.dart';
 import 'repo.dart';
+import 'rest_timer.dart';
+import 'routines_screen.dart';
+import 'templates_screen.dart';
 import 'theme.dart';
 
 class LogScreen extends StatefulWidget {
-  const LogScreen({super.key, required this.data, required this.uid, required this.onData, required this.onReload});
+  const LogScreen({super.key, required this.data, required this.uid, required this.onData, required this.onReload, required this.timer});
+  final RestTimer timer;
   final UserData data;
   final String uid;
   final void Function(UserData) onData;
@@ -44,6 +48,108 @@ class _LogScreenState extends State<LogScreen> {
       _toast('Could not save. Check your internet and try again.');
     }
     if (mounted) setState(() => busy = false);
+    return ok;
+  }
+
+  Future<void> startRoutine(Routine r) async {
+    final ok = await run(() => repo.startWith(r.name, [for (final e in r.exercises) {'name': e.name, 'muscle': e.muscle, 'kind': e.cardio ? 'cardio' : null}]));
+    if (ok) _toast('Started ${r.name}');
+  }
+
+  Future<void> startTemplate(Tpl t) async {
+    final ok = await run(() => repo.startWith(t.label, [for (final e in t.exercises) {'name': e.name, 'muscle': e.muscle, 'targetSets': e.sets}]));
+    if (ok) _toast('Started ${t.label}');
+  }
+
+  Future<void> openRoutines() async {
+    final r = await Navigator.of(context).push<Routine>(MaterialPageRoute(
+      builder: (_) => RoutinesScreen(
+        routines: widget.data.routines,
+        onDelete: (r) async {
+          try {
+            final l = await repo.deleteRoutine(r.id);
+            widget.onData(widget.data.copyWith(routines: parseRoutines(l)));
+            return true;
+          } on SaveException catch (e) {
+            _toast(e.message);
+          } catch (_) {
+            _toast('Could not delete. Check your internet.');
+          }
+          return false;
+        },
+      ),
+    ));
+    if (r != null) await startRoutine(r);
+  }
+
+  Future<void> openTemplates() async {
+    final t = await Navigator.of(context).push<Tpl>(MaterialPageRoute(builder: (_) => const TemplatesScreen()));
+    if (t != null) await startTemplate(t);
+  }
+
+  Future<void> saveAsRoutine(WorkoutSession s) async {
+    final exs = s.exercises;
+    if (exs.isEmpty) {
+      _toast('Add an exercise first.');
+      return;
+    }
+    final c = TextEditingController(text: s.name);
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: panel,
+        title: const Text('Save as routine'),
+        content: TextField(controller: c, autofocus: true, decoration: const InputDecoration(hintText: 'Routine name')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Save')),
+        ],
+      ),
+    );
+    if (name == null || name.isEmpty) return;
+    setState(() => busy = true);
+    try {
+      final l = await repo.saveRoutine(name, [for (final e in exs) {'name': e.name, 'muscle': e.muscle, 'kind': e.cardio ? 'cardio' : null}]);
+      widget.onData(widget.data.copyWith(routines: parseRoutines(l)));
+      _toast('Routine saved');
+    } on SaveException catch (e) {
+      _toast(e.message);
+    } catch (_) {
+      _toast('Could not save. Check your internet.');
+    }
+    if (mounted) setState(() => busy = false);
+  }
+
+  Future<void> pickTimer() async {
+    final secs = await showModalBottomSheet<int>(
+      context: context,
+      backgroundColor: panel,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('REST TIMER', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 12),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final v in const [30, 45, 60, 90, 120, 150, 180, 240])
+                ActionChip(
+                  backgroundColor: panel2,
+                  side: BorderSide(color: v == widget.data.restSeconds ? gold : line),
+                  label: Text(fmtMMSS(v), style: const TextStyle(fontFamily: 'JBMono', fontWeight: FontWeight.w700)),
+                  onPressed: () => Navigator.pop(ctx, v),
+                ),
+            ]),
+          ]),
+        ),
+      ),
+    );
+    if (secs != null) widget.timer.start(secs);
+  }
+
+  Future<bool> addSetAndRest(WorkoutSession s, Exercise ex, double kg, int reps) async {
+    final ok = await run(() => repo.addSet(s.id, ex.id, newId(), kg, reps));
+    if (ok && widget.data.restAuto && !ex.cardio) widget.timer.start(widget.data.restSeconds);
     return ok;
   }
 
@@ -91,6 +197,22 @@ class _LogScreenState extends State<LogScreen> {
     if (done && mounted) setState(() => openId = null);
   }
 
+  Widget _tile(IconData icon, String title, String sub, VoidCallback onTap) => InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: busy ? null : onTap,
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(icon, color: gold, size: 22),
+            const SizedBox(height: 8),
+            Text(title, style: const TextStyle(fontFamily: 'Oswald', fontWeight: FontWeight.w600, fontSize: 15, letterSpacing: .4)),
+            const SizedBox(height: 2),
+            Text(sub, style: const TextStyle(color: dim, fontSize: 12)),
+          ]),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final data = widget.data;
@@ -117,6 +239,12 @@ class _LogScreenState extends State<LogScreen> {
             ),
           ]),
         ),
+        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(child: _tile(Icons.bookmark_border, 'MY ROUTINES', '${data.routines.length} saved', openRoutines)),
+          const SizedBox(width: 10),
+          Expanded(child: _tile(Icons.view_list_outlined, 'TEMPLATES', '${Templates.all.length} ready-made', openTemplates)),
+        ]),
       ]);
       final last = data.lastDone;
       if (last != null) {
@@ -132,7 +260,20 @@ class _LogScreenState extends State<LogScreen> {
       children.addAll([
         Row(children: [
           Expanded(child: Text(title, style: const TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: 1))),
-          IconButton(onPressed: busy ? null : () => rename(s), icon: const Icon(Icons.edit_outlined, color: dim, size: 20), tooltip: 'Rename'),
+          IconButton(onPressed: pickTimer, icon: const Icon(Icons.timer_outlined, color: dim, size: 22), tooltip: 'Rest timer'),
+          PopupMenuButton<String>(
+            color: panel2,
+            icon: const Icon(Icons.more_vert, color: dim),
+            onSelected: (v) {
+              if (busy) return;
+              if (v == 'rename') rename(s);
+              if (v == 'routine') saveAsRoutine(s);
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'rename', child: Text('Rename workout')),
+              PopupMenuItem(value: 'routine', child: Text('Save as routine')),
+            ],
+          ),
         ]),
         Text('${s.setCount} sets · ${s.exerciseCount} exercises', style: const TextStyle(color: dim, fontSize: 12)),
         const SizedBox(height: 14),
@@ -147,7 +288,7 @@ class _LogScreenState extends State<LogScreen> {
           busy: busy,
           prefill: data.lastSetFor(ex.name),
           onToggle: () => setState(() => openId = openId == ex.id ? null : ex.id),
-          onAddSet: (kg, reps) => run(() => repo.addSet(s.id, ex.id, newId(), kg, reps)),
+          onAddSet: (kg, reps) => addSetAndRest(s, ex, kg, reps),
           onEditSet: (set, kg, reps) => run(() => repo.editSet(s.id, ex.id, set.id, kg, reps)),
           onDeleteSet: (set) => run(() => repo.deleteSet(s.id, ex.id, set.id)),
           onDeleteExercise: () async {
@@ -442,3 +583,6 @@ class _ExerciseCardState extends State<ExerciseCard> {
         ),
       );
 }
+
+
+String fmtMMSS(int s) => '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';

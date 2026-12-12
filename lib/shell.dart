@@ -7,6 +7,7 @@ import 'log_screen.dart';
 import 'models.dart';
 import 'profile_screen.dart';
 import 'progress_screen.dart';
+import 'rest_timer.dart';
 import 'theme.dart';
 
 class HomeShell extends StatefulWidget {
@@ -21,6 +22,7 @@ class _HomeShellState extends State<HomeShell> {
   Object? error;
   bool loading = true;
   int tab = 0;
+  final RestTimer timer = RestTimer();
 
   @override
   void initState() {
@@ -45,6 +47,12 @@ class _HomeShellState extends State<HomeShell> {
         loading = false;
       });
     }
+  }
+
+  @override
+  void dispose() {
+    timer.dispose();
+    super.dispose();
   }
 
   void setData(UserData d) => setState(() => data = d);
@@ -87,11 +95,11 @@ class _HomeShellState extends State<HomeShell> {
             SafeArea(
               bottom: false,
               child: IndexedStack(index: tab, children: [
-                LogScreen(data: cur, uid: widget.user.uid, onData: setData, onReload: reload),
+                LogScreen(data: cur, uid: widget.user.uid, onData: setData, onReload: reload, timer: timer),
                 HistoryScreen(data: cur),
                 InsightScreen(data: cur),
                 ProgressScreen(data: cur),
-                ProfileScreen(data: cur, onReload: reload),
+                ProfileScreen(data: cur, uid: widget.user.uid, onData: setData, onReload: reload),
               ]),
             ),
             // fade so content does not collide with the floating tab bar
@@ -105,6 +113,12 @@ class _HomeShellState extends State<HomeShell> {
                   decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.bottomCenter, end: Alignment.topCenter, colors: [bg, bg.withOpacity(0)], stops: const [.45, 1])),
                 ),
               ),
+            ),
+            Positioned(
+              left: 12,
+              right: 12,
+              bottom: 86 + MediaQuery.of(context).padding.bottom,
+              child: RestPill(timer: timer),
             ),
             Positioned(
               left: 12,
@@ -140,6 +154,33 @@ class _HomeShellState extends State<HomeShell> {
           ]);
         },
       ),
+    );
+  }
+}
+
+class RestPill extends StatelessWidget {
+  const RestPill({super.key, required this.timer});
+  final RestTimer timer;
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: timer,
+      builder: (context, _) {
+        if (!timer.running) return const SizedBox.shrink();
+        final r = timer.remaining;
+        return Container(
+          padding: const EdgeInsets.fromLTRB(16, 6, 6, 6),
+          decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(26), border: Border.all(color: gold.withOpacity(.6))),
+          child: Row(children: [
+            const Icon(Icons.timer_outlined, color: gold, size: 20),
+            const SizedBox(width: 10),
+            Text('${r ~/ 60}:${(r % 60).toString().padLeft(2, '0')}', style: const TextStyle(fontFamily: 'JBMono', fontWeight: FontWeight.w700, fontSize: 20, color: gold)),
+            const Spacer(),
+            TextButton(onPressed: () => timer.add(15), child: const Text('+15s', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700))),
+            TextButton(onPressed: timer.stop, child: const Text('Skip', style: TextStyle(color: dim, fontWeight: FontWeight.w700))),
+          ]),
+        );
+      },
     );
   }
 }
