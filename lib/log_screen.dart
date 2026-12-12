@@ -24,6 +24,8 @@ import 'rest_timer.dart';
 import 'routines_screen.dart';
 import 'templates_screen.dart';
 import 'theme.dart';
+import 'today.dart';
+import 'tips.dart';
 import 'widgets.dart';
 
 class LogScreen extends StatefulWidget {
@@ -467,22 +469,45 @@ class _LogScreenState extends State<LogScreen> {
   }
 
   Widget _coachStrip(WorkoutSession s) {
-    final guided = s.coach != null;
     final pro = data.isPro;
+    final coached = coachExercises(s);
+    final started = s.coach != null && coached.isNotEmpty;
+    if (started && !pro) return SizedBox.shrink();
+    String text, btn;
+    if (!started) {
+      text = 'Coach: guide me through this';
+      btn = pro ? 'START' : '\u{1F512} PRO';
+    } else {
+      final cur = coachCurrent(s);
+      final added = s.exercises.where((e) => e.coach == null && !e.cardio).length;
+      if (cur != null) {
+        text = 'Coach: Move ${coached.indexOf(cur) + 1} of ${coached.length} \u00b7 ${cur.name}';
+      } else {
+        text = added > 0 ? 'Coach: $added new exercise${added == 1 ? '' : 's'} added' : 'Coach: All moves done';
+      }
+      btn = (cur != null || added > 0) ? 'RESUME' : 'FINISH';
+    }
     return GestureDetector(
       onTap: busy ? null : () => _guideMe(s),
       child: Container(
-        margin: EdgeInsets.only(top: 14),
-        padding: EdgeInsets.fromLTRB(12, 10, 12, 10),
-        decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(14), border: Border.all(color: gold.withOpacity(.35))),
+        margin: EdgeInsets.only(top: 16, bottom: 14),
+        padding: EdgeInsets.fromLTRB(12, 10, 10, 10),
+        decoration: BoxDecoration(color: gold.withOpacity(.10), borderRadius: BorderRadius.circular(20)),
         child: Row(children: [
-          Container(width: 28, height: 28, alignment: Alignment.center, decoration: BoxDecoration(shape: BoxShape.circle, color: gold), child: Text('✦', style: TextStyle(fontSize: 14, color: ink))),
-          SizedBox(width: 10),
-          Expanded(child: Text(guided ? 'Coach is guiding this workout' : 'Coach: guide me through this', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: txt))),
           Container(
-            padding: EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-            decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(99)),
-            child: Text(!pro ? '🔒 PRO' : (guided ? 'Continue' : 'Start'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: ink)),
+            width: 32,
+            height: 32,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(11), gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFCD35A), Color(0xFFFF9E2C)])),
+            child: Text('\u2726', style: TextStyle(fontSize: 15, color: ink)),
+          ),
+          SizedBox(width: 9),
+          Expanded(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: txt))),
+          SizedBox(width: 10),
+          Container(
+            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(14)),
+            child: Text(btn, style: TextStyle(fontFamily: 'Oswald', fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: .8, color: ink)),
           ),
         ]),
       ),
@@ -519,49 +544,66 @@ class _LogScreenState extends State<LogScreen> {
       ));
     } else {
       children.addAll([
-        _NameField(key: ValueKey('name-${s.id}'), name: s.name, onCommit: (v) {
-          Brief.log('Renamed the workout to "$v"');
-          run(() => repo.renameSession(s.id, v));
-        }),
-        SizedBox(height: 8),
-        DefaultTextStyle(
-          style: TextStyle(fontFamily: 'JBMono', fontSize: 12, color: dim),
-          child: Row(children: [
-            Text(fmtDate(s.when)),
-            SizedBox(width: 14),
-            Text.rich(TextSpan(children: [TextSpan(text: '${s.exercises.length}', style: TextStyle(color: gold, fontWeight: FontWeight.w600)), TextSpan(text: ' exercises')])),
-            SizedBox(width: 14),
-            AnimatedScale(scale: _flash ? 1.28 : 1, duration: Duration(milliseconds: 180), curve: Curves.easeOut, child: Text.rich(TextSpan(children: [TextSpan(text: '${s.setCount}', style: TextStyle(color: gold, fontWeight: FontWeight.w600)), TextSpan(text: ' sets')]))),
-            Spacer(),
-            PlateButton(unit: data.unit, canUse: true),
-            SizedBox(width: 8),
-            GestureDetector(
-              onTap: busy ? null : _toggleUnit,
-              child: Container(
-                width: 32,
-                height: 32,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: line)),
-                child: Text(data.unit.toUpperCase(), style: TextStyle(fontFamily: 'JBMono', fontSize: 11, fontWeight: FontWeight.w700, color: dim)),
-              ),
+        Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+          Expanded(
+            child: _NameField(key: ValueKey('name-${s.id}'), name: s.name, onCommit: (v) {
+              Brief.log('Renamed the workout to "$v"');
+              run(() => repo.renameSession(s.id, v));
+            }),
+          ),
+          SizedBox(width: 10),
+          Padding(
+            padding: EdgeInsets.only(bottom: 4),
+            child: TodayFab(
+              data: data,
+              onTap: () => showToday(context, data: data, uid: widget.uid, onData: widget.onData, onStartRoutine: (r) async => startRoutine(r), onGoLog: () {}),
             ),
-            if (s.exercises.isNotEmpty) ...[
-              SizedBox(width: 8),
+          ),
+        ]),
+        SizedBox(height: MediaQuery.of(context).size.width <= 400 ? 8 : 0),
+        Builder(builder: (context) {
+          final short = MediaQuery.of(context).size.width <= 400;
+          final gap = SizedBox(width: short ? 9 : 14);
+          Widget n(num v, String suffix) => Text.rich(TextSpan(children: [TextSpan(text: '$v', style: TextStyle(color: gold, fontWeight: FontWeight.w600)), TextSpan(text: suffix)]));
+          return DefaultTextStyle(
+            style: TextStyle(fontFamily: 'JBMono', fontSize: short ? 11 : 12, color: Color(0xFFC7CCD3)),
+            child: Row(children: [
+              Text(fmtDay(s.when)),
+              gap,
+              n(s.exercises.length, short ? ' ex' : ' exercises'),
+              gap,
+              AnimatedScale(scale: _flash ? 1.28 : 1, duration: Duration(milliseconds: 180), curve: Curves.easeOut, child: n(s.setCount, ' sets')),
+              Spacer(),
+              PlateButton(unit: data.unit, canUse: true),
+              SizedBox(width: short ? 5 : 8),
               GestureDetector(
-                onTap: busy ? null : () => resetLog(s),
+                onTap: busy ? null : _toggleUnit,
                 child: Container(
                   width: 32,
                   height: 32,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: line)),
-                  child: Text('↻', style: TextStyle(fontSize: 16, color: dim, height: 1)),
+                  child: Text(data.unit.toUpperCase(), style: TextStyle(fontFamily: 'JBMono', fontSize: 11, fontWeight: FontWeight.w700, color: dim)),
                 ),
               ),
-            ],
-          ]),
-        ),
+              if (s.exercises.isNotEmpty) ...[
+                SizedBox(width: short ? 5 : 8),
+                GestureDetector(
+                  onTap: busy ? null : () => resetLog(s),
+                  child: Container(
+                    width: 32,
+                    height: 32,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: Color(0x55FFB347))),
+                    child: Text('\u21bb', style: TextStyle(fontSize: 16, color: Color(0xFFFFB347), height: 1)),
+                  ),
+                ),
+              ],
+            ]),
+          );
+        }),
         if (s.exercises.any((e) => !e.cardio)) _coachStrip(s),
-        SectionTitle('Exercises', top: 16),
+        SectionTitle('Exercises', top: 4),
       ]);
       for (final ex in s.exercises) {
         children.add(ExerciseCard(
@@ -592,6 +634,8 @@ class _LogScreenState extends State<LogScreen> {
             final ok = await run(() => repo.unlinkSuperset(s.id, ex.id));
             if (ok) Brief.log('Unlinked superset: "${ex.name}"');
           },
+          tryText: tryLine(data, ex, data.lastBestFor(ex.name)),
+          firstTime: ex.sets.isEmpty && data.rawSettings['experienceLevel'] != 'intermediate' && data.rawSettings['experienceLevel'] != 'advanced' && data.prevSetsFor(ex.name).isEmpty,
           onToggleWarm: (set) async {
             final ok = await run(() => repo.toggleWarm(s.id, ex.id, set.id));
             if (ok) Brief.log('Moved set ${data.w(set.kg)} \u00d7 ${set.reps} on "${ex.name}" between warm-up and working');
@@ -709,7 +753,11 @@ class ExerciseCard extends StatefulWidget {
     this.onLink,
     this.onUnlink,
     this.onToggleWarm,
+    this.tryText,
+    this.firstTime = false,
   });
+  final String? tryText;
+  final bool firstTime;
   final ({String letter, int role, Exercise partner})? ss;
   final VoidCallback? onJump, onChange, onLink, onUnlink;
   final Future<bool> Function(SetEntry set)? onToggleWarm;
@@ -1186,18 +1234,42 @@ class _ExerciseCardState extends State<ExerciseCard> {
   }
 
   Widget _tiles(Exercise ex) {
-    final n = ex.target ?? 3;
     final lb = widget.lastBest;
-    final big = TextStyle(fontFamily: 'Oswald', fontSize: 16, fontWeight: FontWeight.w600, color: txt);
+    final mono = TextStyle(fontFamily: 'JBMono', fontSize: 13.5, fontWeight: FontWeight.w600, color: txt);
+    final lab = TextStyle(fontSize: 11, color: dim);
+    Widget stat(String label, Widget value, {VoidCallback? onTap}) => GestureDetector(
+          onTap: onTap,
+          behavior: HitTestBehavior.opaque,
+          child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [Text(label, style: lab), SizedBox(width: 6), value]),
+        );
+    final items = <Widget>[];
+    if (ex.target != null) {
+      items.add(stat('Suggested', Text('${ex.target} \u00d7 ${widget.range.$1}\u2013${widget.range.$2}', style: mono)));
+    }
+    if (lb != null) {
+      items.add(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        stat('Last best', Text(Eff.isHold(ex.name) ? '${lb.reps}s' : (lb.kg > 0 ? '${_fmt(lb.kg)} ${widget.unit} \u00d7 ${lb.reps}' : '${lb.reps}'), style: mono), onTap: _lastTime),
+        if (widget.tryText != null)
+          Padding(
+            padding: EdgeInsets.only(top: 6),
+            child: Row(children: [
+              Icon(Icons.arrow_upward, size: 13, color: Color(0xFF2FD4B4)),
+              SizedBox(width: 5),
+              Expanded(child: Text(widget.tryText!, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF2FD4B4), height: 1.25))),
+            ]),
+          ),
+      ]));
+    }
+    if (widget.firstTime) items.add(stat('First time', Text('Start light, focus on form', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: txt))));
+    if (items.isEmpty) return SizedBox(height: 2);
     return Padding(
-      padding: EdgeInsets.fromLTRB(14, 2, 14, 10),
-      child: Row(children: [
-        _tile('SUGGESTED', Text('$n sets × ${widget.range.$1}–${widget.range.$2} reps', style: big.copyWith(fontSize: 14))),
-        SizedBox(width: 8),
-        lb != null
-            ? _tile('LAST BEST', Text('${_fmt(lb.kg)} ${widget.unit} × ${lb.reps}', style: big.copyWith(fontSize: 14)), onTap: _lastTime)
-            : _tile('FIRST TIME', Text('Start light, focus on form', style: TextStyle(fontSize: 12, color: dim, height: 1.25))),
-      ]),
+      padding: EdgeInsets.fromLTRB(14, 4, 14, 6),
+      child: Container(
+        width: double.infinity,
+        padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10)),
+        child: Wrap(spacing: 14, runSpacing: 6, children: items),
+      ),
     );
   }
 
@@ -1211,36 +1283,33 @@ class _ExerciseCardState extends State<ExerciseCard> {
         SizedBox(height: 10),
         if (!adding)
           Row(children: [
-            Expanded(
-              flex: 38,
+            Flexible(
+              flex: 0,
+              fit: FlexFit.loose,
               child: GestureDetector(
                 onTap: widget.busy ? null : () => setState(() {
                   adding = true;
                   warm = true;
                 }),
                 child: Container(
-                  height: 44,
+                  padding: EdgeInsets.symmetric(horizontal: 10, vertical: 14),
                   alignment: Alignment.center,
-                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: line)),
-                  child: Text('+ WARM-UP', style: TextStyle(fontFamily: 'Oswald', fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: .6, color: dim)),
+                  child: Text('+ Warm-up', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: dim)),
                 ),
               ),
             ),
-            SizedBox(width: 8),
+            SizedBox(width: 6),
             Expanded(
-              flex: 62,
               child: GestureDetector(
                 onTap: widget.busy ? null : () => setState(() {
                   adding = true;
                   warm = false;
                 }),
-                child: CustomPaint(
-                  painter: DashedBorderPainter(color: goldDim, radius: 14),
-                  child: Container(
-                    height: 44,
-                    alignment: Alignment.center,
-                    child: Text('+ ADD SET $nextN', style: TextStyle(fontFamily: 'Oswald', fontSize: 13, fontWeight: FontWeight.w600, letterSpacing: .8, color: gold)),
-                  ),
+                child: Container(
+                  padding: EdgeInsets.symmetric(vertical: 13),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: gold, width: 1.5)),
+                  child: Text('+ ADD SET $nextN', style: TextStyle(fontFamily: 'Oswald', fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: .7, color: gold)),
                 ),
               ),
             ),
@@ -1309,23 +1378,24 @@ class _ExerciseCardState extends State<ExerciseCard> {
             border: Border.all(color: widget.cardColor == null ? faint : Color.lerp(line, widget.cardColor, .58)!, width: 1.5),
           ),
           child: Row(children: [
-            if (hasPic) ...[ExPic(name: ex.name, size: 38), SizedBox(width: 10)],
+            if (hasPic) ...[ExPic(name: ex.name, size: 40), SizedBox(width: 12)],
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(ex.name.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Oswald', fontSize: 15, fontWeight: FontWeight.w600, letterSpacing: .3, color: dim)),
-                if (ex.muscle.isNotEmpty) ...[SizedBox(height: 4), Align(alignment: Alignment.centerLeft, child: _badge(ex.muscle))],
+                Text(ex.name.toUpperCase(), maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Oswald', fontSize: 16, fontWeight: FontWeight.w600, letterSpacing: .3, color: txt, height: 1.15)),
+                if (ex.muscle.isNotEmpty) ...[SizedBox(height: 3), Text(ex.muscle, style: TextStyle(fontSize: 12, color: dim))],
               ]),
             ),
-            if (trained)
-              Padding(
-                padding: EdgeInsets.only(left: 6),
-                child: Text(
-                  ex.cardio ? '✓ ${ex.cardioCount} entr${ex.cardioCount == 1 ? 'y' : 'ies'}' : '✓ ${ex.sets.length} set${ex.sets.length == 1 ? '' : 's'} · ${_volText(ex)} ${widget.unit.toUpperCase()}',
-                  style: TextStyle(fontFamily: 'JBMono', fontSize: 11, fontWeight: FontWeight.w600, color: gold),
-                ),
+            Padding(
+              padding: EdgeInsets.only(left: 6),
+              child: Text(
+                trained
+                    ? (ex.cardio ? '\u2713 ${ex.cardioCount} entr${ex.cardioCount == 1 ? 'y' : 'ies'}' : '\u2713 ${ex.sets.length} set${ex.sets.length == 1 ? '' : 's'} \u00b7 ${_volText(ex)} ${widget.unit.toUpperCase()}')
+                    : (ex.target != null ? '${ex.target} \u00d7 ${widget.range.$1}\u2013${widget.range.$2}' : 'No sets yet'),
+                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: trained ? gold : dim),
               ),
-            SizedBox(width: 4),
-            Icon(Icons.chevron_right, color: dim),
+            ),
+            SizedBox(width: 2),
+            Icon(trained ? Icons.keyboard_arrow_down : Icons.chevron_right, color: dim),
           ]),
         ),
       );
@@ -1352,26 +1422,51 @@ class _ExerciseCardState extends State<ExerciseCard> {
           ),
         Column(children: [
         Padding(
-          padding: EdgeInsets.fromLTRB(14, 14, 4, 10),
-          child: Row(children: [
-            if (hasPic) ...[ExPic(name: ex.name, size: 58), SizedBox(width: 12)],
+          padding: EdgeInsets.fromLTRB(14, 14, 8, 8),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (hasPic) ...[
+              GestureDetector(
+                onTap: _zoomPic,
+                child: Stack(children: [
+                  ExPic(name: ex.name, size: 56),
+                  Positioned(
+                    right: 2,
+                    bottom: 2,
+                    child: Container(width: 16, height: 16, decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(5)), child: Icon(Icons.open_in_full, size: 9, color: Colors.white)),
+                  ),
+                ]),
+              ),
+              SizedBox(width: 12),
+            ],
             Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: widget.onToggle,
+              child: Padding(
+                padding: EdgeInsets.only(top: 2),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(ex.name.toUpperCase(), style: TextStyle(fontFamily: 'Oswald', fontSize: 16, fontWeight: FontWeight.w600, letterSpacing: .3, color: txt)),
-                  if (ex.muscle.isNotEmpty) ...[SizedBox(height: 6), _badge(ex.muscle)],
+                  GestureDetector(behavior: HitTestBehavior.opaque, onTap: widget.onToggle, child: Text(ex.name.toUpperCase(), style: TextStyle(fontFamily: 'Oswald', fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: .3, color: txt, height: 1.15))),
+                  SizedBox(height: 3),
+                  Row(children: [
+                    if (ex.muscle.isNotEmpty) Text(ex.muscle, style: TextStyle(fontSize: 12, color: dim)),
+                    if (ex.muscle.isNotEmpty && _howto(ex.name) != null) Text('  \u00b7  ', style: TextStyle(fontSize: 12, color: dim)),
+                    if (_howto(ex.name) != null) GestureDetector(onTap: () => _showHowto(ex), child: Text('How to', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: gold))),
+                  ]),
                 ]),
               ),
             ),
-            if (_howto(ex.name) != null) IconButton(onPressed: () => _showHowto(ex), icon: Icon(Icons.help_outline, color: dim, size: 20), tooltip: 'How to do it'),
-            IconButton(onPressed: widget.onToggle, icon: Icon(Icons.keyboard_arrow_up, color: dim)),
-            PopupMenuButton<String>(
-              color: panel2,
-              onSelected: _menu,
-              icon: Icon(Icons.more_vert, color: dim, size: 20),
-              itemBuilder: (_) => _menuItems(),
+            SizedBox(
+              width: 30,
+              height: 30,
+              child: IconButton(padding: EdgeInsets.zero, onPressed: widget.onToggle, icon: Icon(Icons.keyboard_arrow_up, color: dim, size: 22)),
+            ),
+            SizedBox(
+              width: 30,
+              height: 30,
+              child: PopupMenuButton<String>(
+                padding: EdgeInsets.zero,
+                color: panel2,
+                onSelected: _menu,
+                icon: Icon(Icons.more_vert, color: dim, size: 20),
+                itemBuilder: (_) => _menuItems(),
+              ),
             ),
           ]),
         ),
@@ -1380,6 +1475,24 @@ class _ExerciseCardState extends State<ExerciseCard> {
         if (ex.cardio) _cardioPanel(ex) else _strengthBody(ex),
         ]),
       ]),
+    );
+  }
+
+  void _zoomPic() {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: EdgeInsets.all(20),
+        child: GestureDetector(
+          onTap: () => Navigator.pop(ctx),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            ClipRRect(borderRadius: BorderRadius.circular(18), child: ExPic(name: widget.ex.name, size: MediaQuery.of(ctx).size.width - 40)),
+            SizedBox(height: 10),
+            Text(widget.ex.name.toUpperCase(), style: TextStyle(fontFamily: 'Oswald', fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white)),
+          ]),
+        ),
+      ),
     );
   }
 
@@ -1594,6 +1707,7 @@ class _NameFieldState extends State<_NameField> {
   @override
   Widget build(BuildContext context) {
     return Column(children: [
+      Stack(alignment: Alignment.topRight, children: [
       TextField(
         controller: ctl,
         focusNode: focus,
@@ -1611,6 +1725,8 @@ class _NameFieldState extends State<_NameField> {
           contentPadding: EdgeInsets.fromLTRB(0, 4, 30, 9),
         ),
       ),
+      Positioned(right: 0, top: 11, child: IgnorePointer(child: Icon(Icons.edit_outlined, size: 16, color: gold))),
+      ]),
       Container(height: 1, decoration: BoxDecoration(gradient: LinearGradient(colors: [gold, gold.withOpacity(0)]))),
     ]);
   }

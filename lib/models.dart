@@ -1,3 +1,4 @@
+import 'ex_lib.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 double _d(dynamic v) => v is num ? v.toDouble() : 0;
@@ -5,6 +6,8 @@ int _i(dynamic v) => v is num ? v.toInt() : 0;
 
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 String fmtDate(DateTime? d) => d == null ? '' : '${d.day} ${_months[d.month - 1]} ${d.year}';
+const _dowShort = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+String fmtDay(DateTime? d) => d == null ? '' : '${_dowShort[d.weekday - 1]} ${_months[d.month - 1]} ${d.day}';
 String monthLabel(DateTime d) => '${_months[d.month - 1]} ${d.year}';
 
 class SetEntry {
@@ -101,7 +104,7 @@ class WorkoutSession {
   final bool active;
   final List<Exercise> exercises;
 
-  double get volumeKg => exercises.fold(0.0, (a, e) => a + e.sets.fold(0.0, (b, s) => b + s.kg * s.reps));
+  double get volumeKg => exercises.fold(0.0, (a, e) => a + e.sets.fold(0.0, (b, s) => b + Eff.load(e.name, s.kg) * s.reps));
   int get setCount => exercises.fold(0, (a, e) => a + e.sets.length);
   int get exerciseCount => exercises.where((e) => e.sets.isNotEmpty || e.cardioCount > 0).length;
   String get title => name.trim().isEmpty ? 'Workout' : name.trim();
@@ -166,7 +169,10 @@ class UserData {
     this.restSound = true,
     this.restVibrate = true,
     this.haptic = true,
-  });
+  }) {
+    final b = rawSettings['bodyweightKg'];
+    Eff.bw = b is num && b > 0 ? b.toDouble() : 0;
+  }
   final bool restSound;
   final bool restVibrate;
   final bool haptic;

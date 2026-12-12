@@ -47,8 +47,11 @@ class _View {
 const _top = 58.0, _bot = 44.0, _gutter = 42.0;
 
 class BodyView extends StatefulWidget {
-  BodyView({super.key, required this.data});
+  BodyView({super.key, required this.data, this.footer, this.expand = false, this.onDotTap});
+  final VoidCallback? onDotTap;
   final UserData data;
+  final Widget? footer; // sits inside the card at the bottom (the cardio strip)
+  final bool expand;
   @override
   State<BodyView> createState() => _BodyViewState();
 }
@@ -164,6 +167,7 @@ class _BodyViewState extends State<BodyView> with SingleTickerProviderStateMixin
         hit = d.key;
       }
     }
+    if (hit != null) widget.onDotTap?.call();
     if (hit == null && v.mesh != null) {
       final m = v.mesh!;
       for (int i = v.visCount - 1; i >= 0; i--) {
@@ -185,12 +189,43 @@ class _BodyViewState extends State<BodyView> with SingleTickerProviderStateMixin
     _wake();
   }
 
+  void _bannerSheet(Map<String, MgStat> stats) {
+    final list = stats.values.toList();
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: panel,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (ctx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * .8),
+          child: ListView(shrinkWrap: true, padding: EdgeInsets.fromLTRB(18, 18, 18, 18), children: [
+            Text('THIS WEEK BY MUSCLE', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600)),
+            SizedBox(height: 10),
+            for (final st in list)
+              Padding(
+                padding: EdgeInsets.symmetric(vertical: 7),
+                child: Row(children: [
+                  Container(width: 10, height: 10, decoration: BoxDecoration(color: _stColor(st.sets > st.cap ? 'over' : (st.sets == 0 ? 'off' : (st.sets < st.floor ? 'build' : 'good'))), shape: BoxShape.circle)),
+                  SizedBox(width: 10),
+                  Expanded(child: Text(st.key, style: TextStyle(fontWeight: FontWeight.w600))),
+                  Text('${st.sets} / ${st.cap} sets', style: TextStyle(fontFamily: 'JBMono', fontSize: 12.5, color: dim)),
+                ]),
+              ),
+          ]),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final stats = weeklyMuscleVolume(widget.data);
     final height = math.min(MediaQuery.of(context).size.height * .62, 560.0);
+    final hasFooter = widget.footer != null;
     return Container(
-      height: height,
+      height: widget.expand ? null : height,
+      constraints: widget.expand ? BoxConstraints(minHeight: 380) : null,
       decoration: BoxDecoration(color: sceneBg, borderRadius: BorderRadius.circular(22), border: Border.all(color: line)),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(21),
@@ -236,21 +271,35 @@ class _BodyViewState extends State<BodyView> with SingleTickerProviderStateMixin
                         child: CustomPaint(size: Size.infinite, painter: _BodyPainter(_v, _mesh!, stats, _repaint)),
                       ),
                     ),
-                    Positioned(left: 10, right: 10, top: 10, child: IgnorePointer(child: _Banner(stats: stats))),
+                    Positioned(left: 10, right: 10, top: 10, child: Align(alignment: Alignment.centerLeft, child: _Banner(stats: stats, onTap: () => _bannerSheet(stats)))),
                     Positioned(
                       right: 10,
-                      top: 62,
-                      child: GestureDetector(
-                        onTap: _reset,
-                        child: Container(
-                          width: 32,
-                          height: 32,
-                          decoration: BoxDecoration(color: panel.withValues(alpha: .8), shape: BoxShape.circle, border: Border.all(color: line)),
-                          child: Icon(Icons.refresh_rounded, size: 17, color: gold),
-                        ),
+                      bottom: hasFooter ? 132 : 56,
+                      child: ValueListenableBuilder<int>(
+                        valueListenable: _repaint,
+                        builder: (context, _, __) {
+                          final zoomed = _v.tzoom > 1.02 || _v.zoom > 1.02;
+                          return IgnorePointer(
+                            ignoring: !zoomed,
+                            child: AnimatedOpacity(
+                              opacity: zoomed ? 1 : 0,
+                              duration: Duration(milliseconds: 200),
+                              child: GestureDetector(
+                                onTap: _reset,
+                                child: Container(
+                                  width: 36,
+                                  height: 36,
+                                  decoration: BoxDecoration(color: Color(0xD1141A1E), shape: BoxShape.circle, border: Border.all(color: line)),
+                                  child: Icon(Icons.refresh_rounded, size: 18, color: gold),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
                       ),
                     ),
-                    Positioned(left: 10, right: 10, bottom: 10, child: IgnorePointer(child: _Legend())),
+                    Positioned(left: 10, right: 10, bottom: hasFooter ? 86 : 10, child: IgnorePointer(child: _Legend())),
+                    if (hasFooter) Positioned(left: 12, right: 12, bottom: 12, child: widget.footer!),
                   ]),
       ),
     );
@@ -258,8 +307,9 @@ class _BodyViewState extends State<BodyView> with SingleTickerProviderStateMixin
 }
 
 class _Banner extends StatelessWidget {
-  _Banner({required this.stats});
+  _Banner({required this.stats, required this.onTap});
   final Map<String, MgStat> stats;
+  final VoidCallback onTap;
   @override
   Widget build(BuildContext context) {
     final over = <String>[], under = <String>[];
@@ -286,23 +336,26 @@ class _Banner extends StatelessWidget {
     } else {
       c = Color(0xFF47C773);
       bold = 'Balanced week';
-      rest = ' · every muscle in range';
+      rest = ' \u00b7 every muscle in range';
     }
-    return Center(
+    return GestureDetector(
+      onTap: onTap,
       child: Container(
-        padding: EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-        decoration: BoxDecoration(color: c.withValues(alpha: .14), borderRadius: BorderRadius.circular(20), border: Border.all(color: c.withValues(alpha: .5))),
+        padding: EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(color: c.withValues(alpha: .10), borderRadius: BorderRadius.circular(99), border: Border.all(color: c.withValues(alpha: .34))),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.lightbulb_outline_rounded, size: 15, color: c),
-          SizedBox(width: 8),
+          Icon(Icons.lightbulb_outline_rounded, size: 16, color: c),
+          SizedBox(width: 9),
           Flexible(
             child: Text.rich(
-              TextSpan(children: [TextSpan(text: bold, style: TextStyle(fontWeight: FontWeight.w800, color: txt)), TextSpan(text: rest, style: TextStyle(color: dim))]),
+              TextSpan(children: [TextSpan(text: bold, style: TextStyle(fontWeight: FontWeight.w600, color: c)), TextSpan(text: rest, style: TextStyle(color: txt))]),
               style: TextStyle(fontSize: 12.5),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
           ),
+          SizedBox(width: 8),
+          Text('\u203a', style: TextStyle(fontSize: 16, color: c, height: 1)),
         ]),
       ),
     );
@@ -314,19 +367,20 @@ class _Legend extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget item(String t, Color c) => Row(mainAxisSize: MainAxisSize.min, children: [
-          Container(width: 9, height: 9, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
-          SizedBox(width: 5),
-          Text(t, style: TextStyle(fontSize: 11, color: dim)),
+          Container(width: 8, height: 8, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
+          SizedBox(width: 4),
+          Text(t, style: TextStyle(fontFamily: 'JBMono', fontSize: 9.5, color: Color(0xFFC7CCD3))),
         ]);
-    return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-      item('Untrained', _stColor('off')),
-      SizedBox(width: 12),
-      item('Building', _stColor('build')),
-      SizedBox(width: 12),
-      item('On target', _stColor('good')),
-      SizedBox(width: 12),
-      item('Over cap', _stColor('over')),
-    ]);
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(color: Color(0xD1141A1E), borderRadius: BorderRadius.circular(99), border: Border.all(color: Color(0x1FFFFFFF))),
+      child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+        item('Untrained', _stColor('off')),
+        item('Building', _stColor('build')),
+        item('On target', _stColor('good')),
+        item('Over cap', _stColor('over')),
+      ]),
+    );
   }
 }
 
@@ -536,6 +590,7 @@ class _BodyPainter extends CustomPainter {
   }
 
   void _paintZoom(Canvas canvas, Size size) {
+    if (v.tzoom <= 1.02 && v.zoom <= 1.02) return;
     final x = size.width - 30, top = size.height * .38;
     final zt = TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: v.tzoom >= 1.999 ? gold : dim);
     _text(canvas, '${v.zoom.toStringAsFixed(1)}×', zt, Offset(x - 2, top));

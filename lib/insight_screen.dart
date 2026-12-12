@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'ai.dart';
 import 'body_view.dart';
@@ -160,45 +161,119 @@ class _InsightState extends State<InsightScreen> {
     }
   }
 
+  bool _hintSeen = true;
+  bool _reviewNew = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadFlags();
+  }
+
+  String get _weekKey {
+    final now = DateTime.now();
+    final m = DateTime(now.year, now.month, now.day).subtract(Duration(days: now.weekday - 1));
+    return '${m.year}-${m.month}-${m.day}';
+  }
+
+  Future<void> _loadFlags() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      final seen = p.getBool('mg_dot_tapped') ?? false;
+      final wk = p.getString('wr_seen_week');
+      if (mounted) setState(() {
+        _hintSeen = seen;
+        _reviewNew = data.done.isNotEmpty && wk != _weekKey;
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _markReview() async {
+    setState(() => _reviewNew = false);
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setString('wr_seen_week', _weekKey);
+    } catch (_) {}
+  }
+
+  void _infoDialog() => showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: panel,
+          title: Text('Muscle volume'),
+          content: Text('Counts the sets you\u2019ve done for each muscle group this week against a target. Muscles with few sets are the ones to train more; tap a muscle to focus it on the 3D body.', style: TextStyle(color: dim, height: 1.4)),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Got it'))],
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
     final monday = DateTime(now.year, now.month, now.day).subtract(Duration(days: now.weekday - 1));
     final sunday = monday.add(Duration(days: 6));
     const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    String sd(DateTime d) => '${mon[d.month - 1]} ${d.day}';
-    return ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, 130), children: [
-      Row(children: [
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('MUSCLE VOLUME OVERVIEW', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600, letterSpacing: .8)),
-            SizedBox(height: 4),
-            Text('${sd(monday)} – ${sd(sunday)} · tap a dot', style: TextStyle(fontSize: 12, color: dim)),
-          ]),
-        ),
-        GestureDetector(
-          onTap: _mgSettings,
-          child: Container(
-            width: 38,
-            height: 38,
-            margin: EdgeInsets.only(right: 8),
-            decoration: BoxDecoration(color: panel, shape: BoxShape.circle, border: Border.all(color: line)),
-            child: Icon(Icons.tune, size: 18, color: dim),
+    String sd(DateTime d) => '${d.day} ${mon[d.month - 1]}';
+    final mode = '${data.rawSettings['progressOverviewMode'] ?? 'regular'}';
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 12, 16, 96),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Flexible(child: Text('MUSCLE VOLUME OVERVIEW', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600, letterSpacing: .8))),
+                SizedBox(width: 6),
+                GestureDetector(
+                  onTap: _infoDialog,
+                  child: Container(width: 15, height: 15, alignment: Alignment.center, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: dim)), child: Text('i', style: TextStyle(fontFamily: 'JBMono', fontSize: 9, fontWeight: FontWeight.w700, color: dim, height: 1))),
+                ),
+              ]),
+              SizedBox(height: 5),
+              Text.rich(TextSpan(style: TextStyle(fontSize: 12, color: dim), children: [
+                TextSpan(text: '${sd(monday)} \u2013 ${sd(sunday)}', style: TextStyle(fontWeight: FontWeight.w600, color: txt)),
+                if (mode != 'regular') TextSpan(text: ' \u00b7 ${mode == 'intensity' ? 'Intensity' : 'Custom'}'),
+                if (!_hintSeen) TextSpan(text: ' \u00b7 tap a dot', style: TextStyle(color: gold)),
+              ])),
+            ]),
           ),
-        ),
-        GestureDetector(
-          onTap: () => _review(context),
-          child: Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(color: panel, shape: BoxShape.circle, border: Border.all(color: gold.withValues(alpha: .5))),
-            child: Center(child: Text('✦', style: TextStyle(color: gold, fontSize: 16))),
+          SizedBox(width: 8),
+          GestureDetector(
+            onTap: () {
+              _markReview();
+              _review(context);
+            },
+            child: Stack(clipBehavior: Clip.none, children: [
+              Container(
+                width: 28,
+                height: 28,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: Color(0x1FF5A623), borderRadius: BorderRadius.circular(10), border: Border.all(color: Color(0x8CF5A623))),
+                child: Text('\u2726', style: TextStyle(color: Color(0xFFF5A623), fontSize: 13, height: 1)),
+              ),
+              if (_reviewNew) Positioned(top: -2, right: -2, child: Container(width: 8, height: 8, decoration: BoxDecoration(color: Color(0xFF2FD4B4), shape: BoxShape.circle, border: Border.all(color: bg, width: 2)))),
+            ]),
           ),
-        ),
+          SizedBox(width: 8),
+          GestureDetector(
+            onTap: _mgSettings,
+            child: Container(
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(color: Color(0x14FFFFFF), borderRadius: BorderRadius.circular(10), border: Border.all(color: line)),
+              child: Icon(Icons.tune, size: 15, color: dim),
+            ),
+          ),
+        ]),
+        SizedBox(height: 10),
+        Expanded(child: BodyView(data: data, expand: true, onDotTap: () async {
+          if (_hintSeen) return;
+          setState(() => _hintSeen = true);
+          try {
+            final p = await SharedPreferences.getInstance();
+            await p.setBool('mg_dot_tapped', true);
+          } catch (_) {}
+        }, footer: CardioStrip(data: data, onTap: _cardioSheet))),
       ]),
-      SizedBox(height: 12),
-      BodyView(data: data),
-      CardioStrip(data: data, onTap: _cardioSheet),
-    ]);
+    );
   }
 }

@@ -7,6 +7,7 @@ import 'login_screen.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'models.dart';
 import 'pro.dart';
+import 'rest_day.dart';
 import 'tour.dart';
 import 'repo.dart';
 import 'rest_timer.dart';
@@ -205,14 +206,156 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
+  // ---------- Profile hub (hero, how you train, achievements, rest day, settings) ----------
+  bool _settingsOpen = false;
+  String? _sub;
+
+  static const _pages = <String, List<String>>{
+    'account': ['Account', 'Email, profile icon, password'],
+    'plan': ['Plan', ''],
+    'work': ['Workout', 'Units, bodyweight & goal, rest timer'],
+    'feel': ['Feedback & alerts', 'Haptics, set flash, notifications'],
+    'look': ['Appearance', 'Dark / light, card colour, style'],
+    'rout': ['Routines & Brief', 'Saved routines and change history'],
+    'data': ['Your data', 'Backup & restore, export, danger zone'],
+    'help': ['Help & about', 'Tour, rate, share, terms, privacy'],
+  };
+  static const _pageIcons = <String, IconData>{
+    'account': Icons.person_outline,
+    'plan': Icons.star_border_rounded,
+    'work': Icons.fitness_center,
+    'feel': Icons.notifications_none_rounded,
+    'look': Icons.palette_outlined,
+    'rout': Icons.list_alt_rounded,
+    'data': Icons.storage_rounded,
+    'help': Icons.help_outline_rounded,
+  };
+
+  Widget _navCard(IconData icon, String title, String sub, VoidCallback onTap, {Color? iconColor, bool plan = false, double top = 12}) {
+    final c = iconColor ?? gold;
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        margin: EdgeInsets.only(top: top),
+        padding: EdgeInsets.all(plan ? 14 : 16),
+        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: plan ? gold.withOpacity(.5) : Color(0x1FFFFFFF))),
+        child: Row(children: [
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(color: c.withOpacity(.12), borderRadius: BorderRadius.circular(14), border: Border.all(color: c.withOpacity(.5))),
+            child: Icon(icon, color: c, size: 24),
+          ),
+          SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title.toUpperCase(), style: TextStyle(fontFamily: 'Oswald', fontSize: 20, fontWeight: FontWeight.w700, color: txt, height: 1.15)),
+              if (sub.isNotEmpty) Padding(padding: EdgeInsets.only(top: 2), child: Text(sub, style: TextStyle(fontSize: 12, color: faint))),
+            ]),
+          ),
+          Text('\u203a', style: TextStyle(fontSize: 26, color: c, height: 1)),
+        ]),
+      ),
+    );
+  }
+
+  Widget _trainMix() {
+    final m = trainMix(data);
+    if (m == null) return SizedBox.shrink();
+    const names = {'s': 'strength', 'm': 'size', 'e': 'endurance'};
+    final keys = ['s', 'm', 'e']..sort((a, b) => m.c[b]!.compareTo(m.c[a]!));
+    final top = keys.first;
+    final share = m.c[top]! / m.total;
+    final span = share >= .5
+        ? [TextSpan(text: 'Most of your sets are for '), TextSpan(text: names[top], style: TextStyle(color: gold, fontWeight: FontWeight.w700))]
+        : [TextSpan(text: 'A mix of '), TextSpan(text: names[keys[0]], style: TextStyle(color: gold, fontWeight: FontWeight.w700)), TextSpan(text: ' and '), TextSpan(text: names[keys[1]], style: TextStyle(color: gold, fontWeight: FontWeight.w700))];
+    final shade = {'s': gold, 'm': gold.withOpacity(.6), 'e': gold.withOpacity(.28)};
+    Widget leg(String k, String t) => Row(mainAxisSize: MainAxisSize.min, children: [
+          Container(width: 8, height: 8, decoration: BoxDecoration(color: shade[k], shape: BoxShape.circle)),
+          SizedBox(width: 6),
+          Text(t, style: TextStyle(fontSize: 12, color: k == top ? txt : faint, fontWeight: k == top ? FontWeight.w600 : FontWeight.w400)),
+        ]);
+    return Container(
+      margin: EdgeInsets.only(top: 12),
+      padding: EdgeInsets.fromLTRB(16, 14, 16, 14),
+      decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: line)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('HOW YOU TRAIN', style: TextStyle(fontFamily: 'Oswald', fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 1.4, color: gold, height: 1)),
+        SizedBox(height: 10),
+        Text.rich(TextSpan(children: span), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: txt, height: 1.3)),
+        SizedBox(height: 3),
+        Text('Last 4 weeks', style: TextStyle(fontSize: 12, color: faint)),
+        SizedBox(height: 14),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(7),
+          child: SizedBox(
+            height: 14,
+            child: Row(children: [
+              for (final k in ['s', 'm', 'e'])
+                if (m.c[k]! > 0) Expanded(flex: m.c[k]!, child: Container(margin: EdgeInsets.only(right: k == 'e' ? 0 : 3), decoration: BoxDecoration(color: shade[k], borderRadius: BorderRadius.circular(2)))),
+            ]),
+          ),
+        ),
+        SizedBox(height: 10),
+        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [leg('s', 'Strength'), leg('m', 'Size'), leg('e', 'Endurance')]),
+      ]),
+    );
+  }
+
+  Widget _hub() {
+    final ach = achSummary(data);
+    return ListView(padding: EdgeInsets.fromLTRB(16, 10, 16, 130), children: [
+      ProfileHero(data: data, uid: widget.uid, onData: widget.onData),
+      _trainMix(),
+      _navCard(Icons.workspace_premium_outlined, 'Achievements', '${ach.$1} / ${ach.$2} medals \u00b7 your trophy shelf', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AchievementsScreen(data: data)))),
+      _navCard(Icons.nightlight_round, 'Rest Day Mode', '10 mini games \u00b7 Recovery \u00b7 Stretch', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => RestDayScreen(data: data, uid: widget.uid, onData: widget.onData))), iconColor: Color(0xFF5EEAD4)),
+      if (data.isDev) _navCard(Icons.groups_outlined, 'Trainer', 'Your clients and invites', () => _toast('Trainer mode is not in the native app yet.')),
+      _navCard(Icons.settings_outlined, 'Settings', 'Account, plan, units, rest timer, data', () => setState(() {
+            _settingsOpen = true;
+            _sub = null;
+          })),
+    ]);
+  }
+
+  Widget _headBtn(IconData icon, VoidCallback onTap) => GestureDetector(
+        onTap: onTap,
+        child: Container(width: 38, height: 38, decoration: BoxDecoration(borderRadius: BorderRadius.circular(11), border: Border.all(color: Color(0x2EFFFFFF))), child: Icon(icon, size: 18, color: txt)),
+      );
+
+  Widget _settingsView() {
+    final sub = _sub;
+    final title = sub == null ? 'Settings' : _pages[sub]![0];
+    return Column(children: [
+      Container(
+        padding: EdgeInsets.fromLTRB(16, 12, 16, 12),
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: line))),
+        child: Row(children: [
+          if (sub != null) ...[_headBtn(Icons.arrow_back_ios_new_rounded, () => setState(() => _sub = null)), SizedBox(width: 12)] else ...[_headBtn(Icons.close, () => setState(() => _settingsOpen = false)), SizedBox(width: 12)],
+          Expanded(child: Text(title.toUpperCase(), style: TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: .5, color: txt))),
+          if (sub != null) _headBtn(Icons.close, () => setState(() {
+                _settingsOpen = false;
+                _sub = null;
+              })),
+        ]),
+      ),
+      Expanded(
+        child: ListView(padding: EdgeInsets.fromLTRB(16, 6, 16, 130), children: sub == null ? _settingsHub() : _settingsPage(sub)),
+      ),
+    ]);
+  }
+
+  List<Widget> _settingsHub() => [
+        SizedBox(height: 4),
+        for (final k in ['account', 'plan', 'work', 'feel', 'look', 'rout', 'data', 'help'])
+          _navCard(_pageIcons[k]!, _pages[k]![0], k == 'plan' ? (data.planLabel == 'Basic' ? 'Basic \u00b7 upgrade for Pro' : data.planLabel) : _pages[k]![1], () => setState(() => _sub = k), plan: k == 'plan', top: k == 'account' ? 0 : 10),
+      ];
+
+  List<Widget> _settingsPage(String k) {
     final isPro = data.isPro;
     final done = data.done.length;
-    return ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, 130), children: [
-      ProfileHero(data: data),
-      SectionTitle('Account', top: 14),
-      SettingsGroup(rows: [
+    switch (k) {
+      case 'account':
+        return [SectionTitle('Account', top: 14), SettingsGroup(rows: [
         if (data.isGuest)
           SettingsRow(label: 'Guest mode', sub: 'Sign up free to sync and keep your workouts', trailing: SrAction('Sign up', onTap: _linkGuest))
         else
@@ -230,21 +373,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
         if (data.isGuest) SettingsRow(label: 'Leave guest mode', sub: 'Log out of this guest session', trailing: SrAction('Log out', onTap: () => FirebaseAuth.instance.signOut())),
         if (!data.isGuest && (FirebaseAuth.instance.currentUser?.providerData.any((p) => p.providerId == 'password') ?? false))
           SettingsRow(label: 'Change password', sub: 'Needs your current password', trailing: SrAction('Change', onTap: _changePassword)),
-      ]),
-      SectionTitle('Brief', top: 4),
-      SettingsGroup(rows: [
-        SettingsRow(label: 'Brief', sub: 'Every add, edit, and rename \u2014 what changed and when', trailing: SrAction('View', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => BriefScreen(pro: data.isPro, onUpgrade: _openPlans))))),
-      ]),
-      SectionTitle('Plan', top: 4),
-      SettingsGroup(rows: [
+      ]), ];
+      case 'plan':
+        return [SectionTitle('Plan', top: 14), SettingsGroup(rows: [
         SettingsRow(
           label: isPro ? 'Pro' : 'Basic',
           sub: data.planLabel == 'Basic' ? 'Free trial, monthly and yearly plans' : data.planLabel,
           trailing: SrAction(isPro ? (data.paidActive ? 'Manage' : 'Details') : 'Upgrade', onTap: _openPlans),
         ),
-      ]),
-      SectionTitle('Preferences', top: 4),
-      SettingsGroup(rows: [
+      ]), ];
+      case 'work':
+        return [
+          SectionTitle('Training', top: 14),
+          SettingsGroup(rows: [
         SettingsRow(
           label: 'Units',
           sub: 'Applies to new and existing entries',
@@ -256,6 +397,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
           value: '${data.rawSettings['bodyweightKg'] is num && (data.rawSettings['bodyweightKg'] as num) > 0 ? '${data.w((data.rawSettings['bodyweightKg'] as num).toDouble())} ${data.unit}' : 'Not set'} · ${const {'strength': 'Strength', 'endurance': 'Endurance'}['${data.rawSettings['goal']}'] ?? 'Hypertrophy'}',
           trailing: SrAction(data.rawSettings['bodyweightKg'] is num ? 'Edit' : 'Set', onTap: () => editProfileSheet(context, data, widget.uid, widget.onData, widget.onReload)),
         ),
+          ]),
+          SectionTitle('Rest timer', top: 4),
+          SettingsGroup(rows: [
         SettingsRow(
           label: 'Rest timer start',
           sub: 'Auto starts the moment you log a set',
@@ -272,12 +416,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
           sub: 'Vibration pulse when rest ends',
           trailing: Seg(options: ['ON', 'OFF'], selected: data.restVibrate ? 0 : 1, onChanged: (i) => _save('restTimerVibrate', i == 0, data.copyWith(restVibrate: i == 0))),
         ),
-        SettingsRow(
-          label: 'Haptic feedback',
-          sub: 'Short vibration when you log a set, hit a PR, finish a session',
-          trailing: Seg(options: ['ON', 'OFF'], selected: data.haptic ? 0 : 1, onChanged: (i) => _save('hapticFeedback', i == 0, data.copyWith(haptic: i == 0))),
-        ),
-        SettingsRow(label: 'Set flash effect', sub: 'Pulses the sets counter when you log a set', trailing: _onOff('setFlashEffect')),
+          ]),
+          SectionTitle('Logging', top: 4),
+          SettingsGroup(rows: [
         SettingsRow(label: 'Quick add', sub: 'Skip the “Add exercise?” and “Add a set?” pop-ups. Deleting and finishing still ask first.', trailing: _onOff('quickAdd', def: false)),
         SettingsRow(
           label: 'Assistant tone',
@@ -286,9 +427,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
         SettingsRow(label: 'Pre-fill sets', sub: 'Weight and reps boxes start with last time’s numbers. Tap to change.', trailing: _onOff('prefillSets')),
         SettingsRow(label: 'Session summary', sub: 'When you finish a session, see how each exercise did compared with last time.', trailing: _onOff('sessionSummary')),
-      ]),
-      SectionTitle('Notifications', top: 4),
-      SettingsGroup(rows: [
+          ]),
+        ];
+      case 'feel':
+        return [
+          SectionTitle('Haptics', top: 14),
+          SettingsGroup(rows: [
+        SettingsRow(
+          label: 'Haptic feedback',
+          sub: 'Short vibration when you log a set, hit a PR, finish a session',
+          trailing: Seg(options: ['ON', 'OFF'], selected: data.haptic ? 0 : 1, onChanged: (i) => _save('hapticFeedback', i == 0, data.copyWith(haptic: i == 0))),
+        ),
+        SettingsRow(label: 'Set flash effect', sub: 'Pulses the sets counter when you log a set', trailing: _onOff('setFlashEffect')),
+          ]),
+          SectionTitle('Notifications', top: 4),
+          SettingsGroup(rows: [
         SettingsRow(
           label: 'Notifications',
           sub: data.isGuest ? 'Create an account to turn this on' : 'A ping when your rest timer ends, even with the app closed',
@@ -299,8 +452,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
           SettingsRow(label: 'Plan & trial reminders', sub: 'A heads-up shortly before your trial or plan ends', trailing: _onOff('notifPlan')),
         ],
       ]),
-      SectionTitle('Appearance', top: 4),
-      SettingsGroup(rows: [
+        ];
+      case 'look':
+        return [SectionTitle('Theme', top: 14), SettingsGroup(rows: [
         SettingsRow(
           label: 'Dark / Light mode',
           sub: 'Dark is the default · this phone only',
@@ -318,16 +472,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ),
         SettingsRow(label: 'Card colour', sub: 'Top colour of exercise cards', trailing: SrAction(((data.rawSettings['cardColor'] ?? 'teal').toString()), onTap: _pickCardColor)),
-      ]),
-      SectionTitle('Routines', top: 4),
-      SettingsGroup(rows: [
+      ]), ];
+      case 'rout':
+        return [SectionTitle('Routines', top: 14), SettingsGroup(rows: [
         if (data.routines.isEmpty) SettingsRow(label: 'No saved routines yet', sub: 'Start a workout, then tap "Save as Routine".'),
         for (final r in data.routines)
           SettingsRow(label: r.name, sub: '${r.exercises.length} exercise${r.exercises.length == 1 ? '' : 's'}', trailing: SrAction('Delete', danger: true, onTap: () => _deleteRoutine(r))),
-      ]),
-      SectionTitle('Your data', top: 4),
-      SettingsGroup(rows: [
-        SettingsRow(label: 'Badges and trophies', sub: 'Workouts, streaks, records and more', trailing: SrAction('View', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AchievementsScreen(data: data))))),
+      ]), SectionTitle('Brief', top: 4), SettingsGroup(rows: [
+        SettingsRow(label: 'Brief', sub: 'Every add, edit, and rename \u2014 what changed and when', trailing: SrAction('View', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => BriefScreen(pro: data.isPro, onUpgrade: _openPlans))))),
+      ]), ];
+      case 'data':
+        return [
+          SectionTitle('Your data', top: 14),
+          SettingsGroup(rows: [
         SettingsRow(label: '$done finished session${done == 1 ? '' : 's'}', sub: 'Everything is stored in your account', trailing: SrAction('Refresh', onTap: widget.onReload)),
         SettingsRow(label: 'Backup & restore', sub: 'Export a backup file, or add back workouts from one', trailing: SrAction('Open', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => BackupScreen(data: data, uid: widget.uid, onReload: widget.onReload))))),
         SettingsRow(
@@ -338,19 +495,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             if (!ok) _toast('No finished workouts to export yet.');
           }),
         ),
-      ]),
-      SectionTitle('Support', top: 4),
-      SettingsGroup(rows: [
-        SettingsRow(label: 'Guided tour', sub: 'A quick walkthrough of the app’s main features', trailing: SrAction('Start', onTap: () => showTour(context))),
-        SettingsRow(label: 'Setup wizard', sub: 'Bodyweight, goal, experience and days per week', trailing: SrAction('Replay', onTap: () => Navigator.of(context).push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => SetupWizard(data: data, uid: widget.uid, onData: widget.onData, onReload: widget.onReload))))),
-        SettingsRow(label: 'Help & FAQ', sub: 'Exercise how-tos and app answers', trailing: SrAction('Open', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => HelpScreen())))),
-        SettingsRow(label: 'Rate SaviorFit Logger', sub: data.rawSettings['appRating'] is num ? 'You rated ${(data.rawSettings['appRating'] as num).toInt()} star${data.rawSettings['appRating'] == 1 ? '' : 's'}. Tap to update.' : 'Tap the stars to rate us', trailing: SrAction('Rate', onTap: () => showRatingSheet(context, data, widget.uid, widget.onData))),
-        SettingsRow(label: 'Share App', sub: 'Know someone who’d like this? Send them the link', trailing: SrAction('Share', onTap: shareApp)),
-        SettingsRow(label: 'Instagram', sub: '@saviorfitlogger.app', trailing: SrAction('Open', onTap: () => launchUrl(Uri.parse('https://instagram.com/saviorfitlogger.app'), mode: LaunchMode.externalApplication))),
-        SettingsRow(label: 'Email', sub: 'saviorfitlogger1234@gmail.com', trailing: SrAction('Email', onTap: () => launchUrl(Uri.parse('mailto:saviorfitlogger1234@gmail.com'), mode: LaunchMode.externalApplication))),
-        SettingsRow(label: 'Terms of Service', trailing: SrAction('View', onTap: () => launchUrl(Uri.parse('https://saviorfitlogger.com/terms.html'), mode: LaunchMode.externalApplication))),
-        SettingsRow(label: 'Privacy Policy', trailing: SrAction('View', onTap: () => launchUrl(Uri.parse('https://saviorfitlogger.com/privacy.html'), mode: LaunchMode.externalApplication))),
-      ]),
+          ]),
       GestureDetector(
         onTap: () => setState(() => _dangerOpen = !_dangerOpen),
         child: Padding(
@@ -366,7 +511,39 @@ class _ProfileScreenState extends State<ProfileScreen> {
         SettingsRow(label: 'Erase all data', sub: 'Erases every workout and routine in this account', trailing: SrAction('Erase', danger: true, onTap: () => eraseAllData(context, widget.uid, widget.onReload))),
         if (!data.isGuest) SettingsRow(label: 'Delete account', sub: 'Permanently erases this account and its log', trailing: SrAction('Delete', danger: true, onTap: () => deleteAccountFlow(context, widget.uid))),
       ]),
+        ];
+      default:
+        return [SectionTitle('Support', top: 14), SettingsGroup(rows: [
+        SettingsRow(label: 'Guided tour', sub: 'A quick walkthrough of the app’s main features', trailing: SrAction('Start', onTap: () => showTour(context))),
+        SettingsRow(label: 'Setup wizard', sub: 'Bodyweight, goal, experience and days per week', trailing: SrAction('Replay', onTap: () => Navigator.of(context).push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => SetupWizard(data: data, uid: widget.uid, onData: widget.onData, onReload: widget.onReload))))),
+        SettingsRow(label: 'Help & FAQ', sub: 'Exercise how-tos and app answers', trailing: SrAction('Open', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => HelpScreen())))),
+        SettingsRow(label: 'Rate SaviorFit Logger', sub: data.rawSettings['appRating'] is num ? 'You rated ${(data.rawSettings['appRating'] as num).toInt()} star${data.rawSettings['appRating'] == 1 ? '' : 's'}. Tap to update.' : 'Tap the stars to rate us', trailing: SrAction('Rate', onTap: () => showRatingSheet(context, data, widget.uid, widget.onData))),
+        SettingsRow(label: 'Share App', sub: 'Know someone who’d like this? Send them the link', trailing: SrAction('Share', onTap: shareApp)),
+        SettingsRow(label: 'Instagram', sub: '@saviorfitlogger.app', trailing: SrAction('Open', onTap: () => launchUrl(Uri.parse('https://instagram.com/saviorfitlogger.app'), mode: LaunchMode.externalApplication))),
+        SettingsRow(label: 'Email', sub: 'saviorfitlogger1234@gmail.com', trailing: SrAction('Email', onTap: () => launchUrl(Uri.parse('mailto:saviorfitlogger1234@gmail.com'), mode: LaunchMode.externalApplication))),
+        SettingsRow(label: 'Terms of Service', trailing: SrAction('View', onTap: () => launchUrl(Uri.parse('https://saviorfitlogger.com/terms.html'), mode: LaunchMode.externalApplication))),
+        SettingsRow(label: 'Privacy Policy', trailing: SrAction('View', onTap: () => launchUrl(Uri.parse('https://saviorfitlogger.com/privacy.html'), mode: LaunchMode.externalApplication))),
+      ]),
       Padding(padding: EdgeInsets.only(top: 18), child: Center(child: Text('SaviorFit Logger · Native test\nMade by Savior · beatboxer & indie developer from Malaysia', textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: faint, height: 1.5)))),
-    ]);
+        ];
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: !_settingsOpen,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        setState(() {
+          if (_sub != null) {
+            _sub = null;
+          } else {
+            _settingsOpen = false;
+          }
+        });
+      },
+      child: _settingsOpen ? _settingsView() : _hub(),
+    );
   }
 }

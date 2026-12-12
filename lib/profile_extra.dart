@@ -21,11 +21,12 @@ const _avatarShapes = {
 String avatarSvgFor(String? key) => '<svg viewBox="0 0 24 24" fill="currentColor">${_avatarShapes[key] ?? _avatarShapes['dumbbell']!}</svg>';
 
 class AvatarBadge extends StatelessWidget {
-  AvatarBadge(this.key2, {super.key, this.size = 40});
+  AvatarBadge(this.key2, {super.key, this.size = 40, this.bare = false});
   final String? key2;
   final double size;
+  final bool bare;
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => bare ? Svg(avatarSvgFor(key2), size: size, color: Color(0xFFF4F1EA)) : Container(
         width: size,
         height: size,
         alignment: Alignment.center,

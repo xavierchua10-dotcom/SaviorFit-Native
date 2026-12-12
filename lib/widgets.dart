@@ -33,23 +33,15 @@ const svgSpark = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l1.
 const svgCalendar = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
 const svgCaret = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
 
-/// Section title used on every page: gold bar on the left, gold line fading out to the right.
+/// Section title used on every page: plain small caps (the web app dropped the gold bar and line).
 class SectionTitle extends StatelessWidget {
-  SectionTitle(this.text, {super.key, this.top = 20});
+  SectionTitle(this.text, {super.key, this.top = 22});
   final String text;
   final double top;
   @override
   Widget build(BuildContext context) => Padding(
-        padding: EdgeInsets.only(top: top, bottom: 10),
-        child: IntrinsicHeight(
-          child: Row(children: [
-            Container(width: 3, decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(2))),
-            SizedBox(width: 7),
-            Text(text.toUpperCase(), style: TextStyle(fontFamily: 'Oswald', fontSize: 12.5, fontWeight: FontWeight.w600, letterSpacing: 2.0, color: dim, height: 1)),
-            SizedBox(width: 10),
-            Expanded(child: Container(height: 1, decoration: BoxDecoration(gradient: LinearGradient(colors: [gold.withOpacity(.35), gold.withOpacity(0)])))),
-          ]),
-        ),
+        padding: EdgeInsets.only(top: top, bottom: 10, left: 2),
+        child: Text(text.toUpperCase(), style: TextStyle(fontFamily: 'Oswald', fontSize: 12.5, fontWeight: FontWeight.w600, letterSpacing: 1.75, color: dim, height: 1)),
       );
 }
 

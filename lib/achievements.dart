@@ -100,6 +100,12 @@ class Badge3 {
   double? get next => tier >= 3 ? null : lv[tier];
 }
 
+/// (medals earned, medals possible) for the Profile card.
+(int, int) achSummary(UserData d) {
+  final l = computeBadges(d);
+  return (l.fold(0, (a, b) => a + b.tier), l.length * 3);
+}
+
 List<Badge3> computeBadges(UserData d) {
   final done = d.done;
   var prs = 0, reps = 0;

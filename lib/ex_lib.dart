@@ -50,7 +50,25 @@ class ExLib {
     final s = await rootBundle.loadString('assets/exercise_library.json');
     final l = jsonDecode(s) as List<dynamic>;
     all = [for (final x in l) LibEx('${x['n']}', '${x['m']}', '${x['e']}')];
+    final bwSet = <String>{}, holdSet = <String>{};
+    for (final x in l) {
+      final k = '${x['n']}'.toLowerCase();
+      if ('${x['e']}' == 'Bodyweight') bwSet.add(k);
+      if (x['h'] == 1) holdSet.add(k);
+    }
+    Eff._bwNames = bwSet;
+    Eff._holdNames = holdSet;
   }
+}
+
+/// Same rule as the web app: a bodyweight exercise counts your bodyweight plus the weight you logged.
+class Eff {
+  static double bw = 0;
+  static Set<String> _bwNames = {};
+  static Set<String> _holdNames = {};
+  static bool isBw(String name) => _bwNames.contains(name.trim().toLowerCase());
+  static bool isHold(String name) => _holdNames.contains(name.trim().toLowerCase());
+  static double load(String name, double kg) => bw > 0 && isBw(name) ? kg + bw : kg;
 }
 
 /// Full-screen Add Exercise, like the web app: search, muscle pills, filters and a picture grid.

@@ -88,9 +88,8 @@ class CardioStrip extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        margin: EdgeInsets.only(top: 14),
-        padding: EdgeInsets.fromLTRB(14, 12, 14, 12),
-        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: line)),
+        padding: EdgeInsets.fromLTRB(14, 9, 14, 9),
+        decoration: BoxDecoration(color: Color(0xF01C1F24), borderRadius: BorderRadius.circular(16), border: Border.all(color: Color(0x594FC3D9))),
         child: Row(children: [
           SizedBox(width: 40, height: 40, child: CustomPaint(painter: _Ring(pct, 5))),
           SizedBox(width: 12),
@@ -102,7 +101,7 @@ class CardioStrip extends StatelessWidget {
               TextSpan(text: 'of $goal min', style: TextStyle(fontSize: 12, color: dim)),
             ])),
           ])),
-          Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          if (false) Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
             for (int i = 0; i < 7; i++)
               Container(
                 width: 5,
@@ -112,7 +111,7 @@ class CardioStrip extends StatelessWidget {
               ),
           ]),
           SizedBox(width: 8),
-          Text('›', style: TextStyle(fontSize: 22, color: dim)),
+          Text('\u203a', style: TextStyle(fontSize: 22, color: cardioBlue)),
         ]),
       ),
     );
