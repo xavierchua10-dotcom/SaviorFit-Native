@@ -129,7 +129,7 @@ class _BodyViewState extends State<BodyView> with SingleTickerProviderStateMixin
       moving = true;
     }
     final lo = .5 - .5 * (1 - 1 / v.zoom) - .04, hi = .5 + .5 * (1 - 1 / v.zoom) + .04;
-    v.ty = v.ty.clamp(lo, hi);
+    v.ty = v.ty.clamp(lo, hi).toDouble();
     _repaint.value++;
     if (!moving) _ticker.stop();
   }
@@ -213,7 +213,7 @@ class _BodyViewState extends State<BodyView> with SingleTickerProviderStateMixin
                         onScaleUpdate: (d) {
                           final v = _v;
                           if (d.pointerCount >= 2) {
-                            v.tzoom = (_zoom0 * d.scale).clamp(1.0, 2.0);
+                            v.tzoom = (_zoom0 * d.scale).clamp(1.0, 2.0).toDouble();
                           } else {
                             _dist += d.focalPointDelta.distance;
                             if (_dist > 7) {
@@ -476,7 +476,7 @@ class _BodyPainter extends CustomPainter {
       final px = (wx * inv / aspect * .5 + .5) * W;
       final py = (1 - (((a[1] - v.ty) * inv - shift) * .5 + .5)) * H;
       final ok = bestDir > .38 && py > _top - 10 && py < H - _bot + 10 && px > 8 && px < W - _gutter + 6;
-      final op = ((bestDir - .38) / .25).clamp(0.0, 1.0);
+      final double op = ((bestDir - .38) / .25).clamp(0.0, 1.0).toDouble();
       d.x = px;
       d.y = py;
       d.op = op;
@@ -514,12 +514,12 @@ class _BodyPainter extends CustomPainter {
       left = !left;
       cx = left ? d.x - 22 - cw : d.x + 22;
     }
-    cx = cx.clamp(4.0, math.max(4.0, maxX - cw));
-    final cy = (d.y - ch / 2).clamp(_top, math.max(_top, H - _bot - ch - 6));
+    cx = cx.clamp(4.0, math.max(4.0, maxX - cw)).toDouble();
+    final double cy = (d.y - ch / 2).clamp(_top, math.max(_top, H - _bot - ch - 6)).toDouble();
     final col = _stColor(st.st);
     final a = d.op;
     final ex = cx < d.x ? cx + cw : cx;
-    final ey = d.y.clamp(cy + 10, cy + ch - 10);
+    final double ey = d.y.clamp(cy + 10, cy + ch - 10).toDouble();
     canvas.drawLine(Offset(ex, ey), Offset(d.x, d.y), Paint()..color = col.withValues(alpha: a)..strokeWidth = 1.4);
     final rr = RRect.fromRectAndRadius(Rect.fromLTWH(cx, cy, cw, ch), const Radius.circular(12));
     canvas.drawRRect(rr, Paint()..color = const Color(0xF2282D36).withValues(alpha: .95 * a));
