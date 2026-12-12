@@ -981,7 +981,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
     );
   }
 
-  Widget _tile(String label, Widget child, {int flex = 1}) => Expanded(
+  Widget _cxTile(String label, Widget child, {int flex = 1}) => Expanded(
         flex: flex,
         child: Container(
           padding: EdgeInsets.fromLTRB(10, 8, 10, 8),
@@ -1074,9 +1074,9 @@ class _ExerciseCardState extends State<ExerciseCard> {
           ]),
         ] else ...[
         Row(children: [
-          _tile('TIME', Row(children: [Expanded(child: _field(cMin, 'min', decimal: true)), Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: Text(':', style: TextStyle(fontSize: 18, color: dim))), Expanded(child: _field(cSec, 'sec'))]), flex: 2),
-          if (showDist) ...[SizedBox(width: 8), _tile('DISTANCE', _field(cDist, widget.distUnit, decimal: true))],
-          if (showInc) ...[SizedBox(width: 8), _tile('INCLINE', _field(cInc, '%', decimal: true))],
+          _cxTile('TIME', Row(children: [Expanded(child: _field(cMin, 'min', decimal: true)), Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: Text(':', style: TextStyle(fontSize: 18, color: dim))), Expanded(child: _field(cSec, 'sec'))]), flex: 2),
+          if (showDist) ...[SizedBox(width: 8), _cxTile('DISTANCE', _field(cDist, widget.distUnit, decimal: true))],
+          if (showInc) ...[SizedBox(width: 8), _cxTile('INCLINE', _field(cInc, '%', decimal: true))],
         ]),
         _derived(ex, info),
         SizedBox(height: 8),

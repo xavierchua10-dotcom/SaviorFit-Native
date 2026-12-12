@@ -143,7 +143,7 @@ class _BackupScreenState extends State<BackupScreen> {
     return (list: list, payload: payload, text: lines.join('\n').trim());
   }
 
-  Future<void> _export(bool copy) async {
+  Future<void> _doExport(bool copy) async {
     setState(() => busy = true);
     try {
       final r = await _build();
@@ -338,7 +338,7 @@ class _BackupScreenState extends State<BackupScreen> {
     ];
   }
 
-  List<Widget> _export() => [
+  List<Widget> _exportPage() => [
         SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [_chip('7d', '7 days'), _chip('30d', '30 days'), _chip('3m', '3 months'), _chip('all', 'All')])),
         SizedBox(height: 12),
         Row(children: [
@@ -379,7 +379,7 @@ class _BackupScreenState extends State<BackupScreen> {
         Row(children: [
           Expanded(
             child: OutlinedButton(
-              onPressed: busy ? null : () => _export(true),
+              onPressed: busy ? null : () => _doExport(true),
               style: OutlinedButton.styleFrom(minimumSize: Size.fromHeight(46), side: BorderSide(color: line), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
               child: Text('Copy', style: TextStyle(color: txt, fontWeight: FontWeight.w700)),
             ),
@@ -388,7 +388,7 @@ class _BackupScreenState extends State<BackupScreen> {
           Expanded(
             flex: 2,
             child: FilledButton(
-              onPressed: busy ? null : () => _export(false),
+              onPressed: busy ? null : () => _doExport(false),
               style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Color(0xFF1A1300), minimumSize: Size.fromHeight(46), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
               child: Text(busy ? '…' : 'Save / Share', style: TextStyle(fontWeight: FontWeight.w800)),
             ),
@@ -429,7 +429,7 @@ class _BackupScreenState extends State<BackupScreen> {
           leading: view == 'hub' ? null : IconButton(icon: Icon(Icons.arrow_back), onPressed: () => setState(() => view = 'hub')),
           title: Text(title, style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600)),
         ),
-        body: ListView(padding: EdgeInsets.fromLTRB(16, 6, 16, 30), children: view == 'copies' ? _copies() : (view == 'export' ? _export() : _hub())),
+        body: ListView(padding: EdgeInsets.fromLTRB(16, 6, 16, 30), children: view == 'copies' ? _copies() : (view == 'export' ? _exportPage() : _hub())),
       ),
     );
   }
