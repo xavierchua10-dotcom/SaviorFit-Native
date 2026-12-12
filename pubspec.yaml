@@ -1,11 +1,14 @@
 name: saviorfit_native
-description: SaviorFit native trial (Log screen)
+description: SaviorFit native trial
 publish_to: "none"
-version: 0.1.0+1
+version: 0.2.0+2
 environment:
-  sdk: ">=3.0.0 <4.0.0"
+  sdk: ">=3.3.0 <4.0.0"
 dependencies:
   flutter:
     sdk: flutter
+  firebase_core: ^3.6.0
+  firebase_auth: ^5.3.1
+  cloud_firestore: ^5.4.4
 flutter:
   uses-material-design: true

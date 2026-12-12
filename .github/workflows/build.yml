@@ -21,8 +21,22 @@ jobs:
         run: |
           flutter create --platforms=android --org com.saviorfitlogger --project-name saviorfit_native /tmp/scaffold
           cp -r /tmp/scaffold/android ./android
+      - name: Raise minSdk for Firebase
+        run: |
+          for f in android/app/build.gradle android/app/build.gradle.kts; do
+            [ -f "$f" ] && sed -i -E 's/minSdk(Version)? *=? *flutter\.minSdkVersion/minSdk = 24/; s/minSdkVersion +flutter\.minSdkVersion/minSdkVersion 24/' "$f" || true
+          done
+          grep -n "minSdk" android/app/build.gradle* || true
       - run: flutter pub get
-      - run: flutter build apk --release
+      - name: Build APK
+        run: |
+          set +e
+          flutter build apk --release 2>&1 | tee build.log
+          rc=${PIPESTATUS[0]}
+          if [ $rc -ne 0 ]; then
+            grep -E "Error|error:|FAILURE|What went wrong|Could not|lib/.*:[0-9]+" build.log | head -40 | while IFS= read -r l; do echo "::error::${l:0:400}"; done
+          fi
+          exit $rc
       - uses: actions/upload-artifact@v4
         with:
           name: saviorfit-native-apk
