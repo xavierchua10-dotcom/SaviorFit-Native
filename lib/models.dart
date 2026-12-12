@@ -8,10 +8,31 @@ String fmtDate(DateTime? d) => d == null ? '' : '${d.day} ${_months[d.month - 1]
 String monthLabel(DateTime d) => '${_months[d.month - 1]} ${d.year}';
 
 class SetEntry {
-  SetEntry(this.kg, this.reps, [this.id = '']);
+  SetEntry(this.kg, this.reps, [this.id = '', this.isPR = false, this.prType, this.note]);
   double kg; // always kg, same as the web app
   int reps;
   String id;
+  bool isPR;
+  String? prType;
+  String? note;
+
+  static SetEntry fromMap(Map s) => SetEntry(
+        _d(s['weightKg']),
+        _i(s['reps']),
+        '${s['id'] ?? ''}',
+        s['isPR'] == true,
+        s['prType'] == null ? null : '${s['prType']}',
+        (s['note'] == null || '${s['note']}'.isEmpty) ? null : '${s['note']}',
+      );
+}
+
+class CardioEntry {
+  CardioEntry(this.id, this.sec, this.km, this.incline);
+  final String id;
+  final int sec;
+  final double? km;
+  final double? incline;
+  static CardioEntry fromMap(Map m) => CardioEntry('${m['id'] ?? ''}', _i(m['durationSec']), m['distanceKm'] is num ? (m['distanceKm'] as num).toDouble() : null, m['inclinePct'] is num ? (m['inclinePct'] as num).toDouble() : null);
 }
 
 class Exercise {
@@ -23,7 +44,11 @@ class Exercise {
     required this.sets,
     this.cardio = false,
     this.cardioCount = 0,
+    this.warmups = const [],
+    this.cardioList = const [],
   });
+  final List<SetEntry> warmups;
+  final List<CardioEntry> cardioList;
   final String id;
   String name;
   String muscle;
@@ -43,10 +68,18 @@ class Exercise {
       target: m['targetSets'] is num ? (m['targetSets'] as num).toInt() : null,
       sets: [
         for (final s in rawSets)
-          if (s is Map) SetEntry(_d(s['weightKg']), _i(s['reps']), '${s['id'] ?? ''}')
+          if (s is Map) SetEntry.fromMap(s)
+      ],
+      warmups: [
+        for (final s in ((m['warmups'] is List) ? m['warmups'] as List : const []))
+          if (s is Map) SetEntry.fromMap(s)
       ],
       cardio: isCardio,
       cardioCount: (m['cardio'] is List) ? (m['cardio'] as List).length : 0,
+      cardioList: [
+        for (final c in ((m['cardio'] is List) ? m['cardio'] as List : const []))
+          if (c is Map) CardioEntry.fromMap(c)
+      ],
     );
   }
 }
@@ -115,7 +148,11 @@ class UserData {
     this.routines = const [],
     this.restSeconds = 90,
     this.restAuto = false,
+    this.goal = 'hypertrophy',
+    this.challenge = const {},
   });
+  final String goal;
+  final Map<String, dynamic> challenge; // settings.challenge from the web app
   final String unit; // 'kg' or 'lb'
   final String tier;
   final String email;
@@ -124,7 +161,7 @@ class UserData {
   final int restSeconds;
   final bool restAuto;
 
-  UserData copyWith({String? unit, List<WorkoutSession>? sessions, List<Routine>? routines, int? restSeconds, bool? restAuto}) => UserData(
+  UserData copyWith({String? unit, List<WorkoutSession>? sessions, List<Routine>? routines, int? restSeconds, bool? restAuto, Map<String, dynamic>? challenge}) => UserData(
         unit: unit ?? this.unit,
         tier: tier,
         email: email,
@@ -132,7 +169,42 @@ class UserData {
         routines: routines ?? this.routines,
         restSeconds: restSeconds ?? this.restSeconds,
         restAuto: restAuto ?? this.restAuto,
+        goal: goal,
+        challenge: challenge ?? this.challenge,
       );
+
+  /// Same PR rules as the web app (weight / reps / e1RM). Warm-ups never count.
+  /// Not handled yet: bodyweight-adjusted load and timed holds.
+  String? prKind(String name, double kg, int reps) {
+    final key = name.trim().toLowerCase();
+    final floor = goal == 'strength' ? 1 : 5;
+    double e1(double w, int r) => r <= 1 ? w : w * (1 + r / 30);
+    double bestE = 0, bestW = 0, bestQ = 0;
+    final repsAt = <int, int>{};
+    int n = 0;
+    for (final s in sessions) {
+      for (final e in s.exercises) {
+        if (e.name.trim().toLowerCase() != key) continue;
+        for (final x in e.sets) {
+          n++;
+          final v = e1(x.kg, x.reps);
+          if (v > bestE) bestE = v;
+          if (x.kg > bestW) bestW = x.kg;
+          if (x.reps >= floor && x.kg > bestQ) bestQ = x.kg;
+          final k = (x.kg * 1000).round();
+          if ((repsAt[k] ?? 0) < x.reps) repsAt[k] = x.reps;
+        }
+      }
+    }
+    if (n == 0) return null;
+    final thisE = e1(kg, reps);
+    if (reps >= floor && kg > 0 && bestQ > 0 && kg > bestQ + 0.001) return 'weight';
+    final topW = bestQ > 0 ? bestQ : bestW;
+    final prev = repsAt[(kg * 1000).round()] ?? 0;
+    if (prev > 0 && reps > prev && kg >= topW - 0.001) return 'reps';
+    if (thisE > bestE + 0.001) return 'e1rm';
+    return null;
+  }
 
   double get factor => unit == 'lb' ? 2.2046226 : 1.0;
   String w(double kg) {
@@ -237,5 +309,7 @@ Future<UserData> loadUserData(String uid, String email) async {
     routines: parseRoutines(data['routines']),
     restSeconds: rs is num && rs > 0 ? rs.toInt() : 90,
     restAuto: settings['restTimerAutoStart'] == true,
+    goal: '${settings['goal'] ?? 'hypertrophy'}',
+    challenge: settings['challenge'] is Map ? Map<String, dynamic>.from((settings['challenge'] as Map).map((k, v) => MapEntry('$k', v))) : const {},
   );
 }

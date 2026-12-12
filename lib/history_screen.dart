@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'ex_pic.dart';
+import 'export.dart';
 import 'models.dart';
 import 'theme.dart';
 
@@ -183,7 +184,12 @@ class SessionDetail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(backgroundColor: bg, elevation: 0, title: Text(s.title.toUpperCase(), style: const TextStyle(fontFamily: _oswald, fontSize: 18, fontWeight: FontWeight.w600, letterSpacing: .5))),
+      appBar: AppBar(
+        backgroundColor: bg,
+        elevation: 0,
+        title: Text(s.title.toUpperCase(), style: const TextStyle(fontFamily: _oswald, fontSize: 18, fontWeight: FontWeight.w600, letterSpacing: .5)),
+        actions: [IconButton(onPressed: () => shareWorkout(data, s), icon: const Icon(Icons.ios_share, size: 20), tooltip: 'Share')],
+      ),
       body: ListView(padding: const EdgeInsets.fromLTRB(14, 4, 14, 40), children: [
         Text('${fmtDate(s.when)} · ${s.setCount} sets · ${data.vol(s.volumeKg)} ${data.unit.toUpperCase()}', style: const TextStyle(color: dim, fontSize: 12)),
         const SizedBox(height: 12),
@@ -203,7 +209,18 @@ class SessionDetail extends StatelessWidget {
                 ),
               ]),
               const SizedBox(height: 6),
-              if (e.cardio) Text('${e.cardioCount} cardio entries', style: const TextStyle(color: dim)),
+              for (final c in e.cardioList)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: Text(
+                    [
+                      '${c.sec ~/ 60}:${(c.sec % 60).toString().padLeft(2, '0')} min',
+                      if (c.km != null && c.km! > 0) '${((c.km! * (data.unit == 'lb' ? 0.621371 : 1)) * 100).round() / 100} ${data.unit == 'lb' ? 'mi' : 'km'}',
+                      if (c.incline != null && c.incline! > 0) '${c.incline!.toStringAsFixed(c.incline! == c.incline!.roundToDouble() ? 0 : 1)}% incline',
+                    ].join(' · '),
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                  ),
+                ),
               for (int i = 0; i < e.sets.length; i++)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 4),
@@ -211,6 +228,14 @@ class SessionDetail extends StatelessWidget {
                     CircleAvatar(radius: 11, backgroundColor: panel2, child: Text('${i + 1}', style: const TextStyle(fontSize: 10, color: dim, fontWeight: FontWeight.w700))),
                     const SizedBox(width: 12),
                     Text('${data.w(e.sets[i].kg)} ${data.unit.toUpperCase()}  ×  ${e.sets[i].reps} reps', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                    if (e.sets[i].isPR) ...[
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(6)),
+                        child: const Text('PR', style: TextStyle(color: Colors.black, fontSize: 10, fontWeight: FontWeight.w800)),
+                      ),
+                    ],
                   ]),
                 ),
             ]),

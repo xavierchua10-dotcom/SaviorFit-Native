@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import 'export.dart';
 import 'models.dart';
 import 'repo.dart';
 import 'theme.dart';
@@ -112,6 +113,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ]),
       ),
       const SizedBox(height: 16),
+      OutlinedButton(
+        onPressed: () async {
+          final ok = await exportCsv(data);
+          if (!ok && context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No finished workouts to export yet.')));
+        },
+        style: OutlinedButton.styleFrom(foregroundColor: gold, side: BorderSide(color: gold.withOpacity(.5)), minimumSize: const Size.fromHeight(46), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+        child: const Text('Export workouts (CSV)'),
+      ),
+      const SizedBox(height: 8),
       OutlinedButton(
         onPressed: onReload,
         style: OutlinedButton.styleFrom(foregroundColor: gold, side: BorderSide(color: gold.withOpacity(.5)), minimumSize: const Size.fromHeight(46), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),

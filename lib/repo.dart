@@ -83,11 +83,11 @@ class Repo {
 
   Future<Map<String, dynamic>> renameSession(String sid, String name) => _mutate(sid, (s) => s['name'] = name);
 
-  Future<Map<String, dynamic>> addExercise(String sid, String exId, String name, String muscle) {
+  Future<Map<String, dynamic>> addExercise(String sid, String exId, String name, String muscle, {bool cardio = false}) {
     return _mutate(sid, (s) {
       final exs = s['exercises'];
       final l = exs is List ? exs : <dynamic>[];
-      l.add({'id': exId, 'name': name, 'muscle': muscle.isEmpty ? null : muscle, 'sets': <dynamic>[], 'done': false});
+      l.add({'id': exId, 'name': name, 'muscle': muscle.isEmpty ? null : muscle, 'sets': <dynamic>[], 'done': false, if (cardio) ...{'kind': 'cardio', 'cardio': <dynamic>[]}});
       s['exercises'] = l;
     });
   }
@@ -99,22 +99,44 @@ class Repo {
     });
   }
 
-  Future<Map<String, dynamic>> addSet(String sid, String exId, String setId, double kg, int reps) {
+  Future<Map<String, dynamic>> addSet(String sid, String exId, String setId, double kg, int reps, {String? prType, bool warm = false}) {
     return _mutate(sid, (s) {
-      _sets(_ex(s, exId)).add({'id': setId, 'weightKg': roundNice(kg), 'reps': reps, 'isPR': false, 'timestamp': isoNow()});
+      final ex = _ex(s, exId);
+      if (warm) {
+        final w = ex['warmups'];
+        final l = w is List ? w : <dynamic>[];
+        l.add({'id': setId, 'weightKg': roundNice(kg), 'reps': reps, 'timestamp': isoNow()});
+        ex['warmups'] = l;
+      } else {
+        _sets(ex).add({'id': setId, 'weightKg': roundNice(kg), 'reps': reps, 'isPR': prType != null, if (prType != null) 'prType': prType, 'timestamp': isoNow()});
+      }
     });
   }
 
-  Future<Map<String, dynamic>> editSet(String sid, String exId, String setId, double kg, int reps) {
+  /// Edits a working set or a warm-up. note: null = leave the note alone, '' = remove it.
+  Future<Map<String, dynamic>> editSet(String sid, String exId, String setId, double kg, int reps, {String? note}) {
     return _mutate(sid, (s) {
-      final l = _sets(_ex(s, exId));
-      for (final x in l) {
-        if (x is Map && '${x['id']}' == setId) {
-          x['weightKg'] = roundNice(kg);
-          x['reps'] = reps;
-          x['isPR'] = false;
-          x.remove('prType');
-          return;
+      final ex = _ex(s, exId);
+      for (final key in ['sets', 'warmups']) {
+        final l = ex[key];
+        if (l is! List) continue;
+        for (final x in l) {
+          if (x is Map && '${x['id']}' == setId) {
+            x['weightKg'] = roundNice(kg);
+            x['reps'] = reps;
+            if (key == 'sets') {
+              x['isPR'] = false;
+              x.remove('prType');
+            }
+            if (note != null) {
+              if (note.trim().isEmpty) {
+                x.remove('note');
+              } else {
+                x['note'] = note.trim().length > 240 ? note.trim().substring(0, 240) : note.trim();
+              }
+            }
+            return;
+          }
         }
       }
       throw SaveException('Set not found. Pull down to refresh.');
@@ -125,6 +147,29 @@ class Repo {
     return _mutate(sid, (s) {
       final ex = _ex(s, exId);
       ex['sets'] = _sets(ex).where((x) => !(x is Map && '${x['id']}' == setId)).toList();
+      if (ex['warmups'] is List) {
+        ex['warmups'] = (ex['warmups'] as List).where((x) => !(x is Map && '${x['id']}' == setId)).toList();
+      }
+    });
+  }
+
+  Future<Map<String, dynamic>> addCardio(String sid, String exId, int sec, double? km, double? incline) {
+    return _mutate(sid, (s) {
+      final ex = _ex(s, exId);
+      final c = ex['cardio'];
+      final l = c is List ? c : <dynamic>[];
+      l.add({'id': newId(), 'durationSec': sec, 'distanceKm': km == null ? null : (km * 1000).round() / 1000, 'inclinePct': incline, 'timestamp': isoNow()});
+      ex['cardio'] = l;
+      ex['kind'] = 'cardio';
+    });
+  }
+
+  Future<Map<String, dynamic>> deleteCardio(String sid, String exId, String entryId) {
+    return _mutate(sid, (s) {
+      final ex = _ex(s, exId);
+      if (ex['cardio'] is List) {
+        ex['cardio'] = (ex['cardio'] as List).where((x) => !(x is Map && '${x['id']}' == entryId)).toList();
+      }
     });
   }
 
@@ -207,7 +252,9 @@ class Repo {
   }
 
   /// Changes ONE setting only (for example settings.unit). Everything else in settings stays as it is.
-  Future<void> setSetting(String key, dynamic value) {
-    return _ref.update({'settings.$key': value, 'updatedAt': DateTime.now().millisecondsSinceEpoch});
+  Future<void> setSetting(String key, dynamic value) => setSettings({key: value});
+
+  Future<void> setSettings(Map<String, dynamic> kv) {
+    return _ref.update({for (final e in kv.entries) 'settings.${e.key}': e.value, 'updatedAt': DateTime.now().millisecondsSinceEpoch});
   }
 }

@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import 'assistant_screen.dart';
+import 'challenge.dart';
 import 'ex_lib.dart';
 import 'ex_pic.dart';
 import 'history_screen.dart';
@@ -60,6 +63,8 @@ class _LogScreenState extends State<LogScreen> {
     final ok = await run(() => repo.startWith(t.label, [for (final e in t.exercises) {'name': e.name, 'muscle': e.muscle, 'targetSets': e.sets}]));
     if (ok) _toast('Started ${t.label}');
   }
+
+  void openAssistant() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AssistantScreen(data: widget.data)));
 
   Future<void> openRoutines() async {
     final r = await Navigator.of(context).push<Routine>(MaterialPageRoute(
@@ -147,8 +152,13 @@ class _LogScreenState extends State<LogScreen> {
     if (secs != null) widget.timer.start(secs);
   }
 
-  Future<bool> addSetAndRest(WorkoutSession s, Exercise ex, double kg, int reps) async {
-    final ok = await run(() => repo.addSet(s.id, ex.id, newId(), kg, reps));
+  Future<bool> addSetAndRest(WorkoutSession s, Exercise ex, double kg, int reps, bool warm) async {
+    final pr = warm ? null : widget.data.prKind(ex.name, kg, reps);
+    final ok = await run(() => repo.addSet(s.id, ex.id, newId(), kg, reps, prType: pr, warm: warm));
+    if (ok && pr != null) {
+      HapticFeedback.mediumImpact();
+      _toast('New PR on ${ex.name}!');
+    }
     if (ok && widget.data.restAuto && !ex.cardio) widget.timer.start(widget.data.restSeconds);
     return ok;
   }
@@ -157,7 +167,7 @@ class _LogScreenState extends State<LogScreen> {
     final pick = await pickExercise(context);
     if (pick == null) return;
     final id = newId();
-    final ok = await run(() => repo.addExercise(s.id, id, pick.name, pick.muscle));
+    final ok = await run(() => repo.addExercise(s.id, id, pick.name, pick.muscle, cardio: pick.cardio));
     if (ok && mounted) setState(() => openId = id); // the new one opens, the old one closes
   }
 
@@ -220,8 +230,11 @@ class _LogScreenState extends State<LogScreen> {
     final children = <Widget>[];
     if (s == null) {
       children.addAll([
-        const Text('LOG', style: TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: 1)),
-        const SizedBox(height: 14),
+        Row(children: [
+          const Expanded(child: Text('LOG', style: TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: 1))),
+          IconButton(onPressed: openAssistant, icon: const Icon(Icons.chat_bubble_outline, color: dim, size: 22), tooltip: 'Log Assistant'),
+        ]),
+        const SizedBox(height: 8),
         Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: gold.withOpacity(.45))),
@@ -246,6 +259,10 @@ class _LogScreenState extends State<LogScreen> {
           Expanded(child: _tile(Icons.view_list_outlined, 'TEMPLATES', '${Templates.all.length} ready-made', openTemplates)),
         ]),
       ]);
+      children.addAll([
+        const SizedBox(height: 10),
+        ChallengeCard(data: data, uid: widget.uid, onData: widget.onData),
+      ]);
       final last = data.lastDone;
       if (last != null) {
         children.addAll([
@@ -268,10 +285,12 @@ class _LogScreenState extends State<LogScreen> {
               if (busy) return;
               if (v == 'rename') rename(s);
               if (v == 'routine') saveAsRoutine(s);
+              if (v == 'assistant') openAssistant();
             },
             itemBuilder: (_) => const [
               PopupMenuItem(value: 'rename', child: Text('Rename workout')),
               PopupMenuItem(value: 'routine', child: Text('Save as routine')),
+              PopupMenuItem(value: 'assistant', child: Text('Log Assistant')),
             ],
           ),
         ]),
@@ -288,8 +307,11 @@ class _LogScreenState extends State<LogScreen> {
           busy: busy,
           prefill: data.lastSetFor(ex.name),
           onToggle: () => setState(() => openId = openId == ex.id ? null : ex.id),
-          onAddSet: (kg, reps) => addSetAndRest(s, ex, kg, reps),
-          onEditSet: (set, kg, reps) => run(() => repo.editSet(s.id, ex.id, set.id, kg, reps)),
+          distUnit: data.unit == 'lb' ? 'mi' : 'km',
+          onAddSet: (kg, reps, warm) => addSetAndRest(s, ex, kg, reps, warm),
+          onAddCardio: (sec, km, inc) => run(() => repo.addCardio(s.id, ex.id, sec, km, inc)),
+          onDeleteCardio: (c) => run(() => repo.deleteCardio(s.id, ex.id, c.id)),
+          onEditSet: (set, kg, reps, note) => run(() => repo.editSet(s.id, ex.id, set.id, kg, reps, note: note)),
           onDeleteSet: (set) => run(() => repo.deleteSet(s.id, ex.id, set.id)),
           onDeleteExercise: () async {
             final ok = await run(() => repo.deleteExercise(s.id, ex.id));
@@ -345,7 +367,10 @@ class ExerciseCard extends StatefulWidget {
     required this.busy,
     required this.prefill,
     required this.onToggle,
+    required this.distUnit,
     required this.onAddSet,
+    required this.onAddCardio,
+    required this.onDeleteCardio,
     required this.onEditSet,
     required this.onDeleteSet,
     required this.onDeleteExercise,
@@ -357,8 +382,11 @@ class ExerciseCard extends StatefulWidget {
   final bool busy;
   final SetEntry? prefill;
   final VoidCallback onToggle;
-  final Future<bool> Function(double kg, int reps) onAddSet;
-  final Future<bool> Function(SetEntry set, double kg, int reps) onEditSet;
+  final String distUnit; // km or mi
+  final Future<bool> Function(double kg, int reps, bool warm) onAddSet;
+  final Future<bool> Function(int sec, double? km, double? incline) onAddCardio;
+  final Future<bool> Function(CardioEntry c) onDeleteCardio;
+  final Future<bool> Function(SetEntry set, double kg, int reps, String? note) onEditSet;
   final Future<bool> Function(SetEntry set) onDeleteSet;
   final Future<void> Function() onDeleteExercise;
   @override
@@ -368,6 +396,11 @@ class ExerciseCard extends StatefulWidget {
 class _ExerciseCardState extends State<ExerciseCard> {
   late final TextEditingController wCtl = TextEditingController(text: widget.prefill == null ? '' : _fmt(widget.prefill!.kg));
   late final TextEditingController rCtl = TextEditingController(text: widget.prefill == null ? '' : '${widget.prefill!.reps}');
+  bool warm = false;
+  final cMin = TextEditingController();
+  final cSec = TextEditingController();
+  final cDist = TextEditingController();
+  final cInc = TextEditingController();
 
   @override
   void didUpdateWidget(covariant ExerciseCard old) {
@@ -382,6 +415,10 @@ class _ExerciseCardState extends State<ExerciseCard> {
   void dispose() {
     wCtl.dispose();
     rCtl.dispose();
+    cMin.dispose();
+    cSec.dispose();
+    cDist.dispose();
+    cInc.dispose();
     super.dispose();
   }
 
@@ -419,21 +456,26 @@ class _ExerciseCardState extends State<ExerciseCard> {
   Future<void> _add() async {
     final p = _parse(wCtl.text, rCtl.text);
     if (p == null) return;
-    await widget.onAddSet(p.$1, p.$2); // keeps the numbers so the next set is one tap
+    await widget.onAddSet(p.$1, p.$2, warm); // keeps the numbers so the next set is one tap
   }
 
   Future<void> _edit(SetEntry s) async {
     final w = TextEditingController(text: _fmt(s.kg));
     final r = TextEditingController(text: '${s.reps}');
+    final n = TextEditingController(text: s.note ?? '');
     final res = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: panel,
         title: const Text('Edit set'),
-        content: Row(children: [
-          Expanded(child: TextField(controller: w, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: widget.unit))),
-          const SizedBox(width: 12),
-          Expanded(child: TextField(controller: r, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'reps'))),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          Row(children: [
+            Expanded(child: TextField(controller: w, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: widget.unit))),
+            const SizedBox(width: 12),
+            Expanded(child: TextField(controller: r, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'reps'))),
+          ]),
+          const SizedBox(height: 10),
+          TextField(controller: n, maxLength: 240, decoration: const InputDecoration(labelText: 'Note (optional)')),
         ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, 'del'), child: const Text('Delete', style: TextStyle(color: Color(0xFFE5686B)))),
@@ -446,8 +488,121 @@ class _ExerciseCardState extends State<ExerciseCard> {
       await widget.onDeleteSet(s);
     } else if (res == 'save') {
       final p = _parse(w.text, r.text);
-      if (p != null) await widget.onEditSet(s, p.$1, p.$2);
+      if (p != null) await widget.onEditSet(s, p.$1, p.$2, n.text);
     }
+  }
+
+  Future<void> _addCardio() async {
+    final m = double.tryParse(cMin.text.trim()) ?? 0;
+    final sc = double.tryParse(cSec.text.trim()) ?? 0;
+    if (sc >= 60) {
+      _msg('Seconds should be under 60.');
+      return;
+    }
+    final sec = (m * 60 + sc).round();
+    if (sec <= 0) {
+      _msg('Enter a time first.');
+      return;
+    }
+    if (sec > 86400) {
+      _msg('That is over 24 hours. Check the time.');
+      return;
+    }
+    double? km;
+    final dv = cDist.text.trim().replaceAll(',', '.');
+    if (dv.isNotEmpty) {
+      final d = double.tryParse(dv);
+      if (d == null || d < 0) {
+        _msg('Check the distance.');
+        return;
+      }
+      km = widget.distUnit == 'mi' ? d / 0.621371 : d;
+      if (km > 1000) {
+        _msg('That distance looks too long.');
+        return;
+      }
+      if (km > 0 && km / (sec / 3600) > 100) {
+        _msg('That is over 100 km/h. Check the time or distance.');
+        return;
+      }
+      if (km == 0) km = null;
+    }
+    double? inc;
+    final iv = cInc.text.trim();
+    if (iv.isNotEmpty) {
+      inc = double.tryParse(iv);
+      if (inc == null || inc < 0 || inc > 40) {
+        _msg('Incline should be 0 to 40%.');
+        return;
+      }
+    }
+    final ok = await widget.onAddCardio(sec, km, inc);
+    if (ok) {
+      cMin.clear();
+      cSec.clear();
+      cDist.clear();
+      cInc.clear();
+    }
+  }
+
+  String _clock(int sec) {
+    final h = sec ~/ 3600, m = (sec % 3600) ~/ 60, s = sec % 60;
+    final mm = m.toString().padLeft(h > 0 ? 2 : 1, '0'), ss = s.toString().padLeft(2, '0');
+    return h > 0 ? '$h:$mm:$ss' : '$mm:$ss';
+  }
+
+  String _cardioText(CardioEntry c) {
+    final bits = ['${_clock(c.sec)} ${c.sec >= 3600 ? 'hr' : 'min'}'];
+    if (c.km != null && c.km! > 0) {
+      final d = widget.distUnit == 'mi' ? c.km! * 0.621371 : c.km!;
+      bits.add('${(d * 100).round() / 100} ${widget.distUnit}');
+    }
+    if (c.incline != null && c.incline! > 0) bits.add('${c.incline!.toStringAsFixed(c.incline! == c.incline!.roundToDouble() ? 0 : 1)}% incline');
+    return bits.join(' · ');
+  }
+
+  Widget _cardioPanel(Exercise ex) {
+    final info = cardioInfoFor(ex.name);
+    final showDist = info?.dist ?? true;
+    final showInc = info?.incline ?? false;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+      child: Column(children: [
+        for (final c in ex.cardioList)
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0x0FFFFFFF)))),
+            child: Row(children: [
+              Expanded(child: Text(_cardioText(c), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
+              IconButton(onPressed: widget.busy ? null : () => widget.onDeleteCardio(c), icon: const Icon(Icons.close, size: 18, color: dim)),
+            ]),
+          ),
+        const SizedBox(height: 8),
+        Row(children: [
+          Expanded(child: _field(cMin, 'min', decimal: true)),
+          const SizedBox(width: 8),
+          Expanded(child: _field(cSec, 'sec')),
+          if (showDist) ...[const SizedBox(width: 8), Expanded(child: _field(cDist, widget.distUnit, decimal: true))],
+          if (showInc) ...[const SizedBox(width: 8), Expanded(child: _field(cInc, '% inc', decimal: true))],
+        ]),
+        const SizedBox(height: 8),
+        Row(children: [
+          Expanded(
+            child: FilledButton(
+              onPressed: widget.busy ? null : _addCardio,
+              style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Colors.black, minimumSize: const Size.fromHeight(44), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+              child: const Text('Add entry', style: TextStyle(fontWeight: FontWeight.w800)),
+            ),
+          ),
+          PopupMenuButton<String>(
+            color: panel2,
+            onSelected: _menu,
+            icon: const Icon(Icons.more_horiz, color: dim),
+            itemBuilder: (_) => const [PopupMenuItem(value: 'remove', child: Text('Remove exercise'))],
+          ),
+        ]),
+      ]),
+    );
   }
 
   Future<void> _menu(String v) async {
@@ -514,28 +669,26 @@ class _ExerciseCardState extends State<ExerciseCard> {
               ]),
             ),
           ),
-          if (open && ex.cardio)
-            const Padding(padding: EdgeInsets.fromLTRB(14, 0, 14, 14), child: Align(alignment: Alignment.centerLeft, child: Text('Cardio logging comes later.', style: TextStyle(color: dim)))),
+          if (open && ex.cardio) _cardioPanel(ex),
           if (open && !ex.cardio)
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
               child: Column(children: [
-                for (int i = 0; i < ex.sets.length; i++)
-                  InkWell(
-                    onTap: widget.busy ? null : () => _edit(ex.sets[i]),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 9),
-                      decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0x0FFFFFFF)))),
-                      child: Row(children: [
-                        CircleAvatar(radius: 12, backgroundColor: panel2, child: Text('${i + 1}', style: const TextStyle(fontSize: 11, color: dim, fontWeight: FontWeight.w700))),
-                        const SizedBox(width: 12),
-                        Text('${_fmt(ex.sets[i].kg)} ${widget.unit.toUpperCase()}  ×  ${ex.sets[i].reps} reps', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-                        const Spacer(),
-                        const Icon(Icons.edit_outlined, size: 16, color: dim),
-                      ]),
-                    ),
-                  ),
+                for (final w in ex.warmups) _setRow(w, 'W', true),
+                for (int i = 0; i < ex.sets.length; i++) _setRow(ex.sets[i], '${i + 1}', false),
                 const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: FilterChip(
+                    label: const Text('Warm-up'),
+                    selected: warm,
+                    showCheckmark: false,
+                    selectedColor: gold.withOpacity(.25),
+                    backgroundColor: panel2,
+                    side: BorderSide(color: warm ? gold : line),
+                    onSelected: (v) => setState(() => warm = v),
+                  ),
+                ),
                 Row(children: [
                   Expanded(child: _field(wCtl, widget.unit, decimal: true)),
                   const SizedBox(width: 8),
@@ -566,6 +719,32 @@ class _ExerciseCardState extends State<ExerciseCard> {
       ),
     );
   }
+
+  Widget _setRow(SetEntry st, String label, bool isWarm) => InkWell(
+        onTap: widget.busy ? null : () => _edit(st),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0x0FFFFFFF)))),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              CircleAvatar(radius: 12, backgroundColor: panel2, child: Text(label, style: TextStyle(fontSize: 11, color: isWarm ? gold : dim, fontWeight: FontWeight.w700))),
+              const SizedBox(width: 12),
+              Text('${_fmt(st.kg)} ${widget.unit.toUpperCase()}  ×  ${st.reps} reps', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: isWarm ? dim : Colors.white)),
+              if (st.isPR) ...[
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(6)),
+                  child: const Text('PR', style: TextStyle(color: Colors.black, fontSize: 10, fontWeight: FontWeight.w800)),
+                ),
+              ],
+              const Spacer(),
+              const Icon(Icons.edit_outlined, size: 16, color: dim),
+            ]),
+            if (st.note != null) Padding(padding: const EdgeInsets.only(left: 36, top: 3), child: Text(st.note!, style: const TextStyle(color: dim, fontSize: 12))),
+          ]),
+        ),
+      );
 
   Widget _field(TextEditingController c, String hint, {bool decimal = false}) => SizedBox(
         height: 46,
