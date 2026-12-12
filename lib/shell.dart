@@ -17,10 +17,37 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
-  late Future<UserData> future = loadUserData(widget.user.uid, widget.user.email ?? '');
+  UserData? data;
+  Object? error;
+  bool loading = true;
   int tab = 0;
 
-  void reload() => setState(() => future = loadUserData(widget.user.uid, widget.user.email ?? ''));
+  @override
+  void initState() {
+    super.initState();
+    reload();
+  }
+
+  Future<void> reload() async {
+    if (data == null) setState(() => loading = true);
+    try {
+      final d = await loadUserData(widget.user.uid, widget.user.email ?? '');
+      if (!mounted) return;
+      setState(() {
+        data = d;
+        error = null;
+        loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        error = e;
+        loading = false;
+      });
+    }
+  }
+
+  void setData(UserData d) => setState(() => data = d);
 
   static const _tabs = [
     ['LOG', Icons.fitness_center],
@@ -33,13 +60,12 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: FutureBuilder<UserData>(
-        future: future,
-        builder: (context, snap) {
-          if (snap.connectionState != ConnectionState.done) {
+      body: Builder(
+        builder: (context) {
+          if (data == null && loading) {
             return const Center(child: CircularProgressIndicator(color: gold));
           }
-          if (snap.hasError) {
+          if (data == null) {
             return SafeArea(
               child: Center(
                 child: Padding(
@@ -47,7 +73,7 @@ class _HomeShellState extends State<HomeShell> {
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
                     const Text('Could not load your data.', style: TextStyle(fontWeight: FontWeight.w700)),
                     const SizedBox(height: 8),
-                    Text('${snap.error}', style: const TextStyle(color: dim, fontSize: 12), textAlign: TextAlign.center),
+                    Text('$error', style: const TextStyle(color: dim, fontSize: 12), textAlign: TextAlign.center),
                     const SizedBox(height: 16),
                     FilledButton(onPressed: reload, child: const Text('Try again')),
                     TextButton(onPressed: () => FirebaseAuth.instance.signOut(), child: const Text('Sign out')),
@@ -56,12 +82,12 @@ class _HomeShellState extends State<HomeShell> {
               ),
             );
           }
-          final data = snap.data!;
+          final data = this.data!;
           return Stack(children: [
             SafeArea(
               bottom: false,
               child: IndexedStack(index: tab, children: [
-                LogScreen(data: data, onReload: reload),
+                LogScreen(data: data, uid: widget.user.uid, onData: setData, onReload: reload),
                 HistoryScreen(data: data),
                 InsightScreen(data: data),
                 ProgressScreen(data: data),

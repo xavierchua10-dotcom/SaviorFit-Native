@@ -8,9 +8,10 @@ String fmtDate(DateTime? d) => d == null ? '' : '${d.day} ${_months[d.month - 1]
 String monthLabel(DateTime d) => '${_months[d.month - 1]} ${d.year}';
 
 class SetEntry {
-  SetEntry(this.kg, this.reps);
+  SetEntry(this.kg, this.reps, [this.id = '']);
   double kg; // always kg, same as the web app
   int reps;
+  String id;
 }
 
 class Exercise {
@@ -42,7 +43,7 @@ class Exercise {
       target: m['targetSets'] is num ? (m['targetSets'] as num).toInt() : null,
       sets: [
         for (final s in rawSets)
-          if (s is Map) SetEntry(_d(s['weightKg']), _i(s['reps']))
+          if (s is Map) SetEntry(_d(s['weightKg']), _i(s['reps']), '${s['id'] ?? ''}')
       ],
       cardio: isCardio,
       cardioCount: (m['cardio'] is List) ? (m['cardio'] as List).length : 0,
@@ -113,6 +114,33 @@ class UserData {
   }
 
   WorkoutSession? get lastDone => done.isEmpty ? null : done.first;
+
+  UserData withSession(WorkoutSession ws) {
+    final l = List<WorkoutSession>.from(sessions);
+    final i = l.indexWhere((x) => x.id == ws.id);
+    if (i >= 0) {
+      l[i] = ws;
+    } else {
+      l.insert(0, ws);
+    }
+    return UserData(unit: unit, tier: tier, email: email, sessions: l);
+  }
+
+  /// Last set of this exercise: today's workout first, otherwise the most recent finished one.
+  SetEntry? lastSetFor(String name) {
+    final a = active;
+    if (a != null) {
+      for (final e in a.exercises.reversed) {
+        if (e.name == name && e.sets.isNotEmpty) return e.sets.last;
+      }
+    }
+    for (final s in done) {
+      for (final e in s.exercises) {
+        if (e.name == name && e.sets.isNotEmpty) return e.sets.last;
+      }
+    }
+    return null;
+  }
 }
 
 /// READ ONLY. This never writes to Firestore, so it cannot change anything the web app saved.

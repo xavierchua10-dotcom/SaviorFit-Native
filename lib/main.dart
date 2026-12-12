@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
+import 'ex_lib.dart';
 import 'ex_pic.dart';
 import 'login_screen.dart';
 import 'shell.dart';
@@ -21,6 +22,7 @@ Future<void> main() async {
   );
   try {
     await ExPic.load();
+    await ExLib.load();
   } catch (_) {}
   runApp(const SaviorFitApp());
 }

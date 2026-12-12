@@ -1,143 +1,336 @@
 import 'package:flutter/material.dart';
 
+import 'ex_lib.dart';
 import 'ex_pic.dart';
+import 'history_screen.dart';
 import 'models.dart';
+import 'repo.dart';
 import 'theme.dart';
 
 class LogScreen extends StatefulWidget {
-  const LogScreen({super.key, required this.data, required this.onReload});
+  const LogScreen({super.key, required this.data, required this.uid, required this.onData, required this.onReload});
   final UserData data;
-  final VoidCallback onReload;
+  final String uid;
+  final void Function(UserData) onData;
+  final Future<void> Function() onReload;
   @override
   State<LogScreen> createState() => _LogScreenState();
 }
 
 class _LogScreenState extends State<LogScreen> {
-  int? openIndex; // all closed at start; only one open at a time
-  late List<Exercise> items = (widget.data.active ?? widget.data.lastDone)?.exercises ?? [];
+  String? openId; // all closed at start; only one open at a time
+  bool busy = false;
 
-  void toggle(int i) => setState(() => openIndex = openIndex == i ? null : i);
+  Repo get repo => Repo(widget.uid);
 
-  Future<void> addExercise() async {
-    final c = TextEditingController();
+  void _toast(String m) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+  }
+
+  /// Runs one save. The screen only changes after the cloud confirms it.
+  Future<bool> run(Future<Map<String, dynamic>> Function() op) async {
+    if (busy) return false;
+    setState(() => busy = true);
+    var ok = false;
+    try {
+      final m = await op();
+      widget.onData(widget.data.withSession(WorkoutSession.fromMap(m)));
+      ok = true;
+    } on SaveException catch (e) {
+      _toast(e.message);
+    } catch (e) {
+      _toast('Could not save. Check your internet and try again.');
+    }
+    if (mounted) setState(() => busy = false);
+    return ok;
+  }
+
+  Future<void> addExercise(WorkoutSession s) async {
+    final pick = await pickExercise(context);
+    if (pick == null) return;
+    final id = newId();
+    final ok = await run(() => repo.addExercise(s.id, id, pick.name, pick.muscle));
+    if (ok && mounted) setState(() => openId = id); // the new one opens, the old one closes
+  }
+
+  Future<void> rename(WorkoutSession s) async {
+    final c = TextEditingController(text: s.name);
     final name = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: panel,
-        title: const Text('Add exercise'),
-        content: TextField(controller: c, autofocus: true, decoration: const InputDecoration(hintText: 'Exercise name')),
+        title: const Text('Workout name'),
+        content: TextField(controller: c, autofocus: true, decoration: const InputDecoration(hintText: 'e.g. Push Day')),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Add')),
+          TextButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Save')),
         ],
       ),
     );
-    if (name == null || name.isEmpty) return;
-    setState(() {
-      items.add(Exercise(id: 'new${items.length}', name: name, muscle: '', target: 3, sets: []));
-      openIndex = items.length - 1; // the new one opens, the old one closes
-    });
+    if (name == null) return;
+    await run(() => repo.renameSession(s.id, name));
+  }
+
+  Future<void> finish(WorkoutSession s) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: panel,
+        title: const Text('Finish workout?'),
+        content: Text('${s.setCount} sets across ${s.exerciseCount} exercises. Exercises with no sets are left out.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Not yet')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Finish')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    final done = await run(() => repo.finishSession(s.id));
+    if (done && mounted) setState(() => openId = null);
   }
 
   @override
   Widget build(BuildContext context) {
     final data = widget.data;
-    final session = data.active ?? data.lastDone;
-    final title = session == null ? 'LOG' : (session.name.trim().isEmpty ? (session.active ? "TODAY'S WORKOUT" : 'LAST WORKOUT') : session.name.trim().toUpperCase());
-    final sub = session == null ? '' : (session.active ? 'In progress' : 'Last workout · ${fmtDate(session.when)} (view only)');
-    final totalDone = items.fold<int>(0, (a, e) => a + e.sets.length);
-    final totalAll = items.fold<int>(0, (a, e) => a + (e.target ?? e.sets.length));
-    final pct = totalAll == 0 ? 0.0 : (totalDone / totalAll).clamp(0.0, 1.0);
-    return RefreshIndicator(
-      color: gold,
-      onRefresh: () async => widget.onReload(),
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(14, 16, 14, 130),
-        children: [
-          Text(title, style: const TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: 1)),
-          if (sub.isNotEmpty) Text(sub, style: const TextStyle(color: dim, fontSize: 12)),
-          const SizedBox(height: 10),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(9),
-            child: LinearProgressIndicator(value: pct, minHeight: 5, backgroundColor: panel2, color: gold),
-          ),
-          const SizedBox(height: 6),
-          Text('$totalDone / $totalAll SETS', style: const TextStyle(color: dim, fontSize: 11, letterSpacing: 1)),
-          const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(color: gold.withOpacity(.08), borderRadius: BorderRadius.circular(10), border: Border.all(color: gold.withOpacity(.3))),
-            child: const Text('Preview: this shows your real workout, but changes here are not saved yet.', style: TextStyle(fontSize: 12, color: dim)),
-          ),
-          const SizedBox(height: 14),
-          if (session == null)
-            const Padding(padding: EdgeInsets.symmetric(vertical: 30), child: Center(child: Text('No workouts found on this account.', style: TextStyle(color: dim)))),
-          for (int i = 0; i < items.length; i++)
-            ExerciseCard(
-              key: ObjectKey(items[i]),
-              ex: items[i],
-              unit: data.unit,
-              open: openIndex == i,
-              onToggle: () => toggle(i),
-              onChanged: () => setState(() {}),
+    final s = data.active;
+    final children = <Widget>[];
+    if (s == null) {
+      children.addAll([
+        const Text('LOG', style: TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: 1)),
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: gold.withOpacity(.45))),
+          child: Column(children: [
+            const Text('No workout in progress', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 14),
+            SizedBox(
+              height: 50,
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: busy ? null : () => run(() => repo.startSession()),
+                style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Colors.black, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                child: const Text('Start workout', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+              ),
             ),
-          const SizedBox(height: 4),
-          OutlinedButton(
-            onPressed: addExercise,
-            style: OutlinedButton.styleFrom(
-              foregroundColor: gold,
-              side: BorderSide(color: gold.withOpacity(.5)),
-              minimumSize: const Size.fromHeight(46),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-            ),
-            child: const Text('+ Add exercise', style: TextStyle(fontWeight: FontWeight.w600)),
+          ]),
+        ),
+      ]);
+      final last = data.lastDone;
+      if (last != null) {
+        children.addAll([
+          const SizedBox(height: 20),
+          const Text('LAST WORKOUT', style: TextStyle(color: dim, fontSize: 11, letterSpacing: 1.2, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 8),
+          SessionTile(data: data, s: last),
+        ]);
+      }
+    } else {
+      final title = s.name.trim().isEmpty ? "TODAY'S WORKOUT" : s.name.trim().toUpperCase();
+      children.addAll([
+        Row(children: [
+          Expanded(child: Text(title, style: const TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: 1))),
+          IconButton(onPressed: busy ? null : () => rename(s), icon: const Icon(Icons.edit_outlined, color: dim, size: 20), tooltip: 'Rename'),
+        ]),
+        Text('${s.setCount} sets · ${s.exerciseCount} exercises', style: const TextStyle(color: dim, fontSize: 12)),
+        const SizedBox(height: 14),
+      ]);
+      for (final ex in s.exercises) {
+        children.add(ExerciseCard(
+          key: ValueKey(ex.id),
+          ex: ex,
+          factor: data.factor,
+          unit: data.unit,
+          open: openId == ex.id,
+          busy: busy,
+          prefill: data.lastSetFor(ex.name),
+          onToggle: () => setState(() => openId = openId == ex.id ? null : ex.id),
+          onAddSet: (kg, reps) => run(() => repo.addSet(s.id, ex.id, newId(), kg, reps)),
+          onEditSet: (set, kg, reps) => run(() => repo.editSet(s.id, ex.id, set.id, kg, reps)),
+          onDeleteSet: (set) => run(() => repo.deleteSet(s.id, ex.id, set.id)),
+          onDeleteExercise: () async {
+            final ok = await run(() => repo.deleteExercise(s.id, ex.id));
+            if (ok && mounted) setState(() => openId = null);
+          },
+        ));
+      }
+      children.addAll([
+        const SizedBox(height: 4),
+        OutlinedButton(
+          onPressed: busy ? null : () => addExercise(s),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: gold,
+            side: BorderSide(color: gold.withOpacity(.5)),
+            minimumSize: const Size.fromHeight(46),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           ),
-        ],
+          child: const Text('+ Add exercise', style: TextStyle(fontWeight: FontWeight.w600)),
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 50,
+          child: FilledButton(
+            onPressed: (busy || s.setCount == 0) ? null : () => finish(s),
+            style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Colors.black, disabledBackgroundColor: panel2, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+            child: const Text('Finish workout', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+          ),
+        ),
+      ]);
+    }
+    return Stack(children: [
+      RefreshIndicator(
+        color: gold,
+        onRefresh: widget.onReload,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(14, 16, 14, 130),
+          children: children,
+        ),
       ),
-    );
+      if (busy) const Positioned(top: 0, left: 0, right: 0, child: LinearProgressIndicator(minHeight: 2, color: gold, backgroundColor: Colors.transparent)),
+    ]);
   }
 }
 
 class ExerciseCard extends StatefulWidget {
-  const ExerciseCard({super.key, required this.ex, required this.unit, required this.open, required this.onToggle, required this.onChanged});
+  const ExerciseCard({
+    super.key,
+    required this.ex,
+    required this.factor,
+    required this.unit,
+    required this.open,
+    required this.busy,
+    required this.prefill,
+    required this.onToggle,
+    required this.onAddSet,
+    required this.onEditSet,
+    required this.onDeleteSet,
+    required this.onDeleteExercise,
+  });
   final Exercise ex;
+  final double factor;
   final String unit;
   final bool open;
+  final bool busy;
+  final SetEntry? prefill;
   final VoidCallback onToggle;
-  final VoidCallback onChanged;
+  final Future<bool> Function(double kg, int reps) onAddSet;
+  final Future<bool> Function(SetEntry set, double kg, int reps) onEditSet;
+  final Future<bool> Function(SetEntry set) onDeleteSet;
+  final Future<void> Function() onDeleteExercise;
   @override
   State<ExerciseCard> createState() => _ExerciseCardState();
 }
 
 class _ExerciseCardState extends State<ExerciseCard> {
-  final wCtl = TextEditingController();
-  final rCtl = TextEditingController();
+  late final TextEditingController wCtl = TextEditingController(text: widget.prefill == null ? '' : _fmt(widget.prefill!.kg));
+  late final TextEditingController rCtl = TextEditingController(text: widget.prefill == null ? '' : '${widget.prefill!.reps}');
 
-  double get factor => widget.unit == 'lb' ? 2.2046226 : 1.0;
+  @override
+  void didUpdateWidget(covariant ExerciseCard old) {
+    super.didUpdateWidget(old);
+    if (widget.prefill != null && wCtl.text.isEmpty && rCtl.text.isEmpty) {
+      wCtl.text = _fmt(widget.prefill!.kg);
+      rCtl.text = '${widget.prefill!.reps}';
+    }
+  }
+
+  @override
+  void dispose() {
+    wCtl.dispose();
+    rCtl.dispose();
+    super.dispose();
+  }
 
   String _fmt(double kg) {
-    final v = kg * factor;
+    final v = kg * widget.factor;
     final r = (v * 10).round() / 10;
     return r == r.roundToDouble() ? r.toStringAsFixed(0) : r.toString();
   }
 
-  void addSet() {
-    final w = double.tryParse(wCtl.text.trim());
-    final r = int.tryParse(rCtl.text.trim());
-    if (w == null || r == null || r <= 0) return;
-    widget.ex.sets.add(SetEntry(w / factor, r));
-    rCtl.clear(); // keeps the weight for the next set; the card stays open
-    widget.onChanged();
+  /// Returns kg and reps, or null (with a message) when the numbers are not sensible.
+  (double, int)? _parse(String w, String r) {
+    final wv = double.tryParse(w.trim().replaceAll(',', '.'));
+    final rv = int.tryParse(r.trim());
+    if (wv == null || wv < 0) {
+      _msg('Enter a weight.');
+      return null;
+    }
+    if (rv == null || rv < 1 || rv > 500) {
+      _msg('Enter reps between 1 and 500.');
+      return null;
+    }
+    final kg = wv / widget.factor;
+    if (kg > 1000) {
+      _msg('That weight looks too high.');
+      return null;
+    }
+    return (kg, rv);
+  }
+
+  void _msg(String m) {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+  }
+
+  Future<void> _add() async {
+    final p = _parse(wCtl.text, rCtl.text);
+    if (p == null) return;
+    await widget.onAddSet(p.$1, p.$2); // keeps the numbers so the next set is one tap
+  }
+
+  Future<void> _edit(SetEntry s) async {
+    final w = TextEditingController(text: _fmt(s.kg));
+    final r = TextEditingController(text: '${s.reps}');
+    final res = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: panel,
+        title: const Text('Edit set'),
+        content: Row(children: [
+          Expanded(child: TextField(controller: w, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: widget.unit))),
+          const SizedBox(width: 12),
+          Expanded(child: TextField(controller: r, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'reps'))),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, 'del'), child: const Text('Delete', style: TextStyle(color: Color(0xFFE5686B)))),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx, 'save'), child: const Text('Save')),
+        ],
+      ),
+    );
+    if (res == 'del') {
+      await widget.onDeleteSet(s);
+    } else if (res == 'save') {
+      final p = _parse(w.text, r.text);
+      if (p != null) await widget.onEditSet(s, p.$1, p.$2);
+    }
+  }
+
+  Future<void> _menu(String v) async {
+    if (v != 'remove') return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: panel,
+        title: const Text('Remove exercise?'),
+        content: Text(widget.ex.sets.isEmpty ? widget.ex.name : '${widget.ex.name} and its ${widget.ex.sets.length} sets will be removed from this workout.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Remove', style: TextStyle(color: Color(0xFFE5686B)))),
+        ],
+      ),
+    );
+    if (ok == true) await widget.onDeleteExercise();
   }
 
   @override
   Widget build(BuildContext context) {
     final ex = widget.ex;
     final open = widget.open;
-    final countText = ex.cardio
-        ? '${ex.cardioCount}'
-        : (ex.target != null ? '${ex.sets.length}/${ex.target}' : '${ex.sets.length}');
+    final countText = ex.cardio ? '${ex.cardioCount}' : (ex.target != null ? '${ex.sets.length}/${ex.target}' : '${ex.sets.length}');
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
@@ -187,23 +380,19 @@ class _ExerciseCardState extends State<ExerciseCard> {
               padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
               child: Column(children: [
                 for (int i = 0; i < ex.sets.length; i++)
-                  Container(
-                    padding: const EdgeInsets.symmetric(vertical: 9),
-                    decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0x0FFFFFFF)))),
-                    child: Row(children: [
-                      CircleAvatar(radius: 12, backgroundColor: panel2, child: Text('${i + 1}', style: const TextStyle(fontSize: 11, color: dim, fontWeight: FontWeight.w700))),
-                      const SizedBox(width: 12),
-                      Text('${_fmt(ex.sets[i].kg)} ${widget.unit.toUpperCase()}  ×  ${ex.sets[i].reps} reps', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-                      const Spacer(),
-                      IconButton(
-                        visualDensity: VisualDensity.compact,
-                        icon: const Icon(Icons.close, size: 18, color: dim),
-                        onPressed: () {
-                          ex.sets.removeAt(i);
-                          widget.onChanged();
-                        },
-                      ),
-                    ]),
+                  InkWell(
+                    onTap: widget.busy ? null : () => _edit(ex.sets[i]),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 9),
+                      decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0x0FFFFFFF)))),
+                      child: Row(children: [
+                        CircleAvatar(radius: 12, backgroundColor: panel2, child: Text('${i + 1}', style: const TextStyle(fontSize: 11, color: dim, fontWeight: FontWeight.w700))),
+                        const SizedBox(width: 12),
+                        Text('${_fmt(ex.sets[i].kg)} ${widget.unit.toUpperCase()}  ×  ${ex.sets[i].reps} reps', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                        const Spacer(),
+                        const Icon(Icons.edit_outlined, size: 16, color: dim),
+                      ]),
+                    ),
                   ),
                 const SizedBox(height: 8),
                 Row(children: [
@@ -215,12 +404,21 @@ class _ExerciseCardState extends State<ExerciseCard> {
                     height: 46,
                     width: 56,
                     child: FilledButton(
-                      onPressed: addSet,
+                      onPressed: widget.busy ? null : _add,
                       style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Colors.black, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
                       child: const Icon(Icons.check),
                     ),
                   ),
                 ]),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: PopupMenuButton<String>(
+                    color: panel2,
+                    onSelected: _menu,
+                    icon: const Icon(Icons.more_horiz, color: dim),
+                    itemBuilder: (_) => const [PopupMenuItem(value: 'remove', child: Text('Remove exercise'))],
+                  ),
+                ),
               ]),
             ),
         ]),

@@ -1,0 +1,154 @@
+import 'dart:math';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+dynamic _deep(dynamic v) {
+  if (v is Map) return <String, dynamic>{for (final e in v.entries) '${e.key}': _deep(e.value)};
+  if (v is List) return <dynamic>[for (final x in v) _deep(x)];
+  return v;
+}
+
+final _rnd = Random();
+String newId() => DateTime.now().microsecondsSinceEpoch.toRadixString(36) + _rnd.nextInt(1 << 30).toRadixString(36);
+double roundNice(double v) => (v * 100).round() / 100;
+String isoNow() => '${DateTime.now().toUtc().toIso8601String().substring(0, 23)}Z';
+
+class SaveException implements Exception {
+  SaveException(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
+/// Saves to the SAME Firestore document the web app uses.
+/// Every change is one transaction that reads the newest copy, changes ONE workout, and writes the list back.
+/// It never deletes a workout, never touches the archive, and keeps every field it does not understand.
+class Repo {
+  Repo(this.uid);
+  final String uid;
+
+  DocumentReference<Map<String, dynamic>> get _ref => FirebaseFirestore.instance.collection('users').doc(uid);
+
+  Future<Map<String, dynamic>> _mutate(String sessionId, void Function(Map<String, dynamic> s) fn, {Map<String, dynamic>? create}) {
+    return FirebaseFirestore.instance.runTransaction<Map<String, dynamic>>((tx) async {
+      final snap = await tx.get(_ref);
+      if (!snap.exists) throw SaveException('Account data not found. Nothing was saved.');
+      final data = snap.data() ?? <String, dynamic>{};
+      final raw = data['sessions'];
+      final list = raw is List ? (_deep(raw) as List<dynamic>) : <dynamic>[];
+      final before = list.length;
+      var idx = list.indexWhere((x) => x is Map && '${x['id']}' == sessionId);
+      Map<String, dynamic> s;
+      if (idx >= 0) {
+        s = list[idx] as Map<String, dynamic>;
+      } else if (create != null) {
+        if (list.any((x) => x is Map && x['status'] == 'active')) {
+          throw SaveException('A workout is already in progress. Pull down to refresh.');
+        }
+        s = Map<String, dynamic>.from(create);
+        list.insert(0, s);
+        idx = 0;
+      } else {
+        throw SaveException('That workout was not found. Pull down to refresh.');
+      }
+      fn(s);
+      if (list.length < before) throw SaveException('Safety stop: nothing was saved.');
+      tx.set(_ref, {'sessions': list, 'updatedAt': DateTime.now().millisecondsSinceEpoch}, SetOptions(merge: true));
+      return s;
+    });
+  }
+
+  Map<String, dynamic> _ex(Map<String, dynamic> s, String exId) {
+    final exs = s['exercises'];
+    if (exs is List) {
+      for (final e in exs) {
+        if (e is Map && '${e['id']}' == exId) return e as Map<String, dynamic>;
+      }
+    }
+    throw SaveException('Exercise not found. Pull down to refresh.');
+  }
+
+  List<dynamic> _sets(Map<String, dynamic> ex) {
+    final v = ex['sets'];
+    if (v is List) return v;
+    final l = <dynamic>[];
+    ex['sets'] = l;
+    return l;
+  }
+
+  Future<Map<String, dynamic>> startSession() {
+    final id = newId();
+    return _mutate(id, (s) {}, create: {'id': id, 'name': '', 'date': isoNow(), 'status': 'active', 'exercises': <dynamic>[]});
+  }
+
+  Future<Map<String, dynamic>> renameSession(String sid, String name) => _mutate(sid, (s) => s['name'] = name);
+
+  Future<Map<String, dynamic>> addExercise(String sid, String exId, String name, String muscle) {
+    return _mutate(sid, (s) {
+      final exs = s['exercises'];
+      final l = exs is List ? exs : <dynamic>[];
+      l.add({'id': exId, 'name': name, 'muscle': muscle.isEmpty ? null : muscle, 'sets': <dynamic>[], 'done': false});
+      s['exercises'] = l;
+    });
+  }
+
+  Future<Map<String, dynamic>> deleteExercise(String sid, String exId) {
+    return _mutate(sid, (s) {
+      _ex(s, exId);
+      s['exercises'] = (s['exercises'] as List).where((e) => !(e is Map && '${e['id']}' == exId)).toList();
+    });
+  }
+
+  Future<Map<String, dynamic>> addSet(String sid, String exId, String setId, double kg, int reps) {
+    return _mutate(sid, (s) {
+      _sets(_ex(s, exId)).add({'id': setId, 'weightKg': roundNice(kg), 'reps': reps, 'isPR': false, 'timestamp': isoNow()});
+    });
+  }
+
+  Future<Map<String, dynamic>> editSet(String sid, String exId, String setId, double kg, int reps) {
+    return _mutate(sid, (s) {
+      final l = _sets(_ex(s, exId));
+      for (final x in l) {
+        if (x is Map && '${x['id']}' == setId) {
+          x['weightKg'] = roundNice(kg);
+          x['reps'] = reps;
+          x['isPR'] = false;
+          x.remove('prType');
+          return;
+        }
+      }
+      throw SaveException('Set not found. Pull down to refresh.');
+    });
+  }
+
+  Future<Map<String, dynamic>> deleteSet(String sid, String exId, String setId) {
+    return _mutate(sid, (s) {
+      final ex = _ex(s, exId);
+      ex['sets'] = _sets(ex).where((x) => !(x is Map && '${x['id']}' == setId)).toList();
+    });
+  }
+
+  Future<Map<String, dynamic>> finishSession(String sid) {
+    return _mutate(sid, (s) {
+      final exs = (s['exercises'] is List) ? s['exercises'] as List : <dynamic>[];
+      bool hasWork(dynamic e) {
+        if (e is! Map) return false;
+        if (e['kind'] == 'cardio') return e['cardio'] is List && (e['cardio'] as List).isNotEmpty;
+        return e['sets'] is List && (e['sets'] as List).isNotEmpty;
+      }
+
+      final kept = exs.where(hasWork).toList();
+      if (kept.isEmpty) throw SaveException('Log at least one set before finishing.');
+      if (kept.length != exs.length) {
+        final ids = {for (final e in kept) '${(e as Map)['id']}'};
+        for (final e in kept) {
+          final m = e as Map;
+          if (m['supersetWith'] != null && !ids.contains('${m['supersetWith']}')) m.remove('supersetWith');
+        }
+        s['exercises'] = kept;
+      }
+      s['status'] = 'done';
+      s['finishedAt'] ??= isoNow();
+    });
+  }
+}
