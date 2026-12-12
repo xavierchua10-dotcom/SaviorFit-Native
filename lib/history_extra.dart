@@ -5,6 +5,8 @@ import 'ex_lib.dart';
 import 'ex_pic.dart';
 import 'export.dart';
 import 'models.dart';
+import 'pro.dart';
+import 'receipt.dart';
 import 'repo.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -36,6 +38,8 @@ Future<void> showSessionMenu(
         for (final r in const [
           ['edit', 'Edit session', Icons.edit_outlined],
           ['share', 'Share workout', Icons.ios_share],
+          ['print', 'Print PDF', Icons.print_outlined],
+          ['printpro', 'Print PDF Pro', Icons.workspace_premium_outlined],
           ['repeat', 'Repeat', Icons.repeat],
           ['routine', 'Save as routine', Icons.bookmark_border],
           ['delete', 'Delete session', Icons.delete_outline],
@@ -59,6 +63,16 @@ Future<void> showSessionMenu(
       break;
     case 'share':
       await shareWorkout(data, s);
+      break;
+    case 'print':
+      await printSessionPdf(context, data, s, pro: false);
+      break;
+    case 'printpro':
+      if (!data.isPro) {
+        _say(context, 'Print PDF Pro is a Pro feature. See Profile > Plan.');
+        return;
+      }
+      await printSessionPdf(context, data, s, pro: true);
       break;
     case 'repeat':
       final a = data.active;

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 
 import 'ex_pic.dart';
 import 'models.dart';
@@ -221,6 +222,19 @@ class _ProgressScreenState extends State<ProgressScreen> {
       SizedBox(height: 14),
       Row(children: [
         Expanded(child: Text(page == 0 ? 'Est. 1RM trend' : 'Weight & 1RM bars', style: TextStyle(fontSize: 12, color: dim, fontWeight: FontWeight.w600))),
+        if (last != null)
+          GestureDetector(
+            onTap: () {
+              final dtxt = prev == null ? '' : ' (${last.e1rm >= prev.e1rm ? '+' : '-'}${d((last.e1rm - prev.e1rm).abs())} $unit vs last time)';
+              Share.share('My $name progress: top set ${d(last.top)} $unit, est. 1RM ${d(bestE)} $unit$dtxt. Tracked with SaviorFit Logger.');
+            },
+            child: Container(
+              margin: EdgeInsets.only(right: 8),
+              padding: EdgeInsets.all(7),
+              decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(12), border: Border.all(color: line)),
+              child: Icon(Icons.ios_share, size: 15, color: gold),
+            ),
+          ),
         GestureDetector(
           onTap: () => setState(() => view = (view + 1) % 3),
           child: Container(

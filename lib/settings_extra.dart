@@ -11,6 +11,7 @@ import 'ai.dart';
 import 'export.dart';
 import 'models.dart';
 import 'repo.dart';
+import 'templates_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -379,6 +380,10 @@ class _SetupWizardState extends State<SetupWizard> {
     try {
       if (kv.isNotEmpty) await Repo(widget.uid).setSettings(kv);
       widget.onData(widget.data.copyWith(settingsPatch: kv));
+      final t = _tpl();
+      if (t != null && _canLoad) {
+        await Repo(widget.uid).startWith(t.label, [for (final e in t.exercises) {'name': e.name, 'muscle': e.muscle, 'targetSets': e.sets}], reuseId: widget.data.active?.id);
+      }
       widget.onReload();
       if (mounted) Navigator.pop(context, true);
     } catch (_) {
@@ -453,7 +458,7 @@ class _SetupWizardState extends State<SetupWizard> {
           _card('Intermediate', 'Been at it a while', level == 'intermediate', () => setState(() => level = 'intermediate')),
           _card('Advanced', 'Years of consistent training', level == 'advanced', () => setState(() => level = 'advanced')),
         ]);
-      default:
+      case 3:
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('How many days a week can you train?', style: _h),
           SizedBox(height: 6),
@@ -475,7 +480,53 @@ class _SetupWizardState extends State<SetupWizard> {
           SizedBox(height: 10),
           Center(child: Text('Days per week', style: TextStyle(fontSize: 12, color: faint))),
         ]);
+      default:
+        final t = _tpl();
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Your starting plan', style: _h),
+          SizedBox(height: 6),
+          Text(_canLoad ? 'Picked from your answers. It loads into today\u2019s workout, ready to log.' : 'You already have sets logged today, so your plan is saved but nothing is loaded over it.', style: _s),
+          SizedBox(height: 18),
+          if (t != null)
+            Container(
+              padding: EdgeInsets.all(16),
+              decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: gold.withOpacity(.5))),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(t.label.toUpperCase(), style: TextStyle(fontFamily: 'Oswald', fontSize: 19, fontWeight: FontWeight.w700, letterSpacing: .6, color: gold)),
+                SizedBox(height: 10),
+                for (final e in t.exercises)
+                  Padding(
+                    padding: EdgeInsets.symmetric(vertical: 4),
+                    child: Row(children: [
+                      Expanded(child: Text(e.name, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14))),
+                      if (e.sets != null) Text('${e.sets} sets', style: TextStyle(fontFamily: 'JBMono', fontSize: 11, color: faint)),
+                    ]),
+                  ),
+              ]),
+            ),
+        ]);
     }
+  }
+
+  /// Same pick as the web app: beginners (or unknown) get the machine-based routine, otherwise days a week decides.
+  String get _tplKey {
+    if (level == null || level == 'beginner') return 'beginnerFullBody';
+    final d = days ?? 3;
+    if (d <= 3) return 'fullBodyA';
+    if (d == 4) return 'upper';
+    return 'push';
+  }
+
+  Tpl? _tpl() {
+    for (final t in Templates.all) {
+      if (t.key == _tplKey) return t;
+    }
+    return null;
+  }
+
+  bool get _canLoad {
+    final a = widget.data.active;
+    return _tpl() != null && (a == null || (a.exercises.isEmpty));
   }
 
   TextStyle get _h => TextStyle(fontFamily: 'Oswald', fontSize: 26, fontWeight: FontWeight.w600, color: txt, height: 1.15);
@@ -483,7 +534,7 @@ class _SetupWizardState extends State<SetupWizard> {
 
   @override
   Widget build(BuildContext context) {
-    final last = step == 3;
+    final last = step == 4;
     return Scaffold(
       backgroundColor: bg,
       body: SafeArea(
@@ -491,12 +542,12 @@ class _SetupWizardState extends State<SetupWizard> {
           padding: EdgeInsets.fromLTRB(22, 14, 22, 18),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              Expanded(child: Row(children: [for (int i = 0; i < 4; i++) Expanded(child: Container(height: 4, margin: EdgeInsets.only(right: 6), decoration: BoxDecoration(color: i <= step ? gold : line, borderRadius: BorderRadius.circular(4))))])),
+              Expanded(child: Row(children: [for (int i = 0; i < 5; i++) Expanded(child: Container(height: 4, margin: EdgeInsets.only(right: 6), decoration: BoxDecoration(color: i <= step ? gold : line, borderRadius: BorderRadius.circular(4))))])),
               SizedBox(width: 10),
               TextButton(onPressed: busy ? null : () => Navigator.pop(context, false), child: Text('Skip', style: TextStyle(color: dim))),
             ]),
             SizedBox(height: 6),
-            Text('Step ${step + 1} of 4', style: TextStyle(fontSize: 12, color: faint)),
+            Text('Step ${step + 1} of 5', style: TextStyle(fontSize: 12, color: faint)),
             SizedBox(height: 22),
             Expanded(child: SingleChildScrollView(child: _body())),
             Row(children: [
@@ -507,7 +558,7 @@ class _SetupWizardState extends State<SetupWizard> {
                 child: FilledButton(
                   style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Color(0xFF1A1300), padding: EdgeInsets.symmetric(vertical: 15)),
                   onPressed: busy ? null : (last ? _finish : () => setState(() => step++)),
-                  child: Text(last ? 'Save and start' : 'Next', style: TextStyle(fontFamily: 'Oswald', fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: 1)),
+                  child: Text(last ? (_canLoad ? 'Load this plan' : 'Save') : 'Next', style: TextStyle(fontFamily: 'Oswald', fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: 1)),
                 ),
               ),
             ]),
