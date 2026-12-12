@@ -58,7 +58,7 @@ class SaviorFitApp extends StatelessWidget {
                   return const Scaffold(body: Center(child: CircularProgressIndicator(color: gold)));
                 }
                 final user = snap.data;
-                return user == null ? const LoginScreen() : HomeShell(user: user);
+                return user == null ? LoginScreen() : HomeShell(user: user);
               },
             ),
           );

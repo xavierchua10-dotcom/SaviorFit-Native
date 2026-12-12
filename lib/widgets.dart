@@ -8,16 +8,16 @@ final ink = Color(0xFF1C1500); // dark text on gold, same as the web app
 
 /// The web app's own icons, drawn from the same SVG shapes.
 class Svg extends StatelessWidget {
-  Svg(this.svg, {super.key, this.size = 17, this.color = dim});
+  Svg(this.svg, {super.key, this.size = 17, this.color});
   final String svg;
   final double size;
-  final Color color;
+  final Color? color;
   @override
   Widget build(BuildContext context) => SvgPicture.string(
         svg.replaceAll('currentColor', '#ffffff'),
         width: size,
         height: size,
-        colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+        colorFilter: ColorFilter.mode(color ?? dim, BlendMode.srcIn),
       );
 }
 

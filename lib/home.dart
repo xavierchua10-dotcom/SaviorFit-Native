@@ -65,7 +65,7 @@ _Info _info(List<String> muscles) {
 enum _Kind { rest, repeat, day, routine, tpl, picker }
 
 class _Cand {
-  _Cand(this.kind, {this.routine, this.session, this.dayKey, this.dayName, this.gap = 0, this.buckets = [], this.rest = {}, this.tpl, this.fresh = false, this.info, this.weekday = '', this.stretch = '', this.tomorrow = ''});
+  _Cand(this.kind, {this.routine, this.session, this.dayKey, this.dayName, this.gap = 0, this.buckets = const [], this.rest = const {}, this.tpl, this.fresh = false, this.info, this.weekday = '', this.stretch = '', this.tomorrow = ''});
   final _Kind kind;
   final Routine? routine;
   final WorkoutSession? session;

@@ -365,8 +365,8 @@ class _ChartPainter extends CustomPainter {
   final double f;
   final bool bars;
 
-  void _text(Canvas c, String t, Offset o, {Color col = faint, double sz = 10, bool center = false, bool right = false}) {
-    final tp = TextPainter(text: TextSpan(text: t, style: TextStyle(color: col, fontSize: sz)), textDirection: TextDirection.ltr)..layout();
+  void _text(Canvas c, String t, Offset o, {Color? col, double sz = 10, bool center = false, bool right = false}) {
+    final tp = TextPainter(text: TextSpan(text: t, style: TextStyle(color: col ?? faint, fontSize: sz)), textDirection: TextDirection.ltr)..layout();
     var dx = o.dx;
     if (center) dx -= tp.width / 2;
     if (right) dx -= tp.width;
