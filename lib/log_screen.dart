@@ -1,26 +1,19 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import 'models.dart';
 import 'theme.dart';
 
 class LogScreen extends StatefulWidget {
-  const LogScreen({super.key, required this.user});
-  final User user;
+  const LogScreen({super.key, required this.data, required this.onReload});
+  final UserData data;
+  final VoidCallback onReload;
   @override
   State<LogScreen> createState() => _LogScreenState();
 }
 
 class _LogScreenState extends State<LogScreen> {
-  late Future<UserData> future = loadUserData(widget.user.uid);
   int? openIndex; // all closed at start; only one open at a time
-  List<Exercise>? items;
-
-  void reload() => setState(() {
-        items = null;
-        openIndex = null;
-        future = loadUserData(widget.user.uid);
-      });
+  late List<Exercise> items = (widget.data.active ?? widget.data.lastDone)?.exercises ?? [];
 
   void toggle(int i) => setState(() => openIndex = openIndex == i ? null : i);
 
@@ -38,110 +31,68 @@ class _LogScreenState extends State<LogScreen> {
         ],
       ),
     );
-    if (name == null || name.isEmpty || items == null) return;
+    if (name == null || name.isEmpty) return;
     setState(() {
-      items!.add(Exercise(id: 'new${items!.length}', name: name, muscle: '', target: 3, sets: []));
-      openIndex = items!.length - 1; // the new one opens, the old one closes
+      items.add(Exercise(id: 'new${items.length}', name: name, muscle: '', target: 3, sets: []));
+      openIndex = items.length - 1; // the new one opens, the old one closes
     });
-  }
-
-  String _title(WorkoutSession? s) {
-    if (s == null) return 'LOG';
-    final n = s.name.trim().isEmpty ? (s.active ? "Today's workout" : 'Last workout') : s.name.trim();
-    return n.toUpperCase();
-  }
-
-  String _sub(WorkoutSession? s) {
-    if (s == null) return '';
-    if (s.active) return 'In progress';
-    final d = s.when;
-    return d == null ? 'Last workout (view only)' : 'Last workout · ${d.day}/${d.month}/${d.year} (view only)';
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: FutureBuilder<UserData>(
-          future: future,
-          builder: (context, snap) {
-            if (snap.connectionState != ConnectionState.done) {
-              return const Center(child: CircularProgressIndicator(color: gold));
-            }
-            if (snap.hasError) {
-              return Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    const Text('Could not load your data.', style: TextStyle(fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 8),
-                    Text('${snap.error}', style: const TextStyle(color: dim, fontSize: 12), textAlign: TextAlign.center),
-                    const SizedBox(height: 16),
-                    FilledButton(onPressed: reload, child: const Text('Try again')),
-                    TextButton(onPressed: () => FirebaseAuth.instance.signOut(), child: const Text('Sign out')),
-                  ]),
-                ),
-              );
-            }
-            final data = snap.data!;
-            items ??= data.session?.exercises ?? [];
-            final list = items!;
-            final totalDone = list.fold<int>(0, (a, e) => a + e.sets.length);
-            final totalAll = list.fold<int>(0, (a, e) => a + (e.target ?? e.sets.length));
-            final pct = totalAll == 0 ? 0.0 : (totalDone / totalAll).clamp(0.0, 1.0);
-            return RefreshIndicator(
-              color: gold,
-              onRefresh: () async => reload(),
-              child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(14, 16, 14, 40),
-                children: [
-                  Row(children: [
-                    Expanded(child: Text(_title(data.session), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: 1))),
-                    IconButton(onPressed: () => FirebaseAuth.instance.signOut(), icon: const Icon(Icons.logout, color: dim, size: 20), tooltip: 'Sign out'),
-                  ]),
-                  if (_sub(data.session).isNotEmpty) Text(_sub(data.session), style: const TextStyle(color: dim, fontSize: 12)),
-                  const SizedBox(height: 10),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(9),
-                    child: LinearProgressIndicator(value: pct, minHeight: 5, backgroundColor: panel2, color: gold),
-                  ),
-                  const SizedBox(height: 6),
-                  Text('$totalDone / $totalAll SETS', style: const TextStyle(color: dim, fontSize: 11, letterSpacing: 1)),
-                  const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    decoration: BoxDecoration(color: gold.withOpacity(.08), borderRadius: BorderRadius.circular(10), border: Border.all(color: gold.withOpacity(.3))),
-                    child: const Text('Preview: this shows your real workout, but changes here are not saved yet.', style: TextStyle(fontSize: 12, color: dim)),
-                  ),
-                  const SizedBox(height: 14),
-                  if (data.session == null)
-                    const Padding(padding: EdgeInsets.symmetric(vertical: 30), child: Center(child: Text('No workouts found on this account.', style: TextStyle(color: dim)))),
-                  for (int i = 0; i < list.length; i++)
-                    ExerciseCard(
-                      key: ObjectKey(list[i]),
-                      ex: list[i],
-                      unit: data.unit,
-                      open: openIndex == i,
-                      onToggle: () => toggle(i),
-                      onChanged: () => setState(() {}),
-                    ),
-                  const SizedBox(height: 4),
-                  OutlinedButton(
-                    onPressed: addExercise,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: gold,
-                      side: BorderSide(color: gold.withOpacity(.5)),
-                      minimumSize: const Size.fromHeight(46),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    ),
-                    child: const Text('+ Add exercise', style: TextStyle(fontWeight: FontWeight.w600)),
-                  ),
-                ],
-              ),
-            );
-          },
-        ),
+    final data = widget.data;
+    final session = data.active ?? data.lastDone;
+    final title = session == null ? 'LOG' : (session.name.trim().isEmpty ? (session.active ? "TODAY'S WORKOUT" : 'LAST WORKOUT') : session.name.trim().toUpperCase());
+    final sub = session == null ? '' : (session.active ? 'In progress' : 'Last workout · ${fmtDate(session.when)} (view only)');
+    final totalDone = items.fold<int>(0, (a, e) => a + e.sets.length);
+    final totalAll = items.fold<int>(0, (a, e) => a + (e.target ?? e.sets.length));
+    final pct = totalAll == 0 ? 0.0 : (totalDone / totalAll).clamp(0.0, 1.0);
+    return RefreshIndicator(
+      color: gold,
+      onRefresh: () async => widget.onReload(),
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(14, 16, 14, 130),
+        children: [
+          Text(title, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: 1)),
+          if (sub.isNotEmpty) Text(sub, style: const TextStyle(color: dim, fontSize: 12)),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(9),
+            child: LinearProgressIndicator(value: pct, minHeight: 5, backgroundColor: panel2, color: gold),
+          ),
+          const SizedBox(height: 6),
+          Text('$totalDone / $totalAll SETS', style: const TextStyle(color: dim, fontSize: 11, letterSpacing: 1)),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(color: gold.withOpacity(.08), borderRadius: BorderRadius.circular(10), border: Border.all(color: gold.withOpacity(.3))),
+            child: const Text('Preview: this shows your real workout, but changes here are not saved yet.', style: TextStyle(fontSize: 12, color: dim)),
+          ),
+          const SizedBox(height: 14),
+          if (session == null)
+            const Padding(padding: EdgeInsets.symmetric(vertical: 30), child: Center(child: Text('No workouts found on this account.', style: TextStyle(color: dim)))),
+          for (int i = 0; i < items.length; i++)
+            ExerciseCard(
+              key: ObjectKey(items[i]),
+              ex: items[i],
+              unit: data.unit,
+              open: openIndex == i,
+              onToggle: () => toggle(i),
+              onChanged: () => setState(() {}),
+            ),
+          const SizedBox(height: 4),
+          OutlinedButton(
+            onPressed: addExercise,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: gold,
+              side: BorderSide(color: gold.withOpacity(.5)),
+              minimumSize: const Size.fromHeight(46),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            ),
+            child: const Text('+ Add exercise', style: TextStyle(fontWeight: FontWeight.w600)),
+          ),
+        ],
       ),
     );
   }

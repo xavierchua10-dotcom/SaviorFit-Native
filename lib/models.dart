@@ -3,9 +3,13 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 double _d(dynamic v) => v is num ? v.toDouble() : 0;
 int _i(dynamic v) => v is num ? v.toInt() : 0;
 
+const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+String fmtDate(DateTime? d) => d == null ? '' : '${d.day} ${_months[d.month - 1]} ${d.year}';
+String monthLabel(DateTime d) => '${_months[d.month - 1]} ${d.year}';
+
 class SetEntry {
   SetEntry(this.kg, this.reps);
-  double kg; // always stored in kg, same as the web app
+  double kg; // always kg, same as the web app
   int reps;
 }
 
@@ -34,7 +38,7 @@ class Exercise {
     return Exercise(
       id: '${m['id'] ?? m['name']}',
       name: '${m['name'] ?? 'Exercise'}',
-      muscle: '${m['muscle'] ?? ''}',
+      muscle: m['muscle'] == null ? '' : '${m['muscle']}',
       target: m['targetSets'] is num ? (m['targetSets'] as num).toInt() : null,
       sets: [
         for (final s in rawSets)
@@ -47,53 +51,108 @@ class Exercise {
 }
 
 class WorkoutSession {
-  WorkoutSession({required this.name, required this.when, required this.active, required this.exercises});
+  WorkoutSession({required this.id, required this.name, required this.when, required this.active, required this.exercises});
+  final String id;
   final String name;
   final DateTime? when;
   final bool active;
   final List<Exercise> exercises;
-}
 
-class UserData {
-  UserData({required this.unit, required this.session, required this.tier, required this.sessionCount});
-  final String unit; // 'kg' or 'lb'
-  final WorkoutSession? session;
-  final String tier;
-  final int sessionCount;
-}
+  double get volumeKg => exercises.fold(0.0, (a, e) => a + e.sets.fold(0.0, (b, s) => b + s.kg * s.reps));
+  int get setCount => exercises.fold(0, (a, e) => a + e.sets.length);
+  int get exerciseCount => exercises.where((e) => e.sets.isNotEmpty || e.cardioCount > 0).length;
+  String get title => name.trim().isEmpty ? 'Workout' : name.trim();
 
-/// READ ONLY. This never writes to Firestore, so it cannot change anything the web app saved.
-Future<UserData> loadUserData(String uid) async {
-  final snap = await FirebaseFirestore.instance.collection('users').doc(uid).get();
-  final data = snap.data() ?? <String, dynamic>{};
-  final settings = (data['settings'] is Map) ? data['settings'] as Map : const {};
-  final unit = settings['unit'] == 'lb' ? 'lb' : 'kg';
-  final list = (data['sessions'] is List) ? data['sessions'] as List : const [];
-  Map? active;
-  Map? latestDone;
-  DateTime? latestT;
-  for (final s in list) {
-    if (s is! Map) continue;
-    if (s['status'] == 'active') {
-      active ??= s;
-    } else {
-      final t = DateTime.tryParse('${s['finishedAt'] ?? s['date'] ?? ''}');
-      if (t != null && (latestT == null || t.isAfter(latestT))) {
-        latestT = t;
-        latestDone = s;
-      }
-    }
-  }
-  final pick = active ?? latestDone;
-  WorkoutSession? ws;
-  if (pick != null) {
-    final exs = (pick['exercises'] is List) ? pick['exercises'] as List : const [];
-    ws = WorkoutSession(
-      name: '${pick['name'] ?? ''}',
-      when: DateTime.tryParse('${pick['finishedAt'] ?? pick['date'] ?? ''}')?.toLocal(),
-      active: active != null,
+  static WorkoutSession fromMap(Map m) {
+    final exs = (m['exercises'] is List) ? m['exercises'] as List : const [];
+    return WorkoutSession(
+      id: '${m['id'] ?? ''}',
+      name: m['name'] == null ? '' : '${m['name']}',
+      when: DateTime.tryParse('${m['finishedAt'] ?? m['date'] ?? ''}')?.toLocal(),
+      active: m['status'] == 'active',
       exercises: [for (final e in exs) if (e is Map) Exercise.fromMap(e)],
     );
   }
-  return UserData(unit: unit, session: ws, tier: '${data['tier'] ?? 'basic'}', sessionCount: list.length);
+}
+
+class UserData {
+  UserData({required this.unit, required this.tier, required this.email, required this.sessions});
+  final String unit; // 'kg' or 'lb'
+  final String tier;
+  final String email;
+  final List<WorkoutSession> sessions;
+
+  double get factor => unit == 'lb' ? 2.2046226 : 1.0;
+  String w(double kg) {
+    final v = kg * factor;
+    final r = (v * 10).round() / 10;
+    return r == r.roundToDouble() ? r.toStringAsFixed(0) : r.toString();
+  }
+
+  String vol(double kg) {
+    final r = (kg * factor).round().toString();
+    final b = StringBuffer();
+    for (int i = 0; i < r.length; i++) {
+      if (i > 0 && (r.length - i) % 3 == 0) b.write(',');
+      b.write(r[i]);
+    }
+    return b.toString();
+  }
+
+  WorkoutSession? get active {
+    for (final s in sessions) {
+      if (s.active) return s;
+    }
+    return null;
+  }
+
+  List<WorkoutSession> get done {
+    final l = sessions.where((s) => !s.active).toList();
+    l.sort((a, b) => (b.when ?? DateTime(2000)).compareTo(a.when ?? DateTime(2000)));
+    return l;
+  }
+
+  WorkoutSession? get lastDone => done.isEmpty ? null : done.first;
+}
+
+/// READ ONLY. This never writes to Firestore, so it cannot change anything the web app saved.
+Future<UserData> loadUserData(String uid, String email) async {
+  final db = FirebaseFirestore.instance;
+  final snap = await db.collection('users').doc(uid).get();
+  final data = snap.data() ?? <String, dynamic>{};
+  final settings = (data['settings'] is Map) ? data['settings'] as Map : const {};
+  final all = <Map>[];
+  final seen = <String>{};
+  void take(dynamic list) {
+    if (list is! List) return;
+    for (final s in list) {
+      if (s is! Map) continue;
+      final id = '${s['id'] ?? ''}';
+      if (id.isNotEmpty) {
+        if (seen.contains(id)) continue;
+        seen.add(id);
+      }
+      all.add(s);
+    }
+  }
+
+  take(data['sessions']);
+  final ids = (data['archiveIds'] is List) ? List<String>.from((data['archiveIds'] as List).map((e) => '$e')) : <String>[];
+  final chunks = await Future.wait(ids.map((k) async {
+    try {
+      final c = await db.collection('users').doc(uid).collection('archive').doc(k).get();
+      return c.data();
+    } catch (_) {
+      return null;
+    }
+  }));
+  for (final c in chunks) {
+    if (c != null) take(c['sessions']);
+  }
+  return UserData(
+    unit: settings['unit'] == 'lb' ? 'lb' : 'kg',
+    tier: '${data['tier'] ?? 'basic'}',
+    email: email,
+    sessions: [for (final m in all) WorkoutSession.fromMap(m)],
+  );
 }

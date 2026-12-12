@@ -2,8 +2,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
-import 'log_screen.dart';
 import 'login_screen.dart';
+import 'shell.dart';
 import 'theme.dart';
 
 Future<void> main() async {
@@ -39,7 +39,7 @@ class SaviorFitApp extends StatelessWidget {
               return const Scaffold(body: Center(child: CircularProgressIndicator(color: gold)));
             }
             final user = snap.data;
-            return user == null ? const LoginScreen() : LogScreen(user: user);
+            return user == null ? const LoginScreen() : HomeShell(user: user);
           },
         ),
       );
