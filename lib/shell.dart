@@ -19,6 +19,7 @@ import 'push.dart';
 import 'settings_extra.dart';
 import 'tour.dart';
 import 'rest_timer.dart';
+import 'rest_bubble.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -217,7 +218,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                   ),
                 ),
                 if (SeasonCtl.active && !Pal.light) SnowOverlay(),
-                Positioned(left: 12, right: 12, bottom: 86 + MediaQuery.of(context).padding.bottom, child: RestPill(timer: timer)),
+                Positioned.fill(child: RestBubble(timer: timer, topInset: 70 + MediaQuery.of(context).padding.top, bottomInset: 96 + MediaQuery.of(context).padding.bottom)),
                 Positioned(
                   left: 12,
                   right: 12,

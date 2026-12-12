@@ -78,23 +78,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
       ),
       SizedBox(width: 8),
       GestureDetector(
-        onTap: () async {
-          final r = await pickHistoryRange(context, range);
-          if (r != null) setState(() {
-            range = DateTimeRange(start: DateTime(r.start.year, r.start.month, r.start.day), end: DateTime(r.end.year, r.end.month, r.end.day));
-            cal = false;
-          });
-        },
-        child: Container(
-          width: 46,
-          height: 48,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: range != null ? gold : line)),
-          child: Icon(Icons.date_range_outlined, size: 20, color: range != null ? gold : dim),
-        ),
-      ),
-      SizedBox(width: 8),
-      GestureDetector(
         onTap: () => setState(() => cal = !cal),
         child: Container(
           width: 46,
@@ -151,44 +134,27 @@ class _HistoryScreenState extends State<HistoryScreen> {
         final named = k == thisK || k == lastK;
         final range = '${_short(mon)} – ${_short(sun)}';
         final isOpen = q.isNotEmpty || (open[k] ?? i == 0);
-        children.add(Container(
-          margin: EdgeInsets.only(bottom: 10),
-          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: isOpen ? gold.withOpacity(.40) : line)),
-          clipBehavior: Clip.antiAlias,
-          child: Column(children: [
-            InkWell(
-              onTap: q.isNotEmpty ? null : () => setState(() => open[k] = !isOpen),
-              child: Container(
-                padding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                decoration: BoxDecoration(gradient: isOpen ? LinearGradient(stops: [0, .7], colors: [gold.withOpacity(.14), gold.withOpacity(0)]) : null),
-                child: Row(children: [
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text((k == thisK ? 'This week' : (k == lastK ? 'Last week' : range)).toUpperCase(), style: TextStyle(fontFamily: _oswald, fontSize: 19, fontWeight: FontWeight.w700, letterSpacing: 1.1, color: txt, height: 1)),
-                      if (named) ...[SizedBox(height: 5), Text(range, style: TextStyle(fontFamily: 'JBMono', fontSize: 11, letterSpacing: .4, color: faint, height: 1))],
-                    ]),
-                  ),
-                  Container(
-                    padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: BoxDecoration(color: txt.withOpacity(.07), borderRadius: BorderRadius.circular(99), border: Border.all(color: txt.withOpacity(.10))),
-                    child: Text('${weeks[k]!.length} session${weeks[k]!.length == 1 ? '' : 's'}', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: .4, color: dim, height: 1)),
-                  ),
-                  SizedBox(width: 10),
-                  AnimatedRotation(turns: isOpen ? .5 : 0, duration: Duration(milliseconds: 200), child: Svg(svgCaret, size: 20, color: gold)),
-                ]),
-              ),
+        children.add(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          InkWell(
+            onTap: q.isNotEmpty ? null : () => setState(() => open[k] = !isOpen),
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(2, 14, 2, 10),
+              child: Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text((k == thisK ? 'This week' : (k == lastK ? 'Last week' : range)).toUpperCase(), style: TextStyle(fontFamily: _oswald, fontSize: 19, fontWeight: FontWeight.w700, letterSpacing: 1.1, color: txt, height: 1)),
+                    if (named) ...[SizedBox(height: 5), Text(range, style: TextStyle(fontFamily: 'JBMono', fontSize: 11, letterSpacing: .4, color: faint, height: 1))],
+                  ]),
+                ),
+                Text('${weeks[k]!.length} session${weeks[k]!.length == 1 ? '' : 's'}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: dim, height: 1)),
+                SizedBox(width: 10),
+                AnimatedRotation(turns: isOpen ? .5 : 0, duration: Duration(milliseconds: 200), child: Svg(svgCaret, size: 20, color: gold)),
+              ]),
             ),
-            if (isOpen)
-              Container(
-                width: double.infinity,
-                padding: EdgeInsets.fromLTRB(14, 0, 14, 12),
-                decoration: BoxDecoration(border: Border(top: BorderSide(color: line))),
-                child: Column(children: [
-                  for (final s in weeks[k]!) Padding(padding: EdgeInsets.only(top: 10), child: SessionTile(data: data, s: s, flat: true, uid: widget.uid, onReload: widget.onReload, onGoLog: widget.onGoLog)),
-                ]),
-              ),
-          ]),
-        ));
+          ),
+          if (isOpen)
+            for (final s in weeks[k]!) Padding(padding: EdgeInsets.only(bottom: 10), child: SessionTile(data: data, s: s, flat: true, uid: widget.uid, onReload: widget.onReload, onGoLog: widget.onGoLog)),
+        ]));
       }
     }
     return ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, 130), children: children);
@@ -292,9 +258,9 @@ class SessionTile extends StatelessWidget {
     }
     return Container(
       margin: EdgeInsets.only(bottom: flat ? 0 : 10),
-      decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
+      decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(20)),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SessionDetail(data: data, s: s, uid: uid, onReload: onReload, onGoLog: onGoLog))),
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: 14, vertical: 13),
