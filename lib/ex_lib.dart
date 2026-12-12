@@ -17,7 +17,8 @@ class LibEx {
 
 /// Cardio machines and activities. Same list as the web app. incline: shows an incline box. dist: shows a distance box.
 class CardioInfo {
-  const CardioInfo(this.name, this.equipment, {this.incline = false, this.dist = true});
+  const CardioInfo(this.name, this.equipment, {this.incline = false, this.dist = true, this.met = 6});
+  final double met;
   final String name;
   final String equipment;
   final bool incline;
@@ -25,15 +26,15 @@ class CardioInfo {
 }
 
 const cardioLibrary = [
-  CardioInfo('Treadmill', 'Machine', incline: true),
-  CardioInfo('Stationary Bike', 'Machine'),
-  CardioInfo('Rowing Machine', 'Machine'),
-  CardioInfo('Elliptical', 'Machine'),
-  CardioInfo('Stair Climber', 'Machine', dist: false),
-  CardioInfo('Running (Outdoor)', 'Outdoor'),
-  CardioInfo('Walking', 'Outdoor'),
-  CardioInfo('Jump Rope', 'Bodyweight', dist: false),
-  CardioInfo('Battle Ropes', 'Rope', dist: false),
+  CardioInfo('Treadmill', 'Machine', met: 8, incline: true),
+  CardioInfo('Stationary Bike', 'Machine', met: 7),
+  CardioInfo('Rowing Machine', 'Machine', met: 7),
+  CardioInfo('Elliptical', 'Machine', met: 5),
+  CardioInfo('Stair Climber', 'Machine', met: 8, dist: false),
+  CardioInfo('Running (Outdoor)', 'Outdoor', met: 9.8),
+  CardioInfo('Walking', 'Outdoor', met: 3.5),
+  CardioInfo('Jump Rope', 'Bodyweight', met: 11, dist: false),
+  CardioInfo('Battle Ropes', 'Rope', met: 10, dist: false),
 ];
 
 CardioInfo? cardioInfoFor(String name) {

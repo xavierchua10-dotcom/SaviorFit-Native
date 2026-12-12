@@ -19,6 +19,7 @@ import 'push.dart';
 import 'settings_extra.dart';
 import 'tour.dart';
 import 'rest_timer.dart';
+import 'safety.dart';
 import 'rest_bubble.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -95,6 +96,8 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
     }
   }
 
+  bool _safetyChecked = false;
+
   Future<void> reload() async {
     if (data == null) setState(() => loading = true);
     try {
@@ -105,6 +108,10 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
         error = null;
         loading = false;
       });
+      if (!d.isGuest && !_safetyChecked) {
+        _safetyChecked = true;
+        Safety.maybeDaily(widget.user.uid, d.rawSettings['autoSafetyCopy'] != false);
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {

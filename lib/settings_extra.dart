@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -11,6 +12,7 @@ import 'ai.dart';
 import 'export.dart';
 import 'models.dart';
 import 'repo.dart';
+import 'safety.dart';
 import 'templates_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -36,37 +38,126 @@ class BackupScreen extends StatefulWidget {
 
 class _BackupScreenState extends State<BackupScreen> {
   bool busy = false;
+  String view = 'hub'; // hub | copies | export
   String range = '30d';
+  String fmt = 'file';
+  DateTime from = DateTime.now().subtract(Duration(days: 29));
+  DateTime to = DateTime.now();
+  List<SafetyCopy>? copies;
+  late bool auto;
 
-  Future<void> _export() async {
+  @override
+  void initState() {
+    super.initState();
+    auto = widget.data.rawSettings['autoSafetyCopy'] != false;
+    _loadCopies();
+  }
+
+  Future<void> _loadCopies() async {
+    final l = await Safety.list(widget.uid);
+    if (mounted) setState(() => copies = l);
+  }
+
+  static const _dm = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  String _when(int ts) {
+    final d = DateTime.fromMillisecondsSinceEpoch(ts), n = DateTime.now();
+    final k = _ymd(d);
+    final day = k == _ymd(n) ? 'Today' : (k == _ymd(n.subtract(Duration(days: 1))) ? 'Yesterday' : '${d.day} ${_dm[d.month - 1]} ${d.year}');
+    final h = d.hour % 12 == 0 ? 12 : d.hour % 12;
+    return '$day · $h:${d.minute.toString().padLeft(2, '0')} ${d.hour >= 12 ? 'PM' : 'AM'}';
+  }
+
+  void _setRange(String r) {
+    final n = DateTime.now();
+    setState(() {
+      range = r;
+      to = n;
+      if (r == '7d') from = n.subtract(Duration(days: 6));
+      else if (r == '3m') from = n.subtract(Duration(days: 89));
+      else if (r == 'all') {
+        DateTime? e;
+        for (final s in widget.data.done) {
+          final t = s.when;
+          if (t != null && (e == null || t.isBefore(e))) e = t;
+        }
+        from = e ?? n;
+      } else from = n.subtract(Duration(days: 29));
+    });
+  }
+
+  Future<void> _pickDate(bool isFrom) async {
+    final r = await showDatePicker(context: context, initialDate: isFrom ? from : to, firstDate: DateTime(2015), lastDate: DateTime.now().add(Duration(days: 1)));
+    if (r != null) setState(() {
+      if (isFrom) from = r; else to = r;
+      range = 'custom';
+    });
+  }
+
+  Future<({List<Map<String, dynamic>> list, Map<String, dynamic> payload, String text})> _build() async {
+    final raw = await Repo(widget.uid).fetchRaw();
+    final a = DateTime(from.year, from.month, from.day);
+    final b = DateTime(to.year, to.month, to.day, 23, 59, 59, 999);
+    final list = <Map<String, dynamic>>[];
+    for (final s in raw.sessions) {
+      if (s['status'] != 'done') continue;
+      final t = DateTime.tryParse('${s['finishedAt'] ?? s['date'] ?? ''}')?.toLocal();
+      if (t == null || t.isBefore(a) || t.isAfter(b)) continue;
+      list.add(s);
+    }
+    list.sort((x, y) => '${x['finishedAt'] ?? x['date']}'.compareTo('${y['finishedAt'] ?? y['date']}'));
+    final u = widget.data.unit;
+    String w(num kg) => widget.data.w(kg.toDouble());
+    final lines = <String>[];
+    for (final x in list) {
+      final t = DateTime.tryParse('${x['finishedAt'] ?? x['date']}')?.toLocal();
+      lines.add('${x['name'] ?? 'Untitled session'} — ${t == null ? '' : _ymd(t)}');
+      for (final e in (x['exercises'] is List ? x['exercises'] as List : const [])) {
+        if (e is! Map) continue;
+        if (e['kind'] == 'cardio') {
+          var sec = 0;
+          for (final c in (e['cardio'] is List ? e['cardio'] as List : const [])) {
+            if (c is Map && c['durationSec'] is num) sec += (c['durationSec'] as num).toInt();
+          }
+          if (sec > 0) lines.add('  ${e['name']}: ${(sec / 60).round()} min');
+          continue;
+        }
+        String fs(dynamic st) => '${w((st['weightKg'] as num?) ?? 0)}$u×${st['reps']}';
+        final parts = <String>[];
+        final wu = e['warmups'] is List ? e['warmups'] as List : const [];
+        final ss = e['sets'] is List ? e['sets'] as List : const [];
+        if (wu.isNotEmpty) parts.add('warm-up ${wu.map(fs).join(', ')}');
+        if (ss.isNotEmpty) parts.add(ss.map(fs).join(', '));
+        if (parts.isNotEmpty) lines.add('  ${e['name']}: ${parts.join(' | ')}');
+      }
+      lines.add('');
+    }
+    final payload = {
+      'app': 'SaviorFit Logger',
+      'kind': 'workouts',
+      'partial': true,
+      'exportedAt': DateTime.now().toUtc().toIso8601String(),
+      'range': {'from': _ymd(from), 'to': _ymd(to)},
+      'sessions': list,
+      'routines': raw.routines,
+    };
+    return (list: list, payload: payload, text: lines.join('\n').trim());
+  }
+
+  Future<void> _export(bool copy) async {
     setState(() => busy = true);
     try {
-      final raw = await Repo(widget.uid).fetchRaw();
-      final now = DateTime.now();
-      DateTime? from;
-      if (range == '7d') from = now.subtract(Duration(days: 6));
-      if (range == '30d') from = now.subtract(Duration(days: 29));
-      if (range == '3m') from = now.subtract(Duration(days: 89));
-      final list = <Map<String, dynamic>>[];
-      for (final s in raw.sessions) {
-        if (s['status'] != 'done') continue;
-        final t = DateTime.tryParse('${s['finishedAt'] ?? s['date'] ?? ''}');
-        if (from != null && (t == null || t.isBefore(from))) continue;
-        list.add(s);
-      }
-      if (list.isEmpty) {
+      final r = await _build();
+      if (r.list.isEmpty) {
         _snack(context, 'No finished workouts in that range.');
       } else {
-        final payload = {
-          'app': 'SaviorFit Logger',
-          'kind': 'workouts',
-          'partial': range != 'all',
-          'exportedAt': DateTime.now().toUtc().toIso8601String(),
-          'sessions': list,
-          'routines': raw.routines,
-        };
-        final name = 'saviorfit-workouts-${_ymd(now)}.json';
-        await Share.shareXFiles([XFile.fromData(Uint8List.fromList(utf8.encode(const JsonEncoder.withIndent('  ').convert(payload))), mimeType: 'application/json', name: name)], fileNameOverrides: [name]);
+        final text = fmt == 'text' ? r.text : const JsonEncoder.withIndent('  ').convert(r.payload);
+        if (copy) {
+          await Clipboard.setData(ClipboardData(text: text));
+          _snack(context, '${r.list.length} workout${r.list.length == 1 ? '' : 's'} copied');
+        } else {
+          final name = 'saviorfit-workouts-${_ymd(DateTime.now())}.${fmt == 'text' ? 'txt' : 'json'}';
+          await Share.shareXFiles([XFile.fromData(Uint8List.fromList(utf8.encode(text)), mimeType: fmt == 'text' ? 'text/plain' : 'application/json', name: name)], fileNameOverrides: [name]);
+        }
       }
     } catch (_) {
       _snack(context, 'Could not export. Check your internet.');
@@ -74,7 +165,40 @@ class _BackupScreenState extends State<BackupScreen> {
     if (mounted) setState(() => busy = false);
   }
 
-  Future<void> _restore() async {
+  Future<void> _now() async {
+    setState(() => busy = true);
+    final r = await Safety.take(widget.uid, 'manual');
+    await _loadCopies();
+    if (mounted) {
+      setState(() => busy = false);
+      _snack(context, r == null ? 'Your latest safety copy is already up to date.' : 'Safety copy saved on this phone.');
+    }
+  }
+
+  Future<void> _restoreCopy(SafetyCopy c) async {
+    setState(() => busy = true);
+    try {
+      await Safety.take(widget.uid, 'before-restore');
+      final b = await Safety.body(widget.uid, c);
+      if (b == null) {
+        _snack(context, 'That copy could not be read.');
+      } else {
+        final res = await Repo(widget.uid).restoreMissing(b.sessions, b.routines);
+        if (res.sessions == 0 && res.routines == 0) {
+          _snack(context, 'Nothing to add. Everything in that copy is already here.');
+        } else {
+          _snack(context, 'Added back ${res.sessions} workout${res.sessions == 1 ? '' : 's'}${res.routines > 0 ? ' and ${res.routines} routine${res.routines == 1 ? '' : 's'}' : ''}.');
+          widget.onReload();
+        }
+      }
+      await _loadCopies();
+    } catch (_) {
+      _snack(context, 'Could not restore. Check your internet and try again.');
+    }
+    if (mounted) setState(() => busy = false);
+  }
+
+  Future<void> _restoreFile() async {
     try {
       final r = await FilePicker.platform.pickFiles(type: FileType.any, withData: true);
       if (r == null || r.files.isEmpty) return;
@@ -102,6 +226,7 @@ class _BackupScreenState extends State<BackupScreen> {
         return;
       }
       setState(() => busy = true);
+      await Safety.take(widget.uid, 'before-restore');
       final res = await Repo(widget.uid).restoreMissing(ss, rr);
       if (res.sessions == 0 && res.routines == 0) {
         _snack(context, 'Nothing to add. Everything in that file is already here.');
@@ -109,6 +234,7 @@ class _BackupScreenState extends State<BackupScreen> {
         _snack(context, 'Added back ${res.sessions} workout${res.sessions == 1 ? '' : 's'}${res.routines > 0 ? ' and ${res.routines} routine${res.routines == 1 ? '' : 's'}' : ''}.');
         widget.onReload();
       }
+      await _loadCopies();
     } catch (_) {
       _snack(context, 'Could not restore. Check your internet and try again.');
     }
@@ -124,54 +250,187 @@ class _BackupScreenState extends State<BackupScreen> {
           backgroundColor: panel2,
           labelStyle: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: range == v ? Color(0xFF1A1300) : dim),
           side: BorderSide(color: line),
-          onSelected: (_) => setState(() => range = v),
+          onSelected: (_) => _setRange(v),
         ),
       );
 
-  @override
-  Widget build(BuildContext context) {
-    final d = widget.data;
-    final n = d.done.length;
-    return Scaffold(
-      backgroundColor: bg,
-      appBar: AppBar(backgroundColor: bg, elevation: 0, title: Text('BACKUP & RESTORE', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600))),
-      body: ListView(padding: EdgeInsets.fromLTRB(16, 6, 16, 30), children: [
-        Container(
-          padding: EdgeInsets.all(14),
-          decoration: BoxDecoration(color: ok.withOpacity(.1), borderRadius: BorderRadius.circular(16), border: Border.all(color: ok.withOpacity(.4))),
-          child: Row(children: [
-            Icon(Icons.shield_outlined, color: ok),
-            SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Your workouts are protected', style: TextStyle(fontWeight: FontWeight.w700, color: txt)),
-                SizedBox(height: 2),
-                Text('$n finished workout${n == 1 ? '' : 's'} are saved in your account, so they follow you to any phone.', style: TextStyle(fontSize: 12, color: dim, height: 1.35)),
-              ]),
-            ),
+  Widget _status() {
+    final c = copies;
+    final n = widget.data.done.length;
+    final good = c != null && c.isNotEmpty;
+    final col = good ? ok : gold;
+    return Container(
+      padding: EdgeInsets.all(14),
+      decoration: BoxDecoration(color: col.withOpacity(.1), borderRadius: BorderRadius.circular(16), border: Border.all(color: col.withOpacity(.4))),
+      child: Row(children: [
+        Icon(good ? Icons.shield_outlined : Icons.warning_amber_rounded, color: col),
+        SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(c == null ? 'Checking your safety copies…' : (good ? 'Your workouts are protected' : 'No safety copy yet'), style: TextStyle(fontWeight: FontWeight.w700, color: txt)),
+            SizedBox(height: 2),
+            Text(c == null ? ' ' : (good ? '$n workout${n == 1 ? '' : 's'} · Last safety copy ${_when(c.first.ts).toLowerCase()}' : 'Make one now. It takes a second.'), style: TextStyle(fontSize: 12, color: dim, height: 1.35)),
           ]),
         ),
-        SectionTitle('Export workouts', top: 18),
-        Padding(
-          padding: EdgeInsets.only(bottom: 10),
-          child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [_chip('7d', '7 days'), _chip('30d', '30 days'), _chip('3m', '3 months'), _chip('all', 'All')])),
-        ),
+        if (c != null && c.isEmpty) SrAction('Make one', onTap: busy ? null : _now),
+      ]),
+    );
+  }
+
+  List<Widget> _hub() => [
+        _status(),
+        SizedBox(height: 14),
         SettingsGroup(rows: [
-          SettingsRow(label: 'Backup file', sub: 'A file you can keep or send to yourself. Finished workouts and routines.', trailing: SrAction(busy ? '…' : 'Export', onTap: busy ? null : _export)),
+          SettingsRow(label: 'Safety copies', sub: '${copies?.length ?? 0} saved on this phone · restore with one tap', trailing: SrAction('Open', onTap: () => setState(() => view = 'copies'))),
+          SettingsRow(label: 'Export workouts', sub: 'Finished workouts only · pick the dates', trailing: SrAction('Open', onTap: () => setState(() => view = 'export'))),
+          SettingsRow(label: 'Restore from file', sub: 'Adds back anything missing, never deletes', trailing: SrAction(busy ? '…' : 'Choose', onTap: busy ? null : _restoreFile)),
           SettingsRow(
-            label: 'Spreadsheet (CSV)',
-            sub: 'Every finished workout, for Excel or Sheets',
-            trailing: SrAction('Export', onTap: busy ? null : () async {
-              final okk = await exportCsv(d);
-              if (!okk) _snack(context, 'No finished workouts to export.');
+            label: 'Auto safety copy',
+            sub: 'Once a day, and before a restore or erase that changes your history',
+            trailing: Seg(options: ['ON', 'OFF'], selected: auto ? 0 : 1, onChanged: (i) async {
+              setState(() => auto = i == 0);
+              try {
+                await Repo(widget.uid).setSetting('autoSafetyCopy', i == 0);
+              } catch (_) {}
             }),
           ),
         ]),
-        SectionTitle('Restore', top: 4),
+      ];
+
+  List<Widget> _copies() {
+    final c = copies;
+    final have = {for (final s in widget.data.done) s.id};
+    return [
+      Container(
+        padding: EdgeInsets.all(14),
+        decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(14)),
+        child: Text.rich(TextSpan(children: [
+          TextSpan(text: 'Restoring never deletes. ', style: TextStyle(fontWeight: FontWeight.w700, color: txt)),
+          TextSpan(text: 'It only adds back workouts this phone is missing. Anything newer stays.'),
+        ]), style: TextStyle(fontSize: 12.5, color: dim, height: 1.4)),
+      ),
+      SizedBox(height: 12),
+      SizedBox(
+        width: double.infinity,
+        child: OutlinedButton(
+          onPressed: busy ? null : _now,
+          style: OutlinedButton.styleFrom(minimumSize: Size.fromHeight(46), side: BorderSide(color: gold.withOpacity(.6)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+          child: Text(busy ? '…' : 'Make a safety copy now', style: TextStyle(color: gold, fontWeight: FontWeight.w700)),
+        ),
+      ),
+      SizedBox(height: 12),
+      if (c == null) Padding(padding: EdgeInsets.all(20), child: Center(child: Text('Loading…', style: TextStyle(color: faint))))
+      else if (c.isEmpty) Padding(padding: EdgeInsets.all(20), child: Center(child: Text('No safety copies yet.', style: TextStyle(color: faint))))
+      else ...[
         SettingsGroup(rows: [
-          SettingsRow(label: 'Restore from file', sub: 'Adds back anything missing. Never deletes and never changes what is already here.', trailing: SrAction(busy ? '…' : 'Choose file', onTap: busy ? null : _restore)),
+          for (int i = 0; i < c.length; i++)
+            () {
+              final missing = c[i].ids.where((id) => !have.contains(id)).length;
+              return SettingsRow(
+                label: _when(c[i].ts),
+                sub: '${c[i].count} workout${c[i].count == 1 ? '' : 's'} · ${c[i].kindLabel}${i == 0 ? ' · latest' : ''}${missing > 0 ? ' · $missing not on this phone' : ''}',
+                trailing: missing > 0 ? SrAction('Restore', onTap: busy ? null : () => _restoreCopy(c[i])) : Text('Up to date', style: TextStyle(fontSize: 12, color: faint)),
+              );
+            }(),
         ]),
-      ]),
+        Padding(padding: EdgeInsets.only(top: 10), child: Center(child: Text('Kept for your ${Safety.keep} most recent copies, on this phone only.', style: TextStyle(fontSize: 11.5, color: faint)))),
+      ],
+    ];
+  }
+
+  List<Widget> _export() => [
+        SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [_chip('7d', '7 days'), _chip('30d', '30 days'), _chip('3m', '3 months'), _chip('all', 'All')])),
+        SizedBox(height: 12),
+        Row(children: [
+          for (final isFrom in [true, false]) ...[
+            if (!isFrom) SizedBox(width: 10),
+            Expanded(
+              child: GestureDetector(
+                onTap: () => _pickDate(isFrom),
+                child: Container(
+                  padding: EdgeInsets.fromLTRB(12, 9, 12, 9),
+                  decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(12), border: Border.all(color: line)),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(isFrom ? 'FROM' : 'TO', style: TextStyle(fontFamily: 'JBMono', fontSize: 9.5, letterSpacing: 1.2, color: faint, fontWeight: FontWeight.w700)),
+                    SizedBox(height: 3),
+                    Text(_ymd(isFrom ? from : to), style: TextStyle(fontWeight: FontWeight.w600)),
+                  ]),
+                ),
+              ),
+            ),
+          ],
+        ]),
+        SectionTitle('Format', top: 16),
+        for (final o in [('file', 'Backup file', 'Can be restored into the app later'), ('text', 'Readable text', 'To read, or paste into a chat')])
+          GestureDetector(
+            onTap: () => setState(() => fmt = o.$1),
+            child: Container(
+              margin: EdgeInsets.only(bottom: 8),
+              padding: EdgeInsets.all(13),
+              decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(14), border: Border.all(color: fmt == o.$1 ? gold : line)),
+              child: Row(children: [
+                Container(width: 18, height: 18, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: fmt == o.$1 ? gold : faint, width: 2)), child: fmt == o.$1 ? Center(child: Container(width: 8, height: 8, decoration: BoxDecoration(shape: BoxShape.circle, color: gold))) : null),
+                SizedBox(width: 12),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(o.$2, style: TextStyle(fontWeight: FontWeight.w700)), Text(o.$3, style: TextStyle(fontSize: 12, color: faint))])),
+              ]),
+            ),
+          ),
+        SizedBox(height: 8),
+        Row(children: [
+          Expanded(
+            child: OutlinedButton(
+              onPressed: busy ? null : () => _export(true),
+              style: OutlinedButton.styleFrom(minimumSize: Size.fromHeight(46), side: BorderSide(color: line), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+              child: Text('Copy', style: TextStyle(color: txt, fontWeight: FontWeight.w700)),
+            ),
+          ),
+          SizedBox(width: 10),
+          Expanded(
+            flex: 2,
+            child: FilledButton(
+              onPressed: busy ? null : () => _export(false),
+              style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Color(0xFF1A1300), minimumSize: Size.fromHeight(46), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+              child: Text(busy ? '…' : 'Save / Share', style: TextStyle(fontWeight: FontWeight.w800)),
+            ),
+          ),
+        ]),
+        SizedBox(height: 14),
+        Center(
+          child: Text.rich(TextSpan(children: [
+            TextSpan(text: 'Only finished workouts are included. Need a spreadsheet? '),
+            WidgetSpan(
+              alignment: PlaceholderAlignment.baseline,
+              baseline: TextBaseline.alphabetic,
+              child: GestureDetector(
+                onTap: busy ? null : () async {
+                  final okk = await exportCsv(widget.data);
+                  if (!okk) _snack(context, 'No finished workouts to export.');
+                },
+                child: Text('Export as CSV', style: TextStyle(fontSize: 11.5, color: gold, fontWeight: FontWeight.w700)),
+              ),
+            ),
+          ]), textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: faint)),
+        ),
+      ];
+
+  @override
+  Widget build(BuildContext context) {
+    final title = view == 'copies' ? 'SAFETY COPIES' : (view == 'export' ? 'EXPORT WORKOUTS' : 'BACKUP & RESTORE');
+    return PopScope(
+      canPop: view == 'hub',
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(() => view = 'hub');
+      },
+      child: Scaffold(
+        backgroundColor: bg,
+        appBar: AppBar(
+          backgroundColor: bg,
+          elevation: 0,
+          leading: view == 'hub' ? null : IconButton(icon: Icon(Icons.arrow_back), onPressed: () => setState(() => view = 'hub')),
+          title: Text(title, style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600)),
+        ),
+        body: ListView(padding: EdgeInsets.fromLTRB(16, 6, 16, 30), children: view == 'copies' ? _copies() : (view == 'export' ? _export() : _hub())),
+      ),
     );
   }
 }
@@ -200,6 +459,7 @@ Future<void> eraseAllData(BuildContext context, String uid, VoidCallback onReloa
   );
   if (go != true || !context.mounted) return;
   try {
+    await Safety.take(uid, 'before-erase');
     await Repo(uid).eraseAll();
     _snack(context, 'All data erased.');
     onReload();

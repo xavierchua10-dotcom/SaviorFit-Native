@@ -635,6 +635,7 @@ class _LogScreenState extends State<LogScreen> {
             if (ok) Brief.log('Unlinked superset: "${ex.name}"');
           },
           tryText: tryLine(data, ex, data.lastBestFor(ex.name)),
+          lastCardio: ex.cardio ? _lastCardio(data, ex) : null,
           firstTime: ex.sets.isEmpty && data.rawSettings['experienceLevel'] != 'intermediate' && data.rawSettings['experienceLevel'] != 'advanced' && data.prevSetsFor(ex.name).isEmpty,
           onToggleWarm: (set) async {
             final ok = await run(() => repo.toggleWarm(s.id, ex.id, set.id));
@@ -754,9 +755,11 @@ class ExerciseCard extends StatefulWidget {
     this.onUnlink,
     this.onToggleWarm,
     this.tryText,
+    this.lastCardio,
     this.firstTime = false,
   });
   final String? tryText;
+  final CardioEntry? lastCardio;
   final bool firstTime;
   final ({String letter, int role, Exercise partner})? ss;
   final VoidCallback? onJump, onChange, onLink, onUnlink;
@@ -953,6 +956,44 @@ class _ExerciseCardState extends State<ExerciseCard> {
     return bits.join(' · ');
   }
 
+  double? _pace(int sec, double? km) {
+    if (km == null || km <= 0 || sec <= 0) return null;
+    return sec / (widget.distUnit == 'mi' ? km * 0.621371 : km);
+  }
+
+  Widget _derived(Exercise ex, CardioInfo? info) {
+    final sec = (int.tryParse(cMin.text.trim()) ?? 0) * 60 + (int.tryParse(cSec.text.trim()) ?? 0);
+    final dv = double.tryParse(cDist.text.trim().replaceAll(',', '.'));
+    final bits = <InlineSpan>[];
+    TextSpan b(String t) => TextSpan(text: t, style: TextStyle(fontWeight: FontWeight.w700, color: txt));
+    if (sec > 0 && dv != null && dv > 0) bits.add(TextSpan(children: [TextSpan(text: 'Pace '), b('${_clock((sec / dv).round())} /${widget.distUnit}'), TextSpan(text: '    ')]));
+    final bw = Eff.bw;
+    if (sec > 0 && info != null && bw > 0) bits.add(TextSpan(children: [TextSpan(text: '~'), b('${(info.met * bw * sec / 3600).round()}'), TextSpan(text: ' kcal    ')]));
+    final last = widget.lastCardio;
+    if (dv != null && dv > 0 && last != null && (last.km ?? 0) > 0) {
+      final lastD = widget.distUnit == 'mi' ? last.km! * 0.621371 : last.km!;
+      final diff = dv - lastD;
+      if (diff.abs() >= .005) bits.add(TextSpan(text: '${diff > 0 ? '▲ +' : '▼ −'}${(diff.abs() * 100).round() / 100} ${widget.distUnit} vs last', style: TextStyle(color: diff > 0 ? ok : Color(0xFFE0645C), fontWeight: FontWeight.w700)));
+    }
+    return Padding(
+      padding: EdgeInsets.only(top: 8, bottom: 2),
+      child: SizedBox(width: double.infinity, child: Text.rich(TextSpan(children: bits.isEmpty ? [TextSpan(text: ' ')] : bits), style: TextStyle(fontSize: 12, color: faint))),
+    );
+  }
+
+  Widget _tile(String label, Widget child, {int flex = 1}) => Expanded(
+        flex: flex,
+        child: Container(
+          padding: EdgeInsets.fromLTRB(10, 8, 10, 8),
+          decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label, style: TextStyle(fontFamily: 'JBMono', fontSize: 9.5, letterSpacing: 1.2, fontWeight: FontWeight.w700, color: faint)),
+            SizedBox(height: 4),
+            child,
+          ]),
+        ),
+      );
+
   Widget _cardioPanel(Exercise ex) {
     final info = cardioInfoFor(ex.name);
     final showDist = info?.dist ?? true;
@@ -960,13 +1001,32 @@ class _ExerciseCardState extends State<ExerciseCard> {
     return Padding(
       padding: EdgeInsets.fromLTRB(14, 0, 14, 14),
       child: Column(children: [
-        for (final c in ex.cardioList)
+        if (widget.lastCardio != null)
           Container(
-            padding: EdgeInsets.symmetric(vertical: 4),
+            width: double.infinity,
+            margin: EdgeInsets.only(bottom: 8),
+            padding: EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
+            child: Row(children: [
+              Text('LAST', style: TextStyle(fontFamily: 'JBMono', fontSize: 9.5, letterSpacing: 1.2, fontWeight: FontWeight.w700, color: faint)),
+              SizedBox(width: 10),
+              Expanded(child: Text(_cardioText(widget.lastCardio!), style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700))),
+            ]),
+          ),
+        for (int i = 0; i < ex.cardioList.length; i++)
+          Container(
+            padding: EdgeInsets.symmetric(vertical: 6),
             decoration: BoxDecoration(border: Border(top: BorderSide(color: txt.withValues(alpha: .06)))),
             child: Row(children: [
-              Expanded(child: Text(_cardioText(c), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
-              IconButton(onPressed: widget.busy ? null : () => widget.onDeleteCardio(c), icon: Icon(Icons.close, size: 18, color: dim)),
+              Container(width: 24, height: 24, alignment: Alignment.center, decoration: BoxDecoration(color: panel2, shape: BoxShape.circle), child: Text('${i + 1}', style: TextStyle(fontFamily: 'JBMono', fontSize: 11, fontWeight: FontWeight.w700, color: dim))),
+              SizedBox(width: 10),
+              Expanded(
+                child: Text.rich(TextSpan(children: [
+                  TextSpan(text: _cardioText(ex.cardioList[i]), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                  if (_pace(ex.cardioList[i].sec, ex.cardioList[i].km) != null) TextSpan(text: '   ${_clock(_pace(ex.cardioList[i].sec, ex.cardioList[i].km)!.round())} /${widget.distUnit}', style: TextStyle(fontSize: 12, color: faint, fontStyle: FontStyle.italic)),
+                ])),
+              ),
+              IconButton(onPressed: widget.busy ? null : () => widget.onDeleteCardio(ex.cardioList[i]), icon: Icon(Icons.close, size: 18, color: dim)),
             ]),
           ),
         SizedBox(height: 8),
@@ -1014,12 +1074,11 @@ class _ExerciseCardState extends State<ExerciseCard> {
           ]),
         ] else ...[
         Row(children: [
-          Expanded(child: _field(cMin, 'min', decimal: true)),
-          SizedBox(width: 8),
-          Expanded(child: _field(cSec, 'sec')),
-          if (showDist) ...[SizedBox(width: 8), Expanded(child: _field(cDist, widget.distUnit, decimal: true))],
-          if (showInc) ...[SizedBox(width: 8), Expanded(child: _field(cInc, '% inc', decimal: true))],
+          _tile('TIME', Row(children: [Expanded(child: _field(cMin, 'min', decimal: true)), Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: Text(':', style: TextStyle(fontSize: 18, color: dim))), Expanded(child: _field(cSec, 'sec'))]), flex: 2),
+          if (showDist) ...[SizedBox(width: 8), _tile('DISTANCE', _field(cDist, widget.distUnit, decimal: true))],
+          if (showInc) ...[SizedBox(width: 8), _tile('INCLINE', _field(cInc, '%', decimal: true))],
         ]),
+        _derived(ex, info),
         SizedBox(height: 8),
         Row(children: [
           Expanded(
@@ -1656,6 +1715,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
         height: 46,
         child: TextField(
           controller: c,
+          onChanged: (_) => setState(() {}),
           keyboardType: TextInputType.numberWithOptions(decimal: decimal),
           textAlign: TextAlign.center,
           decoration: InputDecoration(
@@ -1790,4 +1850,23 @@ class CardioTimerStore {
   }
 
   static int get elapsed => startMs == 0 ? 0 : ((DateTime.now().millisecondsSinceEpoch - startMs) ~/ 1000).clamp(0, 86400 * 2);
+}
+
+
+/// The most recent cardio entry logged for this activity in an earlier (or other) exercise card.
+CardioEntry? _lastCardio(UserData d, Exercise ex) {
+  final key = ex.name.trim().toLowerCase();
+  CardioEntry? best;
+  DateTime? bestT;
+  for (final s in d.done) {
+    final t = s.when ?? DateTime(2000);
+    for (final e in s.exercises) {
+      if (e.id == ex.id || e.cardioList.isEmpty || e.name.trim().toLowerCase() != key) continue;
+      if (bestT == null || !t.isBefore(bestT)) {
+        bestT = t;
+        best = e.cardioList.last;
+      }
+    }
+  }
+  return best;
 }
