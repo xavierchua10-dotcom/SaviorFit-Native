@@ -150,7 +150,15 @@ class UserData {
     this.restAuto = false,
     this.goal = 'hypertrophy',
     this.challenge = const {},
+    this.weekGoal,
+    this.restSound = true,
+    this.restVibrate = true,
+    this.haptic = true,
   });
+  final bool restSound;
+  final bool restVibrate;
+  final bool haptic;
+  final int? weekGoal; // settings.trainingDaysPerWeek
   final String goal;
   final Map<String, dynamic> challenge; // settings.challenge from the web app
   final String unit; // 'kg' or 'lb'
@@ -161,7 +169,7 @@ class UserData {
   final int restSeconds;
   final bool restAuto;
 
-  UserData copyWith({String? unit, List<WorkoutSession>? sessions, List<Routine>? routines, int? restSeconds, bool? restAuto, Map<String, dynamic>? challenge}) => UserData(
+  UserData copyWith({String? unit, List<WorkoutSession>? sessions, List<Routine>? routines, int? restSeconds, bool? restAuto, Map<String, dynamic>? challenge, bool? restSound, bool? restVibrate, bool? haptic}) => UserData(
         unit: unit ?? this.unit,
         tier: tier,
         email: email,
@@ -171,6 +179,10 @@ class UserData {
         restAuto: restAuto ?? this.restAuto,
         goal: goal,
         challenge: challenge ?? this.challenge,
+        weekGoal: weekGoal,
+        restSound: restSound ?? this.restSound,
+        restVibrate: restVibrate ?? this.restVibrate,
+        haptic: haptic ?? this.haptic,
       );
 
   /// Same PR rules as the web app (weight / reps / e1RM). Warm-ups never count.
@@ -309,7 +321,11 @@ Future<UserData> loadUserData(String uid, String email) async {
     routines: parseRoutines(data['routines']),
     restSeconds: rs is num && rs > 0 ? rs.toInt() : 90,
     restAuto: settings['restTimerAutoStart'] == true,
+    restSound: settings['restTimerSound'] != false,
+    restVibrate: settings['restTimerVibrate'] != false,
+    haptic: settings['hapticFeedback'] != false,
     goal: '${settings['goal'] ?? 'hypertrophy'}',
+    weekGoal: settings['trainingDaysPerWeek'] is num ? (settings['trainingDaysPerWeek'] as num).toInt() : null,
     challenge: settings['challenge'] is Map ? Map<String, dynamic>.from((settings['challenge'] as Map).map((k, v) => MapEntry('$k', v))) : const {},
   );
 }

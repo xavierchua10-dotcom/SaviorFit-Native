@@ -123,6 +123,8 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
             );
           }
           final cur = this.data!;
+          timer.sound = cur.restSound;
+          timer.vibrate = cur.restVibrate;
           return Column(children: [
             _topBar(context, cur),
             Expanded(
@@ -136,7 +138,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                         LogScreen(data: cur, uid: widget.user.uid, onData: setData, onReload: reload, timer: timer),
                         HistoryScreen(data: cur),
                         InsightScreen(data: cur),
-                        ProgressScreen(data: cur),
+                        ProgressScreen(data: cur, onStart: () => go(0)),
                         ProfileScreen(data: cur, uid: widget.user.uid, onData: setData, onReload: reload),
                       ]),
                     ),

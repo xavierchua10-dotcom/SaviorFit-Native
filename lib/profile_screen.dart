@@ -4,8 +4,12 @@ import 'package:flutter/material.dart';
 import 'export.dart';
 import 'models.dart';
 import 'repo.dart';
+import 'rest_timer.dart';
+import 'routines_screen.dart';
 import 'theme.dart';
+import 'widgets.dart';
 
+/// Profile tab = the web app's Settings page, in the same order and wording.
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key, required this.data, required this.uid, required this.onData, required this.onReload});
   final UserData data;
@@ -19,7 +23,12 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   bool busy = false;
   UserData get data => widget.data;
-  VoidCallback get onReload => widget.onReload;
+
+  void _toast(String m) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+  }
 
   Future<void> _save(String key, dynamic value, UserData next) async {
     if (busy) return;
@@ -28,105 +37,124 @@ class _ProfileScreenState extends State<ProfileScreen> {
       await Repo(widget.uid).setSetting(key, value);
       widget.onData(next);
     } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not save. Check your internet.')));
-      }
+      _toast('Could not save. Check your internet.');
     }
     if (mounted) setState(() => busy = false);
   }
 
+  Future<void> _pickRest() async {
+    final v = await showModalBottomSheet<int>(
+      context: context,
+      backgroundColor: panel,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('REST TIMER DURATION', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 12),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final s in const [30, 45, 60, 75, 90, 120, 150, 180, 240, 300])
+                ActionChip(
+                  backgroundColor: panel2,
+                  side: BorderSide(color: s == data.restSeconds ? gold : line),
+                  label: Text(fmtMMSS(s), style: const TextStyle(fontFamily: 'JBMono', fontWeight: FontWeight.w700)),
+                  onPressed: () => Navigator.pop(ctx, s),
+                ),
+            ]),
+          ]),
+        ),
+      ),
+    );
+    if (v != null) await _save('restTimerDefaultSeconds', v, data.copyWith(restSeconds: v));
+  }
+
+  Future<void> _deleteRoutine(Routine r) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: panel,
+        title: const Text('Delete routine?'),
+        content: Text('"${r.name}" will be removed. Your past workouts stay.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      final l = await Repo(widget.uid).deleteRoutine(r.id);
+      widget.onData(data.copyWith(routines: parseRoutines(l)));
+    } catch (_) {
+      _toast('Could not delete. Check your internet.');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final name = data.email.contains('@') ? data.email.split('@').first : 'You';
-    Widget row(String a, String b) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            Text(a, style: const TextStyle(color: dim)),
-            Text(b, style: const TextStyle(fontWeight: FontWeight.w700)),
-          ]),
-        );
+    final isPro = data.tier.toLowerCase().contains('pro');
+    final done = data.done.length;
     return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 130), children: [
-      Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
-        child: Row(children: [
-          CircleAvatar(radius: 26, backgroundColor: gold, child: Text(name.isEmpty ? '?' : name[0].toUpperCase(), style: const TextStyle(color: Colors.black, fontSize: 22, fontWeight: FontWeight.w800))),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-              Text(data.email, style: const TextStyle(color: dim, fontSize: 12), overflow: TextOverflow.ellipsis),
-            ]),
-          ),
-        ]),
-      ),
-      const SizedBox(height: 12),
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
-        child: Column(children: [
-          row('Workouts', '${data.done.length}'),
-          row('Plan', data.tier.toUpperCase()),
-        ]),
-      ),
-      const SizedBox(height: 12),
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('SETTINGS', style: TextStyle(color: dim, fontSize: 11, letterSpacing: 1.2, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 10),
-          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            const Text('Units', style: TextStyle(fontWeight: FontWeight.w600)),
-            SegmentedButton<String>(
-              showSelectedIcon: false,
-              segments: const [ButtonSegment(value: 'kg', label: Text('kg')), ButtonSegment(value: 'lb', label: Text('lb'))],
-              selected: {data.unit},
-              onSelectionChanged: busy ? null : (v) => _save('unit', v.first, data.copyWith(unit: v.first)),
-            ),
-          ]),
-          const SizedBox(height: 10),
-          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            const Text('Rest timer', style: TextStyle(fontWeight: FontWeight.w600)),
-            Row(children: [
-              IconButton(
-                onPressed: busy || data.restSeconds <= 15 ? null : () => _save('restTimerDefaultSeconds', data.restSeconds - 15, data.copyWith(restSeconds: data.restSeconds - 15)),
-                icon: const Icon(Icons.remove_circle_outline, color: dim),
-              ),
-              SizedBox(width: 48, child: Text('${data.restSeconds ~/ 60}:${(data.restSeconds % 60).toString().padLeft(2, '0')}', textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'JBMono', fontWeight: FontWeight.w700, color: gold))),
-              IconButton(
-                onPressed: busy || data.restSeconds >= 600 ? null : () => _save('restTimerDefaultSeconds', data.restSeconds + 15, data.copyWith(restSeconds: data.restSeconds + 15)),
-                icon: const Icon(Icons.add_circle_outline, color: dim),
-              ),
-            ]),
-          ]),
-          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            const Text('Start rest after each set', style: TextStyle(fontWeight: FontWeight.w600)),
-            Switch(
-              value: data.restAuto,
-              activeColor: gold,
-              onChanged: busy ? null : (v) => _save('restTimerAutoStart', v, data.copyWith(restAuto: v)),
-            ),
-          ]),
-        ]),
-      ),
-      const SizedBox(height: 16),
-      OutlinedButton(
-        onPressed: () async {
-          final ok = await exportCsv(data);
-          if (!ok && context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No finished workouts to export yet.')));
-        },
-        style: OutlinedButton.styleFrom(foregroundColor: gold, side: BorderSide(color: gold.withOpacity(.5)), minimumSize: const Size.fromHeight(46), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-        child: const Text('Export workouts (CSV)'),
-      ),
-      const SizedBox(height: 8),
-      OutlinedButton(
-        onPressed: onReload,
-        style: OutlinedButton.styleFrom(foregroundColor: gold, side: BorderSide(color: gold.withOpacity(.5)), minimumSize: const Size.fromHeight(46), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-        child: const Text('Refresh data'),
-      ),
-      const SizedBox(height: 8),
-      TextButton(onPressed: () => FirebaseAuth.instance.signOut(), child: const Text('Sign out', style: TextStyle(color: dim))),
+      const SectionTitle('Account', top: 0),
+      SettingsGroup(rows: [
+        SettingsRow(label: data.email.isEmpty ? 'Signed in' : data.email, sub: 'Synced to your account', trailing: SrAction('Log out', onTap: () => FirebaseAuth.instance.signOut())),
+      ]),
+      const SectionTitle('Plan', top: 4),
+      SettingsGroup(rows: [
+        SettingsRow(
+          label: isPro ? 'Pro' : 'Basic',
+          sub: isPro ? 'Your Pro plan is active' : 'Plans and upgrades are in the web app for now',
+          trailing: SrAction(isPro ? 'Manage' : 'Upgrade', onTap: () => _toast('Plans and billing are in the web app for now.')),
+        ),
+      ]),
+      const SectionTitle('Preferences', top: 4),
+      SettingsGroup(rows: [
+        SettingsRow(
+          label: 'Units',
+          sub: 'Applies to new and existing entries',
+          trailing: Seg(options: const ['KG', 'LB'], selected: data.unit == 'lb' ? 1 : 0, onChanged: (i) => _save('unit', i == 1 ? 'lb' : 'kg', data.copyWith(unit: i == 1 ? 'lb' : 'kg'))),
+        ),
+        SettingsRow(
+          label: 'Rest timer start',
+          sub: 'Auto starts the moment you log a set',
+          trailing: Seg(options: const ['Manual', 'Auto'], selected: data.restAuto ? 1 : 0, onChanged: (i) => _save('restTimerAutoStart', i == 1, data.copyWith(restAuto: i == 1))),
+        ),
+        SettingsRow(label: 'Rest timer duration', sub: 'Starting time each time you open the rest timer', trailing: SrAction(fmtMMSS(data.restSeconds), onTap: _pickRest)),
+        SettingsRow(
+          label: 'Rest timer sound',
+          sub: 'Chime when rest ends',
+          trailing: Seg(options: const ['ON', 'OFF'], selected: data.restSound ? 0 : 1, onChanged: (i) => _save('restTimerSound', i == 0, data.copyWith(restSound: i == 0))),
+        ),
+        SettingsRow(
+          label: 'Rest timer vibrate',
+          sub: 'Vibration pulse when rest ends',
+          trailing: Seg(options: const ['ON', 'OFF'], selected: data.restVibrate ? 0 : 1, onChanged: (i) => _save('restTimerVibrate', i == 0, data.copyWith(restVibrate: i == 0))),
+        ),
+        SettingsRow(
+          label: 'Haptic feedback',
+          sub: 'Short vibration when you hit a PR',
+          trailing: Seg(options: const ['ON', 'OFF'], selected: data.haptic ? 0 : 1, onChanged: (i) => _save('hapticFeedback', i == 0, data.copyWith(haptic: i == 0))),
+        ),
+      ]),
+      const SectionTitle('Routines', top: 4),
+      SettingsGroup(rows: [
+        if (data.routines.isEmpty) const SettingsRow(label: 'No saved routines yet', sub: 'Start a workout, then tap "Save as Routine".'),
+        for (final r in data.routines)
+          SettingsRow(label: r.name, sub: '${r.exercises.length} exercise${r.exercises.length == 1 ? '' : 's'}', trailing: SrAction('Delete', danger: true, onTap: () => _deleteRoutine(r))),
+      ]),
+      const SectionTitle('Your data', top: 4),
+      SettingsGroup(rows: [
+        SettingsRow(label: '$done finished session${done == 1 ? '' : 's'}', sub: 'Everything is stored in your account', trailing: SrAction('Refresh', onTap: widget.onReload)),
+        SettingsRow(
+          label: 'Export workouts',
+          sub: 'A spreadsheet (CSV) of every finished workout',
+          trailing: SrAction('Export', onTap: () async {
+            final ok = await exportCsv(data);
+            if (!ok) _toast('No finished workouts to export yet.');
+          }),
+        ),
+      ]),
     ]);
   }
 }

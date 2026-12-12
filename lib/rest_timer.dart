@@ -9,6 +9,8 @@ import 'theme.dart';
 class RestTimer extends ChangeNotifier {
   DateTime? _endsAt;
   int total = 0;
+  bool sound = true;
+  bool vibrate = true;
   Timer? _t;
 
   bool get running => _endsAt != null;
@@ -53,8 +55,8 @@ class RestTimer extends ChangeNotifier {
 
   void _ring() {
     stop();
-    HapticFeedback.heavyImpact();
-    SystemSound.play(SystemSoundType.alert);
+    if (vibrate) HapticFeedback.heavyImpact();
+    if (sound) SystemSound.play(SystemSoundType.alert);
   }
 
   @override

@@ -78,3 +78,103 @@ class DashedBorderPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant DashedBorderPainter old) => old.color != color || old.radius != radius;
 }
+
+/// A card of settings rows (web app: .settings-group).
+class SettingsGroup extends StatelessWidget {
+  const SettingsGroup({super.key, required this.rows});
+  final List<Widget> rows;
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.only(bottom: 16),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
+        child: Column(children: [
+          for (int i = 0; i < rows.length; i++) Container(decoration: BoxDecoration(border: i == 0 ? null : const Border(top: BorderSide(color: line))), child: rows[i]),
+        ]),
+      );
+}
+
+class SettingsRow extends StatelessWidget {
+  const SettingsRow({super.key, required this.label, this.sub, this.value, this.trailing});
+  final String label;
+  final String? sub;
+  final String? value;
+  final Widget? trailing;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFFE9E6DF))),
+              if (sub != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(sub!, style: const TextStyle(fontSize: 11.5, color: faint, height: 1.4))),
+              if (value != null) Padding(padding: const EdgeInsets.only(top: 7), child: Text(value!, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: gold, letterSpacing: .24))),
+            ]),
+          ),
+          if (trailing != null) ...[const SizedBox(width: 12), trailing!],
+        ]),
+      );
+}
+
+/// Small gold-outlined action button (web app: .sr-action).
+class SrAction extends StatelessWidget {
+  const SrAction(this.text, {super.key, required this.onTap, this.danger = false});
+  final String text;
+  final VoidCallback? onTap;
+  final bool danger;
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(12), border: Border.all(color: danger ? const Color(0xFF4A2321) : line)),
+          child: Text(text, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: danger ? const Color(0xFFC1443C) : gold)),
+        ),
+      );
+}
+
+/// Pill switch with a gold thumb that slides (web app: .seg).
+class Seg extends StatelessWidget {
+  const Seg({super.key, required this.options, required this.selected, required this.onChanged});
+  final List<String> options;
+  final int selected;
+  final void Function(int) onChanged;
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(999)),
+      child: IntrinsicHeight(
+        child: Stack(children: [
+          Positioned.fill(
+            child: LayoutBuilder(builder: (context, box) {
+              final w = box.maxWidth / options.length;
+              return Stack(children: [
+                AnimatedPositioned(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  left: w * selected,
+                  width: w,
+                  top: 0,
+                  bottom: 0,
+                  child: Container(decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(999))),
+                ),
+              ]);
+            }),
+          ),
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            for (int i = 0; i < options.length; i++)
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onChanged(i),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  child: Text(options[i], style: TextStyle(fontFamily: 'JBMono', fontSize: 12, fontWeight: FontWeight.w700, color: i == selected ? ink : faint)),
+                ),
+              ),
+          ]),
+        ]),
+      ),
+    );
+  }
+}

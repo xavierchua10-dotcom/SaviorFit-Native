@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'challenge.dart';
+import 'assistant_screen.dart';
+import 'home.dart';
 import 'ex_lib.dart';
 import 'ex_pic.dart';
 import 'history_screen.dart';
@@ -57,6 +58,29 @@ class _LogScreenState extends State<LogScreen> {
   Future<void> startRoutine(Routine r) async {
     final ok = await run(() => repo.startWith(r.name, [for (final e in r.exercises) {'name': e.name, 'muscle': e.muscle, 'kind': e.cardio ? 'cardio' : null}]));
     if (ok) _toast('Started ${r.name}');
+  }
+
+  Future<void> startRepeat(WorkoutSession src) async {
+    final ok = await run(() => repo.startWith(src.title, [for (final e in src.exercises) {'name': e.name, 'muscle': e.muscle, 'kind': e.cardio ? 'cardio' : null}]));
+    if (ok) _toast('Started ${src.title}');
+  }
+
+  Future<void> resetLog(WorkoutSession s) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: panel,
+        title: const Text('Reset log?'),
+        content: const Text('This clears every exercise, set and the title from today’s workout. The workout stays, just empty. Your History is not touched.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Reset log', style: TextStyle(color: Color(0xFFE5686B)))),
+        ],
+      ),
+    );
+    if (yes != true) return;
+    final ok = await run(() => repo.resetSession(s.id));
+    if (ok && mounted) setState(() => openId = null);
   }
 
   Future<void> startTemplate(Tpl t) async {
@@ -137,7 +161,7 @@ class _LogScreenState extends State<LogScreen> {
     final pr = warm ? null : widget.data.prKind(ex.name, kg, reps);
     final ok = await run(() => repo.addSet(s.id, ex.id, newId(), kg, reps, prType: pr, warm: warm));
     if (ok && pr != null) {
-      HapticFeedback.mediumImpact();
+      if (widget.data.haptic) HapticFeedback.mediumImpact();
       _toast('New PR on ${ex.name}!');
     }
     if (ok && widget.data.restAuto && !ex.cardio) widget.timer.start(widget.data.restSeconds);
@@ -210,45 +234,20 @@ class _LogScreenState extends State<LogScreen> {
     final s = data.active;
     final children = <Widget>[];
     if (s == null) {
-      children.addAll([
-        const SectionTitle('Start here', top: 0),
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: gold.withOpacity(.45))),
-          child: Column(children: [
-            const Text('No workout in progress', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 14),
-            SizedBox(
-              height: 50,
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: busy ? null : () => run(() => repo.startSession()),
-                style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Colors.black, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-                child: const Text('Start workout', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-              ),
-            ),
-          ]),
-        ),
-        const SizedBox(height: 10),
-        Row(children: [
-          Expanded(child: _tile(Icons.bookmark_border, 'MY ROUTINES', '${data.routines.length} saved', openRoutines)),
-          const SizedBox(width: 10),
-          Expanded(child: _tile(Icons.view_list_outlined, 'TEMPLATES', '${Templates.all.length} ready-made', openTemplates)),
-        ]),
-      ]);
-      children.addAll([
-        const SizedBox(height: 10),
-        ChallengeCard(data: data, uid: widget.uid, onData: widget.onData),
-      ]);
-      final last = data.lastDone;
-      if (last != null) {
-        children.addAll([
-          const SizedBox(height: 20),
-          const Text('LAST WORKOUT', style: TextStyle(color: dim, fontSize: 11, letterSpacing: 1.2, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 8),
-          SessionTile(data: data, s: last),
-        ]);
-      }
+      children.add(LogHome(
+        data: data,
+        uid: widget.uid,
+        onData: widget.onData,
+        busy: busy,
+        onStartRoutine: startRoutine,
+        onStartTemplate: startTemplate,
+        onStartRepeat: startRepeat,
+        onStartBlank: () => run(() => repo.startSession()),
+        onOpenRoutines: openRoutines,
+        onOpenTemplates: openTemplates,
+        onOpenAssistant: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AssistantScreen(data: widget.data))),
+        onToggleUnit: _toggleUnit,
+      ));
     } else {
       children.addAll([
         _NameField(key: ValueKey('name-${s.id}'), name: s.name, onCommit: (v) => run(() => repo.renameSession(s.id, v))),
@@ -272,6 +271,19 @@ class _LogScreenState extends State<LogScreen> {
                 child: Text(data.unit.toUpperCase(), style: const TextStyle(fontFamily: 'JBMono', fontSize: 11, fontWeight: FontWeight.w700, color: dim)),
               ),
             ),
+            if (s.exercises.isNotEmpty) ...[
+              const SizedBox(width: 8),
+              GestureDetector(
+                onTap: busy ? null : () => resetLog(s),
+                child: Container(
+                  width: 32,
+                  height: 32,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: line)),
+                  child: const Text('↻', style: TextStyle(fontSize: 16, color: dim, height: 1)),
+                ),
+              ),
+            ],
           ]),
         ),
         const SectionTitle('Exercises', top: 16),

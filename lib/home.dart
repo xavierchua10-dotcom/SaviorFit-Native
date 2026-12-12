@@ -1,0 +1,513 @@
+import 'package:flutter/material.dart';
+
+import 'challenge.dart';
+import 'models.dart';
+import 'templates_screen.dart';
+import 'theme.dart';
+import 'widgets.dart';
+
+const _bucketOf = {
+  'Chest': 'Chest',
+  'Shoulders': 'Shoulders',
+  'Traps': 'Shoulders',
+  'Biceps': 'Arms',
+  'Triceps': 'Arms',
+  'Forearms': 'Arms',
+  'Back': 'Back',
+  'Quads': 'Legs',
+  'Hamstrings': 'Legs',
+  'Glutes': 'Legs',
+  'Calves': 'Legs',
+  'Abs': 'Core',
+};
+const _bucketImg = {'Chest': 'chest', 'Shoulders': 'shoulders', 'Arms': 'biceps', 'Back': 'back', 'Legs': 'quads', 'Core': 'abs'};
+const _bucketDay = {'Chest': 'Chest day', 'Shoulders': 'Shoulder day', 'Arms': 'Arm day', 'Back': 'Back day', 'Legs': 'Leg day', 'Core': 'Core day'};
+const _weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+class _Info {
+  _Info(this.label, this.n, this.est, this.img, this.focus);
+  final String label;
+  final int n;
+  final int est;
+  final String img;
+  final List<String> focus;
+}
+
+_Info _info(List<String> muscles) {
+  final counts = <String, int>{};
+  var total = 0;
+  for (final m in muscles) {
+    final b = _bucketOf[m];
+    if (b == null) continue;
+    counts[b] = (counts[b] ?? 0) + 1;
+    total++;
+  }
+  final keys = counts.keys.toList()..sort((a, b) => counts[b]!.compareTo(counts[a]!));
+  final legs = counts['Legs'] ?? 0;
+  String label;
+  if (keys.isEmpty) {
+    label = 'Workout';
+  } else if (legs > 0 && legs / total >= .5) {
+    label = 'Leg day';
+  } else if (legs == 0 && keys.length >= 3) {
+    label = 'Upper body';
+  } else if (legs > 0 && keys.length >= 4) {
+    label = 'Full body';
+  } else {
+    label = _bucketDay[keys.first] ?? 'Workout';
+  }
+  final n = muscles.length;
+  final est = ((((n * 9) + 5) / 5).round() * 5).clamp(15, 999).toInt();
+  return _Info(label, n, est, _bucketImg[keys.isEmpty ? '' : keys.first] ?? 'chest', [for (final k in keys.take(2)) k == 'Core' ? 'core' : k.toLowerCase()]);
+}
+
+enum _Kind { repeat, day, routine, tpl, picker }
+
+class _Cand {
+  _Cand(this.kind, {this.routine, this.session, this.dayKey, this.dayName, this.gap = 0, this.buckets = const [], this.rest = const {}, this.tpl, this.fresh = false, this.info, this.weekday = ''});
+  final _Kind kind;
+  final Routine? routine;
+  final WorkoutSession? session;
+  final String? dayKey;
+  final String? dayName;
+  final int gap;
+  final List<String> buckets;
+  final Map<String, int> rest;
+  final Tpl? tpl;
+  final bool fresh;
+  final _Info? info;
+  final String weekday;
+}
+
+class LogHome extends StatefulWidget {
+  const LogHome({
+    super.key,
+    required this.data,
+    required this.uid,
+    required this.onData,
+    required this.busy,
+    required this.onStartRoutine,
+    required this.onStartTemplate,
+    required this.onStartRepeat,
+    required this.onStartBlank,
+    required this.onOpenRoutines,
+    required this.onOpenTemplates,
+    required this.onOpenAssistant,
+    required this.onToggleUnit,
+  });
+  final UserData data;
+  final String uid;
+  final void Function(UserData) onData;
+  final bool busy;
+  final void Function(Routine) onStartRoutine;
+  final void Function(Tpl) onStartTemplate;
+  final void Function(WorkoutSession) onStartRepeat;
+  final VoidCallback onStartBlank;
+  final VoidCallback onOpenRoutines;
+  final VoidCallback onOpenTemplates;
+  final VoidCallback onOpenAssistant;
+  final VoidCallback onToggleUnit;
+  @override
+  State<LogHome> createState() => _LogHomeState();
+}
+
+class _LogHomeState extends State<LogHome> {
+  int pick = 0;
+
+  static DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
+
+  Map<String, int> _restDays() {
+    final rest = {for (final b in ['Chest', 'Shoulders', 'Back', 'Legs', 'Arms', 'Core']) b: 999};
+    final today = _day(DateTime.now());
+    for (final s in widget.data.done) {
+      if (s.when == null) continue;
+      final d = today.difference(_day(s.when!)).inDays;
+      for (final e in s.exercises) {
+        if (e.sets.isEmpty) continue;
+        final b = _bucketOf[e.muscle];
+        if (b != null && d < rest[b]!) rest[b] = d;
+      }
+    }
+    return rest;
+  }
+
+  List<_Cand> _cands() {
+    final data = widget.data;
+    final done = data.done;
+    final now = DateTime.now();
+    final today = _day(now);
+    final out = <_Cand>[];
+    final rest = _restDays();
+
+    // Repeat what you did on this weekday before, when those muscles have rested.
+    for (final s in done) {
+      if (s.when == null) continue;
+      final w = _day(s.when!);
+      if (today.difference(w).inDays < 6 || today.difference(w).inDays > 42 || w.weekday != now.weekday) continue;
+      final cnt = <String, int>{};
+      for (final e in s.exercises) {
+        final b = _bucketOf[e.muscle];
+        if (b != null && e.sets.isNotEmpty) cnt[b] = (cnt[b] ?? 0) + 1;
+      }
+      if (cnt.isEmpty) continue;
+      final nEx = s.exercises.length;
+      final main = cnt.keys.where((b) => cnt[b]! >= (nEx * .3 > 2 ? nEx * .3 : 2)).toList();
+      final mains = main.isEmpty ? [cnt.keys.first] : main;
+      if (!mains.every((b) => rest[b]! >= 2)) continue;
+      out.add(_Cand(_Kind.repeat, session: s, weekday: _weekdays[now.weekday - 1], info: _info([for (final e in s.exercises) e.muscle])));
+      break;
+    }
+
+    // Push / pull / legs that have rested.
+    if (done.isNotEmpty) {
+      final days = [
+        ['push', 'Push', ['Chest', 'Shoulders'], 0],
+        ['pull', 'Pull', ['Back'], 1],
+        ['legs', 'Legs', ['Legs'], 2],
+      ];
+      final good = <_Cand>[], easy = <_Cand>[];
+      for (final d in days) {
+        final bs = d[2] as List<String>;
+        final gap = bs.map((b) => rest[b]!).reduce((a, b) => a < b ? a : b);
+        if (gap < 1) continue;
+        final c = _Cand(_Kind.day, dayKey: d[0] as String, dayName: d[1] as String, gap: gap, buckets: bs, rest: rest);
+        (gap >= 2 ? good : easy).add(c);
+      }
+      int cmp(_Cand a, _Cand b) => b.gap.compareTo(a.gap);
+      good.sort(cmp);
+      easy.sort(cmp);
+      out.addAll((good.isNotEmpty ? good : easy).take(3));
+    }
+
+    // Routines: not done today first, then longest break first.
+    final last = <String, DateTime>{};
+    for (final s in done) {
+      final k = s.title.toLowerCase().trim();
+      if (s.when != null && (last[k] == null || s.when!.isAfter(last[k]!))) last[k] = s.when!;
+    }
+    final rs = [
+      for (final r in data.routines)
+        () {
+          final t = last[r.name.toLowerCase().trim()];
+          final gap = t == null ? 999 : today.difference(_day(t)).inDays;
+          return _Cand(_Kind.routine, routine: r, gap: gap, info: _info([for (final e in r.exercises) e.muscle]), fresh: t != null && gap == 0);
+        }()
+    ];
+    rs.sort((a, b) => (a.fresh == b.fresh ? 0 : (a.fresh ? 1 : -1)) != 0 ? (a.fresh ? 1 : -1) : b.gap.compareTo(a.gap));
+    out.addAll(rs);
+
+    final fresh = data.routines.isEmpty && done.isEmpty;
+    out.add(_Cand(_Kind.picker, fresh: fresh));
+    if (out.length == 1) {
+      for (final k in ['beginnerFullBody', 'fullBodyA', 'calBeginner']) {
+        final t = Templates.all.where((x) => x.key == k);
+        if (t.isNotEmpty) out.add(_Cand(_Kind.tpl, tpl: t.first, info: _info([for (final e in t.first.exercises) e.muscle])));
+      }
+    }
+    return out;
+  }
+
+  ({int streak, int week, int prs}) _stats() {
+    final done = widget.data.done;
+    final days = <DateTime>{};
+    final now = DateTime.now();
+    final ws = _day(now).subtract(Duration(days: now.weekday - 1));
+    var week = 0, prs = 0;
+    for (final s in done) {
+      if (s.when == null) continue;
+      days.add(_day(s.when!));
+      if (!s.when!.isBefore(ws)) week++;
+      if (now.difference(s.when!).inDays < 7 && s.exercises.any((e) => e.sets.any((x) => x.isPR))) prs++;
+    }
+    var d = _day(now);
+    if (!days.contains(d)) d = d.subtract(const Duration(days: 1));
+    var streak = 0;
+    while (days.contains(d)) {
+      streak++;
+      d = d.subtract(const Duration(days: 1));
+    }
+    return (streak: streak, week: week, prs: prs);
+  }
+
+  Tpl? _dayTemplate(String key) {
+    final pairs = {'push': ['push', 'pushB'], 'pull': ['pull', 'pullB'], 'legs': ['leg', 'legB']};
+    final pair = pairs[key]!;
+    final a = Templates.all.where((t) => t.key == pair[0]);
+    final b = Templates.all.where((t) => t.key == pair[1]);
+    if (a.isEmpty) return b.isEmpty ? null : b.first;
+    final last = widget.data.done.isEmpty ? null : widget.data.done.first;
+    if (last != null && b.isNotEmpty && last.title.toLowerCase() == a.first.label.toLowerCase()) return b.first;
+    return a.first;
+  }
+
+  void _start(_Cand c) {
+    switch (c.kind) {
+      case _Kind.repeat:
+        widget.onStartRepeat(c.session!);
+      case _Kind.day:
+        final t = _dayTemplate(c.dayKey!);
+        if (t != null) widget.onStartTemplate(t);
+      case _Kind.routine:
+        widget.onStartRoutine(c.routine!);
+      case _Kind.tpl:
+        widget.onStartTemplate(c.tpl!);
+      case _Kind.picker:
+        widget.onOpenTemplates();
+    }
+  }
+
+  Widget _chip(String t, {Color? fg, Color? bd, Color? bgc, VoidCallback? onTap}) => GestureDetector(
+        onTap: onTap,
+        child: Container(
+          margin: const EdgeInsets.only(right: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          decoration: BoxDecoration(color: bgc ?? panel2, borderRadius: BorderRadius.circular(99), border: Border.all(color: bd ?? line)),
+          child: Text(t, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: fg ?? const Color(0xFFE9E6DF))),
+        ),
+      );
+
+  bool chOpen = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final data = widget.data;
+    final cands = _cands();
+    final idx = ((pick % cands.length) + cands.length) % cands.length;
+    final c = cands[idx];
+    final st = _stats();
+    final hr = DateTime.now().hour;
+    final fresh = data.routines.isEmpty && data.done.isEmpty;
+    final hi = fresh ? 'Welcome to SaviorFit 👋' : '${hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening'} 👋';
+
+    const bigStyle = TextStyle(fontFamily: 'Oswald', fontSize: 34, fontWeight: FontWeight.w700, height: 1.05, letterSpacing: .34, color: Color(0xFFE9E6DF));
+    TextSpan b(String t) => TextSpan(text: t, style: const TextStyle(color: gold));
+    late TextSpan big;
+    switch (c.kind) {
+      case _Kind.repeat:
+        big = TextSpan(children: [const TextSpan(text: 'Repeat last '), b('${c.weekday}?')]);
+      case _Kind.day:
+        big = TextSpan(children: [TextSpan(text: '${c.dayName} ${c.dayKey == 'legs' ? 'are' : 'is'} '), b(c.gap >= 2 ? 'fresh today' : 'ready again')]);
+      case _Kind.routine:
+        big = TextSpan(children: [TextSpan(text: '${c.info!.label} '), b('today?')]);
+      case _Kind.tpl:
+      case _Kind.picker:
+        big = c.fresh ? TextSpan(children: [const TextSpan(text: 'Let’s get '), b('started')]) : TextSpan(children: [const TextSpan(text: 'Not sure '), b('what to train?')]);
+    }
+
+    // hero content
+    String small = idx == 0 ? 'Picked for you' : 'Another option';
+    String title = '';
+    String body = '';
+    String? img;
+    String? orb;
+    var chipsR = <Widget>[];
+    switch (c.kind) {
+      case _Kind.repeat:
+        title = c.session!.title;
+        body = 'Same as last ${c.weekday}: ${c.info!.n} exercise${c.info!.n == 1 ? '' : 's'}, about ${c.info!.est} min.${c.info!.focus.isEmpty ? '' : ' Focus: ${c.info!.focus.join(', ')}.'}';
+        img = c.info!.img;
+      case _Kind.day:
+        title = c.dayKey == 'legs' ? 'Leg day' : '${c.dayName} day';
+        final dn = c.buckets.map((x) => x.toLowerCase()).join(', ');
+        body = c.gap >= 999 ? 'You haven’t logged $dn yet.' : 'Your $dn have rested ${c.gap} day${c.gap == 1 ? '' : 's'}.${c.gap < 2 ? ' Go a bit lighter.' : ''}';
+        img = c.dayKey == 'push' ? 'chest' : (c.dayKey == 'pull' ? 'back' : 'quads');
+        chipsR = [for (final x in c.buckets) _tag('$x · ${c.rest[x]! >= 999 ? 'new' : '${c.rest[x]}d'}', true)];
+      case _Kind.routine:
+        title = c.routine!.name;
+        final why = c.gap >= 999 ? 'You haven’t done this one yet.' : (c.fresh ? 'You already did this today.' : 'Last done ${c.gap} day${c.gap == 1 ? '' : 's'} ago${idx == 0 ? ', your longest break' : ''}.');
+        body = '${c.info!.n} exercise${c.info!.n == 1 ? '' : 's'} · about ${c.info!.est} min. $why${c.info!.focus.isEmpty ? '' : ' Focus: ${c.info!.focus.join(', ')}.'}';
+        img = c.info!.img;
+      case _Kind.tpl:
+        small = 'Another option';
+        title = c.tpl!.label;
+        body = '${c.info!.n} exercises, about ${c.info!.est} min. Ready to go, just log your sets.';
+        orb = '🏋️';
+      case _Kind.picker:
+        small = c.fresh ? 'Start here' : small;
+        title = 'Pick a template';
+        body = 'Beginner, splits, calisthenics and more. Ready to go, just log your sets.';
+        orb = '📋';
+    }
+
+    final routineCands = cands.where((x) => x.kind == _Kind.routine).toList();
+    final hero = Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(26),
+        gradient: LinearGradient(begin: const Alignment(-.5, -1), end: const Alignment(.5, 1), colors: [gold.withOpacity(.24), panel], stops: const [0, .62]),
+        border: Border.all(color: gold.withOpacity(.4)),
+        boxShadow: const [BoxShadow(color: Color(0x47000000), blurRadius: 34, offset: Offset(0, 14))],
+      ),
+      child: LayoutBuilder(builder: (context, box) {
+        final w = box.maxWidth;
+        return Stack(children: [
+          if (img != null) Positioned(right: -6, top: -6, child: Image.asset('assets/muscles/$img.png', width: 104, height: 104, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox(width: 104, height: 104))),
+          if (orb != null)
+            Positioned(
+              right: -6,
+              top: -6,
+              child: Container(
+                width: 104,
+                height: 104,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(22), gradient: const SweepGradient(startAngle: 3.49, colors: [Color(0xFFFFD45C), Color(0xFFF2B134), Color(0xFFFF9D2E), Color(0xFFFFD45C)])),
+                child: Text(orb, style: const TextStyle(fontSize: 44)),
+              ),
+            ),
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(small.toUpperCase(), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 1.54, color: gold)),
+            const SizedBox(height: 6),
+            SizedBox(width: w * .58, child: Text(title, style: const TextStyle(fontFamily: 'Oswald', fontSize: 28, fontWeight: FontWeight.w700, height: 1.1, color: Color(0xFFE9E6DF)))),
+            const SizedBox(height: 6),
+            ConstrainedBox(constraints: const BoxConstraints(minHeight: 60), child: SizedBox(width: w * .64, child: Text(body, style: const TextStyle(fontSize: 14, height: 1.4, color: dim)))),
+            if (chipsR.isNotEmpty) ...[const SizedBox(height: 10), Wrap(spacing: 6, runSpacing: 6, children: chipsR)],
+            const SizedBox(height: 16),
+            Row(children: [
+              GestureDetector(
+                onTap: widget.busy ? null : () => _start(c),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
+                  decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(16), boxShadow: [BoxShadow(color: gold.withOpacity(.32), blurRadius: 22, offset: const Offset(0, 8))]),
+                  child: Text(c.kind == _Kind.picker ? 'CHOOSE' : (c.kind == _Kind.repeat ? 'REPEAT' : 'START'), style: const TextStyle(fontFamily: 'Oswald', fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: 1.6, color: Color(0xFF1A1300))),
+                ),
+              ),
+              const SizedBox(width: 12),
+              if (cands.length > 1)
+                Flexible(
+                  child: GestureDetector(
+                    onTap: () => setState(() => pick = idx + 1),
+                    child: const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('Not feeling it? Next →', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: dim))),
+                  ),
+                ),
+            ]),
+          ]),
+        ]);
+      }),
+    );
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+        padding: const EdgeInsets.only(top: 18, bottom: 28),
+        child: SizedBox(
+          height: 44,
+          child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            Flexible(child: Text(hi, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: dim))),
+            GestureDetector(
+              onTap: widget.busy ? null : widget.onToggleUnit,
+              child: Container(
+                width: 32,
+                height: 32,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: line)),
+                child: Text(data.unit.toUpperCase(), style: const TextStyle(fontFamily: 'JBMono', fontSize: 11, fontWeight: FontWeight.w700, color: dim)),
+              ),
+            ),
+          ]),
+        ),
+      ),
+      Text.rich(TextSpan(style: bigStyle, children: [big])),
+      Padding(
+        padding: const EdgeInsets.only(top: 12, bottom: 16),
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(children: [
+            if (!fresh && st.streak >= 2) _chip('🔥 ${st.streak} day streak'),
+            if (!fresh) _chip('💪 ${st.week}${data.weekGoal != null ? '/${data.weekGoal}' : ''} this week'),
+            if (!fresh && st.prs > 0) _chip('🏆 ${st.prs} PR${st.prs == 1 ? '' : 's'}'),
+            _chip('🎯 Daily challenge', fg: const Color(0xFFF5A623), bd: const Color(0xFFF5A623).withOpacity(.5), bgc: const Color(0xFFF5A623).withOpacity(.08), onTap: () => setState(() => chOpen = !chOpen)),
+          ]),
+        ),
+      ),
+      if (chOpen) ...[ChallengeCard(data: data, uid: widget.uid, onData: widget.onData), const SizedBox(height: 12)],
+      hero,
+      const SizedBox(height: 12),
+      IntrinsicHeight(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Expanded(
+            child: GestureDetector(
+              onTap: widget.onOpenAssistant,
+              child: CustomPaint(
+                painter: DashedBorderPainter(color: gold.withOpacity(.5), radius: 20),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 96),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(20)),
+                  child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      alignment: Alignment.center,
+                      decoration: const BoxDecoration(shape: BoxShape.circle, gradient: SweepGradient(startAngle: 3.49, colors: [Color(0xFFFFD45C), Color(0xFFF2B134), Color(0xFFFF9D2E), Color(0xFFFFD45C)])),
+                      child: const Text('✦', style: TextStyle(fontSize: 20, color: Color(0xFF1A1300))),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text('Coach plan', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                    const Text('Tell it how you feel', style: TextStyle(fontSize: 12, color: dim)),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: GestureDetector(
+              onTap: widget.busy ? null : widget.onStartBlank,
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 96),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(20), border: Border.all(color: line)),
+                child: const Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Text('+', style: TextStyle(fontSize: 22, color: gold, height: 1)),
+                  SizedBox(height: 6),
+                  Text('BUILD WORKOUT', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Oswald', fontSize: 15, fontWeight: FontWeight.w600, letterSpacing: 1.5, height: 1.15)),
+                ]),
+              ),
+            ),
+          ),
+        ]),
+      ),
+      if (routineCands.isNotEmpty) ...[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(2, 24, 2, 10),
+          child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+            const Text('YOUR ROUTINES', style: TextStyle(fontFamily: 'Oswald', fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: 1.8)),
+            if (routineCands.length > 2) GestureDetector(onTap: widget.onOpenRoutines, child: Text('See all (${routineCands.length})', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: gold))),
+          ]),
+        ),
+        Row(children: [
+          for (int i = 0; i < routineCands.take(2).length; i++) ...[
+            if (i > 0) const SizedBox(width: 10),
+            Expanded(
+              child: GestureDetector(
+                onTap: () => setState(() => pick = cands.indexOf(routineCands[i])),
+                child: Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(20), border: Border.all(color: identical(routineCands[i], c) ? gold : line)),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(routineCands[i].routine!.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 3),
+                    Text('${routineCands[i].info!.n} exercise${routineCands[i].info!.n == 1 ? '' : 's'} · ${routineCands[i].gap >= 999 ? 'new' : (routineCands[i].gap == 0 ? 'today' : '${routineCands[i].gap}d ago')}', style: const TextStyle(fontSize: 12, color: dim)),
+                  ]),
+                ),
+              ),
+            ),
+          ],
+          if (routineCands.length == 1) const Expanded(child: SizedBox()),
+        ]),
+      ],
+      GestureDetector(
+        onTap: widget.onOpenTemplates,
+        child: const Padding(
+          padding: EdgeInsets.fromLTRB(0, 20, 0, 8),
+          child: Center(child: Text.rich(TextSpan(children: [TextSpan(text: 'Browse templates', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: dim)), TextSpan(text: '  ›', style: TextStyle(color: gold, fontSize: 15))]))),
+        ),
+      ),
+    ]);
+  }
+
+  Widget _tag(String t, bool good) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        decoration: BoxDecoration(color: good ? gold.withOpacity(.14) : Colors.white.withOpacity(.07), borderRadius: BorderRadius.circular(99)),
+        child: Text(t, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: good ? gold : dim)),
+      );
+}

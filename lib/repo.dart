@@ -81,6 +81,15 @@ class Repo {
     return _mutate(id, (s) {}, create: {'id': id, 'name': '', 'date': isoNow(), 'status': 'active', 'exercises': <dynamic>[]});
   }
 
+  /// Empties today's workout (exercises and title). The workout itself stays.
+  Future<Map<String, dynamic>> resetSession(String sid) {
+    return _mutate(sid, (s) {
+      s['exercises'] = <dynamic>[];
+      s['name'] = '';
+      s.remove('repeatedFromId');
+    });
+  }
+
   Future<Map<String, dynamic>> renameSession(String sid, String name) => _mutate(sid, (s) => s['name'] = name);
 
   Future<Map<String, dynamic>> addExercise(String sid, String exId, String name, String muscle, {bool cardio = false}) {
