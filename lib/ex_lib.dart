@@ -232,8 +232,20 @@ class _ExerciseSearchState extends State<ExerciseSearchScreen> {
   Widget _filterPanel() {
     final muscles = ExLib.all.map((e) => e.muscle).toSet().toList()..sort();
     final equip = {...ExLib.all.map((e) => e.equipment), ...cardioLibrary.map((c) => c.equipment)}.toList()..sort();
-    Widget group(String t, List<String> items, Set<String> sel, {Map<String, String>? labels}) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Padding(padding: EdgeInsets.only(top: 10, bottom: 6), child: Text(t, style: TextStyle(fontFamily: 'JBMono', fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1.2, color: faint))),
+    Widget group(String t, List<String> items, Set<String> sel, {Map<String, String>? labels, bool guide = false}) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Padding(
+            padding: EdgeInsets.only(top: 10, bottom: 6),
+            child: Row(children: [
+              Text(t, style: TextStyle(fontFamily: 'JBMono', fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1.2, color: faint)),
+              if (guide) ...[
+                SizedBox(width: 8),
+                GestureDetector(
+                  onTap: () => showEquipmentGuide(context),
+                  child: Container(width: 20, height: 20, alignment: Alignment.center, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: gold.withOpacity(.6))), child: Text('?', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: gold, height: 1))),
+                ),
+              ],
+            ]),
+          ),
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final i in items) _chip(labels?[i] ?? i, sel.contains(i), () => setState(() => sel.contains(i) ? sel.remove(i) : sel.add(i)))
           ]),
@@ -245,7 +257,7 @@ class _ExerciseSearchState extends State<ExerciseSearchScreen> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         group('TYPE', ['strength', 'cardio', 'calisthenics'], fTypes, labels: {'strength': 'Strength', 'cardio': 'Cardio', 'calisthenics': 'Calisthenics'}),
         group('MUSCLE', muscles, fMuscles),
-        group('EQUIPMENT', equip, fEquip),
+        group('EQUIPMENT', equip, fEquip, guide: true),
         if (_filtered)
           Padding(
             padding: EdgeInsets.only(top: 10),
@@ -431,3 +443,31 @@ class _ExerciseSearchState extends State<ExerciseSearchScreen> {
         ),
       );
 }
+
+
+/// "What does each equipment type look like?" reference picture (same image as the web app).
+Future<void> showEquipmentGuide(BuildContext context) => showDialog<void>(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: panel,
+        insetPadding: EdgeInsets.all(16),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Padding(
+            padding: EdgeInsets.fromLTRB(18, 14, 8, 6),
+            child: Row(children: [
+              Expanded(child: Text('EQUIPMENT GUIDE', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600, letterSpacing: .6, color: txt))),
+              IconButton(onPressed: () => Navigator.pop(ctx), icon: Icon(Icons.close, color: dim)),
+            ]),
+          ),
+          Flexible(
+            child: SingleChildScrollView(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(14, 0, 14, 16),
+                child: ClipRRect(borderRadius: BorderRadius.circular(12), child: InteractiveViewer(child: Image.asset('assets/equipment-guide.jpg', fit: BoxFit.contain))),
+              ),
+            ),
+          ),
+        ]),
+      ),
+    );

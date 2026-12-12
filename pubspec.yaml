@@ -27,6 +27,7 @@ flutter:
     - assets/exercise_library.json
     - assets/templates.json
     - assets/logo-mark.png
+    - assets/equipment-guide.jpg
     - assets/exercise-photos/
     - assets/muscles/
     - assets/body.bin

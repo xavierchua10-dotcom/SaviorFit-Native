@@ -198,7 +198,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                         LogScreen(data: cur, uid: widget.user.uid, onData: setData, onReload: reload, timer: timer),
                         HistoryScreen(data: cur, uid: widget.user.uid, onReload: reload, onGoLog: () => go(0)),
                         InsightScreen(data: cur, uid: widget.user.uid, onData: setData),
-                        ProgressScreen(data: cur, onStart: () => go(0)),
+                        ProgressScreen(data: cur, onStart: () => go(0), onPro: () => _openPricing(cur)),
                         ProfileScreen(data: cur, uid: widget.user.uid, onData: setData, onReload: reload),
                       ]),
                     ),

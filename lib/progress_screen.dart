@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
+import 'cardio_progress.dart';
+import 'ex_lib.dart';
 import 'ex_pic.dart';
 import 'models.dart';
+import 'pro.dart';
+import 'tips.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -30,15 +34,20 @@ const _mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oc
 const _views = ['Session', 'Week', 'Month'];
 
 class ProgressScreen extends StatefulWidget {
-  ProgressScreen({super.key, required this.data, this.onStart});
+  ProgressScreen({super.key, required this.data, this.onStart, this.onPro});
   final UserData data;
   final VoidCallback? onStart;
+  final VoidCallback? onPro;
   @override
   State<ProgressScreen> createState() => _ProgressScreenState();
 }
 
 class _ProgressScreenState extends State<ProgressScreen> {
   String? picked;
+  String win = '';
+  bool prOpen = false;
+  bool cardioMode = false;
+  String? cardioAct;
   int view = 0;
   int page = 0;
   final pc = PageController();
@@ -71,13 +80,15 @@ class _ProgressScreenState extends State<ProgressScreen> {
       if (s.when == null) continue;
       for (final e in s.exercises) {
         if (e.cardio || e.name.toLowerCase() != name.toLowerCase()) continue;
-        final sets = e.sets.where((x) => x.kg > 0 && x.reps > 0).toList();
+        final hold = Eff.isHold(name);
+        final sets = e.sets.where((x) => x.reps > 0 && (hold || Eff.load(e.name, x.kg) > 0)).toList();
         if (sets.isEmpty) continue;
         double best = 0, top = 0;
         for (final st in sets) {
-          final v = _e1rm(st.kg, st.reps);
+          final ld = Eff.load(e.name, st.kg);
+          final v = hold ? st.reps.toDouble() : _e1rm(ld, st.reps);
           if (v > best) best = v;
-          if (st.kg > top) top = st.kg;
+          if (!hold && ld > top) top = ld;
         }
         out.add(_Pt(s.when!, best, top, '${s.when!.day}/${s.when!.month}'));
       }
@@ -130,15 +141,42 @@ class _ProgressScreenState extends State<ProgressScreen> {
     return out;
   }
 
+  bool get _pro => data.isPro;
+
+  String get _winKey {
+    if (!_pro) return win == '1m' ? '1m' : '3m';
+    return win.isEmpty ? 'all' : win;
+  }
+
+  List<_Pt> _applyWin(List<_Pt> pts) {
+    final k = _winKey;
+    if (k == 'all' || pts.length <= 2) return pts;
+    final days = {'1m': 30, '3m': 90, '6m': 182}[k]!;
+    final cutoff = pts.last.when.subtract(Duration(days: days));
+    final w = pts.where((p) => !p.when.isBefore(cutoff)).toList();
+    return w.length >= 2 ? w : pts.sublist(pts.length - 2);
+  }
+
   Future<void> _choose(List<String> names) async {
+    final cn = cardioActivityNames(data);
+    final all = [...names, for (final c in cn) 'cardio:$c'];
     final v = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       backgroundColor: panel,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
-      builder: (ctx) => _NamePicker(names: names),
+      builder: (ctx) => _NamePicker(names: all),
     );
-    if (v != null) setState(() => picked = v);
+    if (v == null) return;
+    setState(() {
+      if (v.startsWith('cardio:')) {
+        cardioMode = true;
+        cardioAct = v.substring(7);
+      } else {
+        cardioMode = false;
+        picked = v;
+      }
+    });
   }
 
   String _fmtDate(DateTime d) => '${d.day} ${_mon[d.month - 1]} ${d.year}';
@@ -147,10 +185,27 @@ class _ProgressScreenState extends State<ProgressScreen> {
   Widget build(BuildContext context) {
     final names = _names();
     final nDone = data.done.length;
-    if (names.isEmpty) return _empty(nDone);
+    final hasCardio = hasCardioHistory(data);
+    if (names.isEmpty && !hasCardio) return _empty(nDone);
+    if (cardioMode || names.isEmpty) {
+      return ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, 130), children: [
+        CardioProgress(
+          data: data,
+          act: cardioAct,
+          onPick: () => _choose(names),
+          onPro: widget.onPro ?? () {},
+          onAct: (a) => setState(() => cardioAct = a),
+        ),
+      ]);
+    }
     final name = (picked != null && names.any((x) => x.toLowerCase() == picked!.toLowerCase())) ? picked! : names.first;
+    final hold = Eff.isHold(name);
     final all = _points(name);
-    final pts = _bucket(all, view);
+    final vw = _pro ? view : 0;
+    final pts = _bucket(_applyWin(all), vw);
+    final showWeight = _pro && !hold && pts.length >= 2 && all.any((p) => p.top > 0);
+    final trendCol = all.length < 2 ? gold : (all.last.e1rm > all.first.e1rm ? Color(0xFF5FB86A) : (all.last.e1rm < all.first.e1rm ? Color(0xFFC1443C) : gold));
+    final fac = hold ? 1.0 : data.factor;
     final last = all.isNotEmpty ? all.last : null;
     final prev = all.length > 1 ? all[all.length - 2] : null;
     final bestE = all.isEmpty ? 0.0 : all.map((p) => p.e1rm).reduce((a, b) => a > b ? a : b);
@@ -163,7 +218,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
       }
       return '';
     }();
-    String d(double kg) => data.w(kg);
+    String d(double kg) => hold ? kg.round().toString() : data.w(kg);
 
     Widget delta(double now, double before) {
       final diff = now - before;
@@ -189,7 +244,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
           ),
         );
 
-    final unit = data.unit.toUpperCase();
+    final unit = hold ? 'S' : data.unit.toUpperCase();
     return ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, 130), children: [
       if (muscle.isNotEmpty) Padding(padding: EdgeInsets.only(bottom: 4), child: Text(muscle.toUpperCase(), style: TextStyle(fontSize: 11, color: faint, letterSpacing: 1.6, fontWeight: FontWeight.w700))),
       GestureDetector(
@@ -220,6 +275,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
         ])),
       ]),
       SizedBox(height: 14),
+      if (all.length >= 2) _rangeRow(),
       Row(children: [
         Expanded(child: Text(page == 0 ? 'Est. 1RM trend' : 'Weight & 1RM bars', style: TextStyle(fontSize: 12, color: dim, fontWeight: FontWeight.w600))),
         if (last != null)
@@ -236,14 +292,20 @@ class _ProgressScreenState extends State<ProgressScreen> {
             ),
           ),
         GestureDetector(
-          onTap: () => setState(() => view = (view + 1) % 3),
+          onTap: () {
+            if (!_pro) {
+              widget.onPro?.call();
+              return;
+            }
+            setState(() => view = (view + 1) % 3);
+          },
           child: Container(
             padding: EdgeInsets.symmetric(horizontal: 12, vertical: 7),
             decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(12), border: Border.all(color: line)),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Svg(svgCalendar, size: 11, color: gold),
               SizedBox(width: 6),
-              Text(_views[view], style: TextStyle(fontSize: 12, color: gold, fontWeight: FontWeight.w700)),
+              Text(_views[vw], style: TextStyle(fontSize: 12, color: gold, fontWeight: FontWeight.w700)),
             ]),
           ),
         ),
@@ -259,8 +321,8 @@ class _ProgressScreenState extends State<ProgressScreen> {
                 controller: pc,
                 onPageChanged: (i) => setState(() => page = i),
                 children: [
-                  CustomPaint(size: Size.infinite, painter: _ChartPainter(pts, data.factor, bars: false)),
-                  CustomPaint(size: Size.infinite, painter: _ChartPainter(pts, data.factor, bars: true)),
+                  CustomPaint(size: Size.infinite, painter: _ChartPainter(pts, fac, bars: false, col: trendCol, weight: showWeight)),
+                  CustomPaint(size: Size.infinite, painter: _ChartPainter(pts, fac, bars: true, col: trendCol, weight: showWeight)),
                 ],
               ),
       ),
@@ -275,29 +337,190 @@ class _ProgressScreenState extends State<ProgressScreen> {
             decoration: BoxDecoration(color: i == page ? gold : line, borderRadius: BorderRadius.circular(3)),
           ),
       ]),
-      SectionTitle('Personal Records'),
-      if (prs.isEmpty)
-        Padding(padding: EdgeInsets.symmetric(vertical: 14), child: Text('No PRs on this exercise yet.', style: TextStyle(color: faint, fontSize: 13)))
+      if (!_pro && _freeCut(_points(name)) )
+        Padding(padding: EdgeInsets.only(top: 8), child: Center(child: Text('Showing your last 3 months · Pro shows your full history', style: TextStyle(fontSize: 11, color: faint)))),
+      SizedBox(height: 12),
+      ..._tipBlock(name),
+      ..._prSection(name, prs, hold),
+    ]);
+  }
+
+  bool _freeCut(List<_Pt> all) => all.length > 2 && _applyWin(all).length < all.length;
+
+  Widget _rangeRow() {
+    final cur = _winKey;
+    Widget b(String k, String t) {
+      final locked = !_pro && (k == '6m' || k == 'all');
+      final on = cur == k;
+      return Expanded(
+        child: GestureDetector(
+          onTap: () {
+            if (locked) {
+              widget.onPro?.call();
+              return;
+            }
+            setState(() => win = k);
+          },
+          child: Container(
+            margin: EdgeInsets.symmetric(horizontal: 3),
+            padding: EdgeInsets.symmetric(vertical: 7),
+            decoration: BoxDecoration(color: on ? gold.withOpacity(.16) : Colors.transparent, borderRadius: BorderRadius.circular(10), border: Border.all(color: on ? gold : line)),
+            alignment: Alignment.center,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (locked) Padding(padding: EdgeInsets.only(right: 4), child: Icon(Icons.lock_outline, size: 10, color: faint)),
+              Text(t, style: TextStyle(fontFamily: 'JBMono', fontSize: 11, fontWeight: FontWeight.w700, color: on ? gold : (locked ? faint : dim))),
+            ]),
+          ),
+        ),
+      );
+    }
+
+    return Padding(padding: EdgeInsets.only(bottom: 10), child: Row(children: [b('1m', '1M'), b('3m', '3M'), b('6m', '6M'), b('all', 'ALL')]));
+  }
+
+  List<Widget> _tipBlock(String name) {
+    if (!_pro) {
+      return [
+        Container(
+          margin: EdgeInsets.only(bottom: 6),
+          padding: EdgeInsets.all(16),
+          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: gold.withOpacity(.4))),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Container(width: 36, height: 36, decoration: BoxDecoration(color: gold.withOpacity(.14), shape: BoxShape.circle), child: Icon(Icons.lock_outline, size: 18, color: gold)),
+              SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text((data.trialStart != null && !data.isPro) ? 'Your trial has ended' : 'Unlock the full picture', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                  Text(data.trialAvailable ? 'Free for 30 days · no card needed' : 'Get Pro to bring it all back', style: TextStyle(fontSize: 12, color: faint)),
+                ]),
+              ),
+            ]),
+            SizedBox(height: 12),
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final t in ['Tips & Target', 'All-time charts', 'Weekly & monthly', 'Weight trend'])
+                Container(padding: EdgeInsets.symmetric(horizontal: 10, vertical: 5), decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(12)), child: Text(t, style: TextStyle(fontSize: 11.5, color: dim))),
+            ]),
+            SizedBox(height: 12),
+            GestureDetector(
+              onTap: widget.onPro,
+              child: Container(
+                height: 44,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(12)),
+                child: Text(data.trialAvailable ? 'TRY PRO FREE' : 'GO PRO', style: TextStyle(fontFamily: 'Oswald', fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 1, color: ink)),
+              ),
+            ),
+          ]),
+        ),
+      ];
+    }
+    final entry = mostRecentEntry(data, name);
+    final tip = entry == null ? null : overloadTip(data, entry);
+    if (tip == null) return [];
+    var detail = tip.detail;
+    if (tip.target.isNotEmpty) {
+      final m = RegExp(r'\.\s+[A-Z]').firstMatch(detail);
+      if (m != null) detail = detail.substring(0, m.start + 1);
+    }
+    return [
+      Container(
+        margin: EdgeInsets.only(bottom: 6),
+        padding: EdgeInsets.fromLTRB(16, 14, 16, 14),
+        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: line)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('NEXT SESSION TARGET', style: TextStyle(fontFamily: 'JBMono', fontSize: 10.5, letterSpacing: 1.4, fontWeight: FontWeight.w700, color: gold)),
+          SizedBox(height: 8),
+          Text.rich(TextSpan(children: [
+            TextSpan(text: '${tip.headline}: ', style: TextStyle(fontWeight: FontWeight.w700)),
+            TextSpan(text: detail, style: TextStyle(color: dim)),
+          ]), style: TextStyle(fontSize: 13.5, height: 1.45)),
+          if (tip.target.isNotEmpty)
+            Container(
+              margin: EdgeInsets.only(top: 10),
+              padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(color: gold.withOpacity(.12), borderRadius: BorderRadius.circular(10)),
+              child: Text(tip.target, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: gold)),
+            ),
+        ]),
+      ),
+    ];
+  }
+
+  List<Widget> _prSection(String name, List<_Pr> newestFirst, bool hold) {
+    final asc = newestFirst.reversed.toList();
+    final can = asc.length > 1;
+    final open = can && prOpen;
+    final u = hold ? 's' : data.unit;
+    final rows = <({_Pr p, String chip})>[];
+    for (int i = 0; i < asc.length; i++) {
+      final p = asc[i];
+      var chip = '';
+      if (i > 0) {
+        final pr = asc[i - 1];
+        final dw = ((p.kg - pr.kg) * data.factor * 10).round() / 10;
+        if (!hold && dw > 0) {
+          chip = '+${dw == dw.roundToDouble() ? dw.round() : dw} $u';
+        } else if (p.reps > pr.reps) {
+          final dr = p.reps - pr.reps;
+          chip = hold ? '+${dr}s' : '+$dr rep${dr > 1 ? 's' : ''}';
+        }
+      }
+      rows.add((p: p, chip: chip));
+    }
+    var shown = rows.reversed.take(8).toList();
+    final total = shown.length;
+    if (can && !open) shown = shown.take(1).toList();
+    return [
+      GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: can ? () => setState(() => prOpen = !prOpen) : null,
+        child: Padding(
+          padding: EdgeInsets.only(top: 14, bottom: 8),
+          child: Row(children: [
+            Expanded(child: Text('PERSONAL RECORDS', style: TextStyle(fontFamily: 'Oswald', fontSize: 12.5, fontWeight: FontWeight.w600, letterSpacing: 1.75, color: dim))),
+            if (can) ...[
+              Text('$total IN TOTAL', style: TextStyle(fontFamily: 'JBMono', fontSize: 10, letterSpacing: 1, color: faint, fontWeight: FontWeight.w700)),
+              Icon(open ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded, color: gold, size: 20),
+            ],
+          ]),
+        ),
+      ),
+      if (asc.isEmpty)
+        Text('No PRs yet. Your next heavier or stronger set will be your first.', style: TextStyle(color: faint, fontSize: 12))
       else
         Container(
-          padding: EdgeInsets.fromLTRB(14, 6, 14, 6),
+          padding: EdgeInsets.fromLTRB(16, 6, 16, 6),
           decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
           child: Column(children: [
-            for (int i = 0; i < prs.length && i < 20; i++)
+            for (int i = 0; i < shown.length; i++)
               Container(
-                padding: EdgeInsets.symmetric(vertical: 12),
+                padding: EdgeInsets.symmetric(vertical: 11),
                 decoration: BoxDecoration(border: i == 0 ? null : Border(top: BorderSide(color: line))),
                 child: Row(children: [
-                  Text('🏆', style: TextStyle(fontSize: 15)),
-                  SizedBox(width: 10),
-                  Expanded(child: Text('${d(prs[i].kg)} ${data.unit} × ${prs[i].reps}', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700))),
-                  Text(_fmtDate(prs[i].when), style: TextStyle(fontSize: 11.5, color: faint)),
+                  Container(width: 8, height: 8, decoration: BoxDecoration(shape: BoxShape.circle, color: i == 0 ? gold : faint)),
+                  SizedBox(width: 12),
+                  SizedBox(width: 70, child: Text(_fmtShort(shown[i].p.when), style: TextStyle(fontSize: 12, color: faint))),
+                  Expanded(
+                    child: Text.rich(TextSpan(children: [
+                      TextSpan(text: '${hold ? shown[i].p.reps.toString() : data.w(shown[i].p.kg)}${hold ? ' s' : ' ${data.unit} × ${shown[i].p.reps}'}', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                      if (i == 0 && asc.length > 1) TextSpan(text: '  LATEST', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: gold, letterSpacing: .8)),
+                    ])),
+                  ),
+                  if (shown[i].chip.isNotEmpty) Text(shown[i].chip, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: ok)),
                 ]),
               ),
           ]),
         ),
-    ]);
+      if (can && !open)
+        GestureDetector(
+          onTap: () => setState(() => prOpen = true),
+          child: Padding(padding: EdgeInsets.only(top: 10), child: Center(child: Text('Show all $total ⌄', style: TextStyle(fontSize: 12.5, color: gold, fontWeight: FontWeight.w700)))),
+        ),
+    ];
   }
+
+  String _fmtShort(DateTime d) => '${d.day} ${_mon[d.month - 1]}';
 
   /// Web app empty state: "Your progress starts here" with steps toward the first 3 sessions.
   Widget _empty(int n) {
@@ -361,8 +584,9 @@ class _NamePickerState extends State<_NamePicker> {
             child: ListView.builder(
               itemCount: l.length,
               itemBuilder: (ctx, i) => ListTile(
-                leading: ExPic(name: l[i], size: 38),
-                title: Text(l[i]),
+                leading: l[i].startsWith('cardio:') ? Icon(Icons.favorite, color: Color(0xFF4FC3D9), size: 22) : ExPic(name: l[i], size: 38),
+                title: Text(l[i].startsWith('cardio:') ? l[i].substring(7) : l[i]),
+                subtitle: l[i].startsWith('cardio:') ? Text('Cardio', style: TextStyle(fontSize: 11, color: faint)) : null,
                 onTap: () => Navigator.pop(ctx, l[i]),
               ),
             ),
@@ -374,10 +598,12 @@ class _NamePickerState extends State<_NamePicker> {
 }
 
 class _ChartPainter extends CustomPainter {
-  _ChartPainter(this.pts, this.f, {required this.bars});
+  _ChartPainter(this.pts, this.f, {required this.bars, this.col = const Color(0xFFF2B134), this.weight = false});
   final List<_Pt> pts;
   final double f;
   final bool bars;
+  final Color col;
+  final bool weight;
 
   void _text(Canvas c, String t, Offset o, {Color? col, double sz = 10, bool center = false, bool right = false}) {
     final tp = TextPainter(text: TextSpan(text: t, style: TextStyle(color: col ?? faint, fontSize: sz)), textDirection: TextDirection.ltr)..layout();
@@ -394,7 +620,7 @@ class _ChartPainter extends CustomPainter {
     final h = size.height - bottom - top;
     double maxV = 0;
     for (final p in pts) {
-      final a = (bars ? p.top : p.e1rm) * f;
+      final a = ((bars || weight) ? p.top : p.e1rm) * f;
       final b = p.e1rm * f;
       if (a > maxV) maxV = a;
       if (b > maxV) maxV = b;
@@ -430,6 +656,17 @@ class _ChartPainter extends CustomPainter {
         canvas.drawRRect(RRect.fromRectAndCorners(r2, topLeft: Radius.circular(3), topRight: Radius.circular(3)), Paint()..color = gold);
       }
     } else {
+      if (weight) {
+        final wp = Path();
+        for (int i = 0; i < n; i++) {
+          final o = Offset(x(i), y(pts[i].top * f));
+          i == 0 ? wp.moveTo(o.dx, o.dy) : wp.lineTo(o.dx, o.dy);
+        }
+        canvas.drawPath(wp, Paint()..color = Color(0xFFE9E6DF)..style = PaintingStyle.stroke..strokeWidth = 2..strokeJoin = StrokeJoin.round);
+        for (int i = 0; i < n; i++) {
+          canvas.drawCircle(Offset(x(i), y(pts[i].top * f)), 3, Paint()..color = Color(0xFFE9E6DF));
+        }
+      }
       final path = Path();
       for (int i = 0; i < n; i++) {
         final o = Offset(x(i), y(pts[i].e1rm * f));
@@ -438,13 +675,13 @@ class _ChartPainter extends CustomPainter {
       final fill = Path.from(path)..lineTo(x(n - 1), top + h)..lineTo(x(0), top + h)..close();
       canvas.drawPath(
         fill,
-        Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [gold.withValues(alpha: .28), gold.withValues(alpha: 0)]).createShader(Rect.fromLTWH(left, top, w, h)),
+        Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [col.withValues(alpha: .28), col.withValues(alpha: 0)]).createShader(Rect.fromLTWH(left, top, w, h)),
       );
-      canvas.drawPath(path, Paint()..color = gold..style = PaintingStyle.stroke..strokeWidth = 2.5..strokeJoin = StrokeJoin.round);
+      canvas.drawPath(path, Paint()..color = col..style = PaintingStyle.stroke..strokeWidth = 2.5..strokeJoin = StrokeJoin.round);
       for (int i = 0; i < n; i++) {
         final o = Offset(x(i), y(pts[i].e1rm * f));
         canvas.drawCircle(o, 4.5, Paint()..color = panel);
-        canvas.drawCircle(o, 3.2, Paint()..color = gold);
+        canvas.drawCircle(o, 3.2, Paint()..color = col);
       }
     }
     // x labels: first, middle, last (never crowded)
@@ -455,5 +692,5 @@ class _ChartPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _ChartPainter old) => old.pts != pts || old.bars != bars || old.f != f;
+  bool shouldRepaint(covariant _ChartPainter old) => old.pts != pts || old.bars != bars || old.f != f || old.col != col || old.weight != weight;
 }
