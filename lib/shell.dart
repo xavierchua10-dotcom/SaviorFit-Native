@@ -82,16 +82,16 @@ class _HomeShellState extends State<HomeShell> {
               ),
             );
           }
-          final data = this.data!;
+          final cur = this.data!;
           return Stack(children: [
             SafeArea(
               bottom: false,
               child: IndexedStack(index: tab, children: [
-                LogScreen(data: data, uid: widget.user.uid, onData: setData, onReload: reload),
-                HistoryScreen(data: data),
-                InsightScreen(data: data),
-                ProgressScreen(data: data),
-                ProfileScreen(data: data, onReload: reload),
+                LogScreen(data: cur, uid: widget.user.uid, onData: setData, onReload: reload),
+                HistoryScreen(data: cur),
+                InsightScreen(data: cur),
+                ProgressScreen(data: cur),
+                ProfileScreen(data: cur, onReload: reload),
               ]),
             ),
             // fade so content does not collide with the floating tab bar
