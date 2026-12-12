@@ -7,6 +7,7 @@ import 'ex_lib.dart';
 import 'ex_pic.dart';
 import 'login_screen.dart';
 import 'templates_screen.dart';
+import 'season.dart';
 import 'shell.dart';
 import 'theme.dart';
 
@@ -27,6 +28,7 @@ Future<void> main() async {
     await ExLib.load();
     await Templates.load();
     await ThemeCtl.load();
+    await SeasonCtl.load();
     await Content.load();
   } catch (_) {}
   runApp(const SaviorFitApp());
@@ -35,10 +37,12 @@ Future<void> main() async {
 class SaviorFitApp extends StatelessWidget {
   const SaviorFitApp({super.key});
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder<String>(
-        valueListenable: ThemeCtl.mode,
-        builder: (context, mode, _) {
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: Listenable.merge([ThemeCtl.mode, SeasonCtl.mode]),
+        builder: (context, _) {
+          final mode = ThemeCtl.mode.value;
           Pal.light = ThemeCtl.resolve(mode, WidgetsBinding.instance.platformDispatcher.platformBrightness);
+          Pal.xmas = SeasonCtl.active && !Pal.light;
           final b = Pal.light ? Brightness.light : Brightness.dark;
           return MaterialApp(
             debugShowCheckedModeBanner: false,

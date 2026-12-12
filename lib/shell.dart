@@ -13,6 +13,8 @@ import 'achievements.dart';
 import 'login_screen.dart';
 import 'pro.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'brief.dart';
+import 'season.dart';
 import 'push.dart';
 import 'settings_extra.dart';
 import 'tour.dart';
@@ -73,7 +75,11 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
     await reload();
     if (!mounted) return;
     final d0 = data;
-    if (d0 != null) Push.refresh(widget.user.uid, d0.rawDoc);
+    Brief.uid = widget.user.uid;
+    if (d0 != null) {
+      Brief.pro = d0.isPro;
+      Push.refresh(widget.user.uid, d0.rawDoc);
+    }
     await Future<void>.delayed(Duration(milliseconds: 400));
     if (!mounted) return;
     if (!await tourSeen() && mounted) await showTour(context);
@@ -167,6 +173,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
           timer.vibrate = cur.restVibrate;
           return Column(children: [
             _topBar(context, cur),
+            if (SeasonCtl.active && !Pal.light && tab == 0) Garland(),
             if (cur.isGuest)
               GestureDetector(
                 onTap: _linkGuest,
@@ -209,6 +216,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                     ),
                   ),
                 ),
+                if (SeasonCtl.active && !Pal.light) SnowOverlay(),
                 Positioned(left: 12, right: 12, bottom: 86 + MediaQuery.of(context).padding.bottom, child: RestPill(timer: timer)),
                 Positioned(
                   left: 12,
@@ -252,7 +260,12 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
       decoration: BoxDecoration(color: bg, border: Border(bottom: BorderSide(color: line))),
       child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
         Row(children: [
-          Image.asset('assets/logo-mark.png', height: 46, errorBuilder: (_, __, ___) => SizedBox(height: 46)),
+          SeasonCtl.active && !Pal.light
+              ? Stack(clipBehavior: Clip.none, children: [
+                  Image.asset('assets/logo-mark.png', height: 46, errorBuilder: (_, __, ___) => SizedBox(height: 46)),
+                  Positioned(left: -6, top: -8, child: SantaHat()),
+                ])
+              : Image.asset('assets/logo-mark.png', height: 46, errorBuilder: (_, __, ___) => SizedBox(height: 46)),
           SizedBox(width: 12),
           GestureDetector(
             onTap: () => _openPricing(cur),

@@ -1,3 +1,4 @@
+import 'season.dart';
 import 'package:flutter/material.dart';
 
 import 'challenge.dart';
@@ -389,7 +390,7 @@ class _LogHomeState extends State<LogHome> {
     final st = _stats();
     final hr = DateTime.now().hour;
     final fresh = data.routines.isEmpty && data.done.isEmpty;
-    final hi = fresh ? 'Welcome to SaviorFit 👋' : '${hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening'} 👋';
+    final hi = SeasonCtl.greeting ?? (fresh ? 'Welcome to SaviorFit 👋' : '${hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening'} 👋');
 
     final bigStyle = TextStyle(fontFamily: 'Oswald', fontSize: 34, fontWeight: FontWeight.w700, height: 1.05, letterSpacing: .34, color: txt);
     TextSpan b(String t) => TextSpan(text: t, style: TextStyle(color: gold));

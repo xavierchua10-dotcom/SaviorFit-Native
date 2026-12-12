@@ -10,6 +10,10 @@ import 'pro.dart';
 import 'tour.dart';
 import 'repo.dart';
 import 'rest_timer.dart';
+import 'brief.dart';
+import 'log_screen.dart';
+import 'season.dart';
+import 'profile_extra.dart';
 import 'push.dart';
 import 'routines_screen.dart';
 import 'settings_extra.dart';
@@ -142,6 +146,42 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (v != null) await _save('restTimerDefaultSeconds', v, data.copyWith(restSeconds: v));
   }
 
+  Future<void> _pickCardColor() async {
+    final cur = (data.rawSettings['cardColor'] ?? 'teal').toString();
+    final v = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: panel,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: EdgeInsets.all(18),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('CARD COLOUR', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600)),
+            SizedBox(height: 4),
+            Text('The colour at the top of each exercise card', style: TextStyle(color: dim, fontSize: 12.5)),
+            SizedBox(height: 14),
+            Wrap(spacing: 10, runSpacing: 10, children: [
+              for (final e in cardColorOptions.entries)
+                GestureDetector(
+                  onTap: () => Navigator.pop(ctx, e.key),
+                  child: Container(
+                    padding: EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                    decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(20), border: Border.all(color: e.key == cur ? gold : line, width: e.key == cur ? 1.6 : 1)),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Container(width: 14, height: 14, decoration: BoxDecoration(shape: BoxShape.circle, color: e.value == null ? null : Color(e.value!), border: Border.all(color: faint))),
+                      SizedBox(width: 8),
+                      Text(e.key[0].toUpperCase() + e.key.substring(1), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                    ]),
+                  ),
+                ),
+            ]),
+          ]),
+        ),
+      ),
+    );
+    if (v != null) await _save('cardColor', v, data.copyWith(settingsPatch: {'cardColor': v}));
+  }
+
   Future<void> _deleteRoutine(Routine r) async {
     final ok = await showDialog<bool>(
       context: context,
@@ -175,9 +215,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
           SettingsRow(label: 'Guest mode', sub: 'Sign up free to sync and keep your workouts', trailing: SrAction('Sign up', onTap: _linkGuest))
         else
           SettingsRow(label: data.email.isEmpty ? 'Signed in' : data.email, sub: 'Synced to your account', trailing: SrAction('Log out', onTap: () => FirebaseAuth.instance.signOut())),
+        if (!data.isGuest)
+          SettingsRow(
+            label: 'Profile icon',
+            sub: 'Choose how your account appears',
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              AvatarBadge(data.rawSettings['avatar'] is String ? data.rawSettings['avatar'] as String : 'dumbbell', size: 30),
+              SizedBox(width: 10),
+              SrAction('Change', onTap: () => pickAvatar(context, data, widget.uid, widget.onData)),
+            ]),
+          ),
         if (data.isGuest) SettingsRow(label: 'Leave guest mode', sub: 'Log out of this guest session', trailing: SrAction('Log out', onTap: () => FirebaseAuth.instance.signOut())),
         if (!data.isGuest && (FirebaseAuth.instance.currentUser?.providerData.any((p) => p.providerId == 'password') ?? false))
           SettingsRow(label: 'Change password', sub: 'Needs your current password', trailing: SrAction('Change', onTap: _changePassword)),
+      ]),
+      SectionTitle('Brief', top: 4),
+      SettingsGroup(rows: [
+        SettingsRow(label: 'Brief', sub: 'Every add, edit, and rename \u2014 what changed and when', trailing: SrAction('View', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => BriefScreen(pro: data.isPro, onUpgrade: _openPlans))))),
       ]),
       SectionTitle('Plan', top: 4),
       SettingsGroup(rows: [
@@ -193,6 +247,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
           label: 'Units',
           sub: 'Applies to new and existing entries',
           trailing: Seg(options: ['KG', 'LB'], selected: data.unit == 'lb' ? 1 : 0, onChanged: (i) => _save('unit', i == 1 ? 'lb' : 'kg', data.copyWith(unit: i == 1 ? 'lb' : 'kg'))),
+        ),
+        SettingsRow(
+          label: 'Bodyweight & Goal',
+          sub: 'Powers real load, PRs, and progression tips in Pro Tips',
+          value: '${data.rawSettings['bodyweightKg'] is num && (data.rawSettings['bodyweightKg'] as num) > 0 ? '${data.w((data.rawSettings['bodyweightKg'] as num).toDouble())} ${data.unit}' : 'Not set'} · ${const {'strength': 'Strength', 'endurance': 'Endurance'}['${data.rawSettings['goal']}'] ?? 'Hypertrophy'}',
+          trailing: SrAction(data.rawSettings['bodyweightKg'] is num ? 'Edit' : 'Set', onTap: () => editProfileSheet(context, data, widget.uid, widget.onData, widget.onReload)),
         ),
         SettingsRow(
           label: 'Rest timer start',
@@ -247,6 +307,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
             builder: (context, m, _) => Seg(options: ['Dark', 'Light', 'Auto'], selected: m == 'light' ? 1 : (m == 'auto' ? 2 : 0), onChanged: (i) => ThemeCtl.set(i == 1 ? 'light' : (i == 2 ? 'auto' : 'dark'))),
           ),
         ),
+        SettingsRow(
+          label: 'Seasonal theme',
+          sub: 'Christmas look (dark mode): Auto shows 15 Dec to 2 Jan · this phone only',
+          trailing: ValueListenableBuilder<String>(
+            valueListenable: SeasonCtl.mode,
+            builder: (context, m, _) => Seg(options: ['Off', 'Auto', 'On'], selected: m == 'off' ? 0 : (m == 'on' ? 2 : 1), onChanged: (i) => SeasonCtl.set(i == 0 ? 'off' : (i == 2 ? 'on' : 'auto'))),
+          ),
+        ),
+        SettingsRow(label: 'Card colour', sub: 'Top colour of exercise cards', trailing: SrAction(((data.rawSettings['cardColor'] ?? 'teal').toString()), onTap: _pickCardColor)),
       ]),
       SectionTitle('Routines', top: 4),
       SettingsGroup(rows: [

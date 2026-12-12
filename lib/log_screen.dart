@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'assistant_screen.dart';
+import 'brief.dart';
 import 'push.dart';
 import 'session_summary.dart';
 import 'coach.dart';
@@ -94,12 +95,18 @@ class _LogScreenState extends State<LogScreen> {
 
   Future<void> startRoutine(Routine r) async {
     final ok = await run(() => repo.startWith(r.name, [for (final e in r.exercises) {'name': e.name, 'muscle': e.muscle, 'kind': e.cardio ? 'cardio' : null}], reuseId: _emptyId));
-    if (ok) _toast('Started ${r.name}');
+    if (ok) {
+      _toast('Started ${r.name}');
+      Brief.log('Started routine "${r.name}"');
+    }
   }
 
   Future<void> startRepeat(WorkoutSession src) async {
     final ok = await run(() => repo.startWith(src.title, [for (final e in src.exercises) {'name': e.name, 'muscle': e.muscle, 'kind': e.cardio ? 'cardio' : null}], reuseId: _emptyId));
-    if (ok) _toast('Started ${src.title}');
+    if (ok) {
+      _toast('Started ${src.title}');
+      Brief.log('Started new session repeating "${src.title}"', 'History');
+    }
   }
 
   Future<void> resetLog(WorkoutSession s) async {
@@ -117,6 +124,7 @@ class _LogScreenState extends State<LogScreen> {
     );
     if (yes != true) return;
     final ok = await run(() => repo.resetSession(s.id));
+    if (ok) Brief.log('Reset today\u2019s log');
     if (ok && mounted) setState(() {
       openId = null;
       closedIds.clear();
@@ -125,7 +133,10 @@ class _LogScreenState extends State<LogScreen> {
 
   Future<void> startTemplate(Tpl t) async {
     final ok = await run(() => repo.startWith(t.label, [for (final e in t.exercises) {'name': e.name, 'muscle': e.muscle, 'targetSets': e.sets}], reuseId: _emptyId));
-    if (ok) _toast('Started ${t.label}');
+    if (ok) {
+      _toast('Started ${t.label}');
+      Brief.log('Started ${t.label}');
+    }
   }
 
   Future<void> openRoutines() async {
@@ -179,6 +190,7 @@ class _LogScreenState extends State<LogScreen> {
       final l = await repo.saveRoutine(name, [for (final e in exs) {'name': e.name, 'muscle': e.muscle, 'kind': e.cardio ? 'cardio' : null}]);
       widget.onData(widget.data.copyWith(routines: parseRoutines(l)));
       _toast('Routine saved');
+      Brief.log('Saved routine "$name" \u00b7 ${exs.length} exercise${exs.length == 1 ? '' : 's'}');
     } on SaveException catch (e) {
       _toast(e.message);
     } catch (_) {
@@ -257,6 +269,7 @@ class _LogScreenState extends State<LogScreen> {
     Push.ex = ex.name;
     Push.setNo = ex.sets.length + (warm ? 0 : 1);
     if (widget.data.restAuto && !ex.cardio) widget.timer.start(widget.data.restSeconds);
+    Brief.log('Added ${warm ? 'warm-up ' : 'set '}${widget.data.w(kg)} ${widget.data.unit} \u00d7 $reps to "${ex.name}"${pr != null ? ' \u2014 new PR' : ''}');
     _bg(() => repo.addSet(s.id, ex.id, id, kg, reps, prType: pr, warm: warm));
     return true;
   }
@@ -272,6 +285,7 @@ class _LogScreenState extends State<LogScreen> {
       openId = id; // the new one opens, the old one closes
       closedIds.remove(id);
     });
+    Brief.log('Added exercise "${pick.name}"');
     _bg(() => repo.addExercise(s.id, id, pick.name, pick.muscle, cardio: pick.cardio));
   }
 
@@ -290,6 +304,7 @@ class _LogScreenState extends State<LogScreen> {
       ),
     );
     if (name == null) return;
+    Brief.log('Renamed the workout to "$name"');
     await run(() => repo.renameSession(s.id, name));
   }
 
@@ -308,6 +323,7 @@ class _LogScreenState extends State<LogScreen> {
     );
     if (ok != true) return;
     final done = await run(() => repo.finishSession(s.id));
+    if (done) Brief.log('Finished session "${s.title}" \u00b7 ${s.exerciseCount} exercise${s.exerciseCount == 1 ? '' : 's'} \u00b7 ${s.setCount} sets');
     if (done && mounted) {
       setState(() {
         openId = null;
@@ -429,7 +445,10 @@ class _LogScreenState extends State<LogScreen> {
       ));
     } else {
       children.addAll([
-        _NameField(key: ValueKey('name-${s.id}'), name: s.name, onCommit: (v) => run(() => repo.renameSession(s.id, v))),
+        _NameField(key: ValueKey('name-${s.id}'), name: s.name, onCommit: (v) {
+          Brief.log('Renamed the workout to "$v"');
+          return run(() => repo.renameSession(s.id, v));
+        }),
         SizedBox(height: 8),
         DefaultTextStyle(
           style: TextStyle(fontFamily: 'JBMono', fontSize: 12, color: dim),
@@ -478,6 +497,7 @@ class _LogScreenState extends State<LogScreen> {
           unit: data.unit,
           open: _isOpen(s, ex),
           busy: busy,
+          cardColor: cardColorOf(data),
           prefill: data.rawSettings['prefillSets'] == false ? null : data.lastSetFor(ex.name),
           prevSets: data.prevSetsFor(ex.name),
           lastBest: data.lastBestFor(ex.name),
@@ -485,12 +505,25 @@ class _LogScreenState extends State<LogScreen> {
           onToggle: () => _toggleCard(s, ex),
           distUnit: data.unit == 'lb' ? 'mi' : 'km',
           onAddSet: (kg, reps, warm) => addSetAndRest(s, ex, kg, reps, warm),
-          onAddCardio: (sec, km, inc) => run(() => repo.addCardio(s.id, ex.id, sec, km, inc)),
-          onDeleteCardio: (c) => run(() => repo.deleteCardio(s.id, ex.id, c.id)),
-          onEditSet: (set, kg, reps, note) => run(() => repo.editSet(s.id, ex.id, set.id, kg, reps, note: note)),
-          onDeleteSet: (set) => run(() => repo.deleteSet(s.id, ex.id, set.id)),
+          onAddCardio: (sec, km, inc) {
+            Brief.log('Added cardio ${fmtMMSS(sec)} to "${ex.name}"');
+            return run(() => repo.addCardio(s.id, ex.id, sec, km, inc));
+          },
+          onDeleteCardio: (c) {
+            Brief.log('Deleted a cardio entry from "${ex.name}"');
+            return run(() => repo.deleteCardio(s.id, ex.id, c.id));
+          },
+          onEditSet: (set, kg, reps, note) {
+            Brief.log('Edited set on "${ex.name}": ${data.w(set.kg)} \u00d7 ${set.reps} \u2192 ${data.w(kg)} \u00d7 $reps');
+            return run(() => repo.editSet(s.id, ex.id, set.id, kg, reps, note: note));
+          },
+          onDeleteSet: (set) {
+            Brief.log('Deleted set ${data.w(set.kg)} \u00d7 ${set.reps} from "${ex.name}"');
+            return run(() => repo.deleteSet(s.id, ex.id, set.id));
+          },
           onDeleteExercise: () async {
             final ok = await run(() => repo.deleteExercise(s.id, ex.id));
+            if (ok) Brief.log('Deleted exercise "${ex.name}"');
             if (ok && mounted) setState(() {
       openId = null;
       closedIds.clear();
@@ -570,7 +603,9 @@ class ExerciseCard extends StatefulWidget {
     required this.onEditSet,
     required this.onDeleteSet,
     required this.onDeleteExercise,
+    this.cardColor,
   });
+  final Color? cardColor;
   final Exercise ex;
   final double factor;
   final String unit;
@@ -988,7 +1023,12 @@ class _ExerciseCardState extends State<ExerciseCard> {
         child: Container(
           margin: EdgeInsets.only(bottom: 8),
           padding: EdgeInsets.fromLTRB(12, 10, 10, 10),
-          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
+          decoration: BoxDecoration(
+            color: panel,
+            gradient: widget.cardColor == null ? null : LinearGradient(colors: [widget.cardColor!.withOpacity(.32), widget.cardColor!.withOpacity(0)], stops: [0, .92]),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: widget.cardColor == null ? faint : Color.lerp(line, widget.cardColor, .58)!, width: 1.5),
+          ),
           child: Row(children: [
             if (hasPic) ...[ExPic(name: ex.name, size: 38), SizedBox(width: 10)],
             Expanded(
@@ -1011,10 +1051,27 @@ class _ExerciseCardState extends State<ExerciseCard> {
         ),
       );
     }
+    final cc = widget.cardColor;
     return Container(
       margin: EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: gold.withOpacity(.45))),
-      child: Column(children: [
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: cc == null ? gold.withOpacity(.45) : Color.lerp(line, cc, .58)!, width: 1.5)),
+      child: Stack(children: [
+        if (cc != null)
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 96,
+            child: IgnorePointer(
+              child: ShaderMask(
+                blendMode: BlendMode.dstIn,
+                shaderCallback: (r) => LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.white, Colors.white.withOpacity(0)], stops: [.55, 1]).createShader(r),
+                child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [cc.withOpacity(.32), cc.withOpacity(0)], stops: [0, .92]))),
+              ),
+            ),
+          ),
+        Column(children: [
         Padding(
           padding: EdgeInsets.fromLTRB(14, 14, 4, 10),
           child: Row(children: [
@@ -1040,6 +1097,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
         ),
         if (!ex.cardio) _tiles(ex),
         if (ex.cardio) _cardioPanel(ex) else _strengthBody(ex),
+        ]),
       ]),
     );
   }
@@ -1168,4 +1226,21 @@ class _NameFieldState extends State<_NameField> {
       Container(height: 1, decoration: BoxDecoration(gradient: LinearGradient(colors: [gold, gold.withOpacity(0)]))),
     ]);
   }
+}
+
+const cardColorOptions = <String, int?>{
+  'teal': 0xFF3FC1C9,
+  'sky': 0xFF5AA9FF,
+  'violet': 0xFF9B7BFF,
+  'pink': 0xFFFF7BB0,
+  'coral': 0xFFFF7A6B,
+  'green': 0xFF4CD08A,
+  'gold': 0xFFE9B949,
+  'off': null,
+};
+
+Color? cardColorOf(UserData d) {
+  final k = (d.rawSettings['cardColor'] ?? 'teal').toString();
+  final v = cardColorOptions.containsKey(k) ? cardColorOptions[k] : cardColorOptions['teal'];
+  return v == null ? null : Color(v);
 }
