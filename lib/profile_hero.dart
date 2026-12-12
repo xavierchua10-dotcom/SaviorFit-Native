@@ -150,7 +150,7 @@ class _ProfileHeroState extends State<ProfileHero> with SingleTickerProviderStat
               Positioned(
                 right: -6,
                 top: -8,
-                child: IgnorePointer(child: SizedBox(width: 56, height: 66, child: AnimatedBuilder(animation: _flame, builder: (_, __) => CustomPaint(painter: _FlamePainter(_flame.value, p.streak)))))),
+                child: IgnorePointer(child: SizedBox(width: 56, height: 66, child: AnimatedBuilder(animation: _flame, builder: (_, __) => CustomPaint(painter: _FlamePainter(_flame.value, p.streak))))),
               ),
             Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text.rich(TextSpan(children: [

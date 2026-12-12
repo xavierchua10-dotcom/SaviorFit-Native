@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'ex_lib.dart';
 import 'models.dart';
+import 'pro.dart';
 
 /// Progression tips ("Tips & Target"): ported line by line from the web app's overloadTipForExercise.
 class RepRange {
@@ -22,7 +23,7 @@ double e1rm(double w, int reps) {
   return r == 1 ? w : w * (1 + r / 30);
 }
 
-double roundNice(double v) => (v * 100).round() / 100;
+double roundNiceKg(double v) => (v * 100).round() / 100;
 
 int prRepFloor(UserData d) => math.max(1, math.min(5, repRangeOf(d).min));
 
@@ -33,10 +34,10 @@ double stepKgFor(UserData d, double w, String? muscle) {
   if (muscle != null && _smallMuscles.contains(muscle)) base = math.min(base, 1.25);
   final goal = (d.rawSettings['goal'] ?? 'hypertrophy').toString();
   final mult = goal == 'strength' ? 1.5 : (goal == 'endurance' ? 0.5 : 1.0);
-  return roundNice(base * mult);
+  return roundNiceKg(base * mult);
 }
 
-double smallIncrementKg(UserData d, double w, String? muscle) => roundNice(w + stepKgFor(d, w, muscle));
+double smallIncrementKg(UserData d, double w, String? muscle) => roundNiceKg(w + stepKgFor(d, w, muscle));
 
 double loadScaledJumpKg(UserData d, double w, int reps, String? muscle, int repMin) {
   final e1 = e1rm(w, math.min(reps, 20));
@@ -44,7 +45,7 @@ double loadScaledJumpKg(UserData d, double w, int reps, String? muscle, int repM
   final step = stepKgFor(d, w, muscle);
   final snapped = (raw / step).round() * step;
   final capped = math.min(snapped, w * 1.2);
-  return roundNice(math.max(capped, smallIncrementKg(d, w, muscle)));
+  return roundNiceKg(math.max(capped, smallIncrementKg(d, w, muscle)));
 }
 
 ({double lo, double hi}) nextWeightRangeKg(UserData d, double eff, String? muscle) {
@@ -58,7 +59,7 @@ double loadScaledJumpKg(UserData d, double w, int reps, String? muscle, int repM
     lo = step;
     hi = step * 2;
   }
-  return (lo: roundNice(eff + lo), hi: roundNice(eff + hi));
+  return (lo: roundNiceKg(eff + lo), hi: roundNiceKg(eff + hi));
 }
 
 String describeLoad(UserData d, String name, double loggedKg) {
@@ -174,14 +175,14 @@ Tip? overloadTip(UserData d, Exercise ex) {
     target = 'Maintain $bl until you match your recent best';
     detail = 'Top set here was $bl × ${best.reps}, below your recent best on ${ex.name}. Aim to match that number before chasing a new PR.';
   } else if (best.reps > r.overshoot) {
-    final big = roundNice(loadScaledJumpKg(d, bestEff, best.reps, ex.muscle, r.min) - bwOffset);
+    final big = roundNiceKg(loadScaledJumpKg(d, bestEff, best.reps, ex.muscle, r.min) - bwOffset);
     headline = 'Weight is too light — jump up';
     target = 'Target: ${describeLoad(d, ex.name, big)} next session, aim to land in $rm reps';
     detail = 'You hit ${best.reps} reps at $bl — well past the $rm ${r.label} range, so this weight is too light. Based on that effort, jump up to about ${describeLoad(d, ex.name, big)} next session — scaled to your current strength — and aim to land back in the $rm range.' +
         (best.reps > r.extreme ? ' That’s a lot of reps for one set — the jump above is capped to stay realistic rather than trust the math past the point it means anything, so double check the numbers if that rep count wasn’t intentional.' : '');
   } else if (best.reps >= r.max) {
     final nr = nextWeightRangeKg(d, bestEff, ex.muscle);
-    final txt = describeLoadRange(d, ex.name, roundNice(nr.lo - bwOffset), roundNice(nr.hi - bwOffset));
+    final txt = describeLoadRange(d, ex.name, roundNiceKg(nr.lo - bwOffset), roundNiceKg(nr.hi - bwOffset));
     headline = 'Add weight next time';
     target = 'Target: $txt next session, aim for $rm reps';
     detail = 'You hit ${best.reps} reps at $bl — the top of the $rm ${r.label} range. Bump the weight to $txt next session and reset toward the $rm rep range.';
