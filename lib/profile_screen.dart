@@ -14,6 +14,7 @@ import 'brief.dart';
 import 'log_screen.dart';
 import 'season.dart';
 import 'profile_extra.dart';
+import 'profile_hero.dart';
 import 'push.dart';
 import 'routines_screen.dart';
 import 'settings_extra.dart';
@@ -209,7 +210,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final isPro = data.isPro;
     final done = data.done.length;
     return ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, 130), children: [
-      SectionTitle('Account', top: 0),
+      ProfileHero(data: data),
+      SectionTitle('Account', top: 14),
       SettingsGroup(rows: [
         if (data.isGuest)
           SettingsRow(label: 'Guest mode', sub: 'Sign up free to sync and keep your workouts', trailing: SrAction('Sign up', onTap: _linkGuest))

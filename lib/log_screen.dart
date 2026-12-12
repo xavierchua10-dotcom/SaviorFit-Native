@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'assistant_screen.dart';
 import 'brief.dart';
@@ -7,6 +10,7 @@ import 'push.dart';
 import 'session_summary.dart';
 import 'coach.dart';
 import 'coach_ui.dart';
+import 'content.dart';
 import 'pro.dart';
 import 'home.dart';
 import 'login_screen.dart';
@@ -517,7 +521,7 @@ class _LogScreenState extends State<LogScreen> {
       children.addAll([
         _NameField(key: ValueKey('name-${s.id}'), name: s.name, onCommit: (v) {
           Brief.log('Renamed the workout to "$v"');
-          return run(() => repo.renameSession(s.id, v));
+          run(() => repo.renameSession(s.id, v));
         }),
         SizedBox(height: 8),
         DefaultTextStyle(
@@ -751,6 +755,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
 
   @override
   void dispose() {
+    _tick?.cancel();
     PlateBus.pick.removeListener(_plate);
     wCtl.dispose();
     rCtl.dispose();
@@ -917,6 +922,49 @@ class _ExerciseCardState extends State<ExerciseCard> {
             ]),
           ),
         SizedBox(height: 8),
+        if (CardioTimerStore.exId == ex.id) ...[
+          Container(
+            width: double.infinity,
+            padding: EdgeInsets.symmetric(vertical: 14),
+            decoration: BoxDecoration(color: gold.withOpacity(.10), borderRadius: BorderRadius.circular(14), border: Border.all(color: gold.withOpacity(.4))),
+            child: Column(children: [
+              Text('TIMER RUNNING', style: TextStyle(fontFamily: 'JBMono', fontSize: 10, letterSpacing: 1.4, color: dim, fontWeight: FontWeight.w700)),
+              SizedBox(height: 4),
+              Text(fmtMMSS(CardioTimerStore.elapsed), style: TextStyle(fontFamily: 'Oswald', fontSize: 34, fontWeight: FontWeight.w700, color: gold, height: 1.1)),
+            ]),
+          ),
+          SizedBox(height: 8),
+          Row(children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: () async {
+                  await CardioTimerStore.clear();
+                  if (mounted) setState(() {});
+                },
+                style: OutlinedButton.styleFrom(minimumSize: Size.fromHeight(44), side: BorderSide(color: line), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                child: Text('Cancel', style: TextStyle(color: dim, fontWeight: FontWeight.w700)),
+              ),
+            ),
+            SizedBox(width: 8),
+            Expanded(
+              flex: 2,
+              child: FilledButton(
+                onPressed: () async {
+                  final e = CardioTimerStore.elapsed;
+                  await CardioTimerStore.clear();
+                  if (!mounted) return;
+                  setState(() {
+                    cMin.text = '${e ~/ 60}';
+                    cSec.text = '${e % 60}';
+                  });
+                },
+                style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Colors.black, minimumSize: Size.fromHeight(44), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                child: Text('\u25A0 Stop & use', style: TextStyle(fontWeight: FontWeight.w800)),
+              ),
+            ),
+            PopupMenuButton<String>(color: panel2, onSelected: _menu, icon: Icon(Icons.more_horiz, color: dim), itemBuilder: (_) => _menuItems()),
+          ]),
+        ] else ...[
         Row(children: [
           Expanded(child: _field(cMin, 'min', decimal: true)),
           SizedBox(width: 8),
@@ -933,6 +981,19 @@ class _ExerciseCardState extends State<ExerciseCard> {
               child: Text('Add entry', style: TextStyle(fontWeight: FontWeight.w800)),
             ),
           ),
+          SizedBox(width: 8),
+          Expanded(
+            child: OutlinedButton(
+              onPressed: widget.busy
+                  ? null
+                  : () async {
+                      await CardioTimerStore.start(ex.id);
+                      if (mounted) setState(() {});
+                    },
+              style: OutlinedButton.styleFrom(minimumSize: Size.fromHeight(44), side: BorderSide(color: gold.withOpacity(.6)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+              child: Text('\u25B6 Start timer', style: TextStyle(color: gold, fontWeight: FontWeight.w800)),
+            ),
+          ),
           PopupMenuButton<String>(
             color: panel2,
             onSelected: _menu,
@@ -940,6 +1001,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
             itemBuilder: (_) => _menuItems(),
           ),
         ]),
+        ],
       ]),
     );
   }
@@ -973,10 +1035,20 @@ class _ExerciseCardState extends State<ExerciseCard> {
 
   bool adding = false; // inline add row open
 
+  Timer? _tick;
+
   @override
   void initState() {
     super.initState();
     PlateBus.pick.addListener(_plate);
+    if (widget.ex.cardio) {
+      CardioTimerStore.load().then((_) {
+        if (mounted) setState(() {});
+      });
+      _tick = Timer.periodic(Duration(seconds: 1), (_) {
+        if (mounted && CardioTimerStore.exId == widget.ex.id) setState(() {});
+      });
+    }
   }
 
   void _plate() {
@@ -1293,6 +1365,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
                 ]),
               ),
             ),
+            if (_howto(ex.name) != null) IconButton(onPressed: () => _showHowto(ex), icon: Icon(Icons.help_outline, color: dim, size: 20), tooltip: 'How to do it'),
             IconButton(onPressed: widget.onToggle, icon: Icon(Icons.keyboard_arrow_up, color: dim)),
             PopupMenuButton<String>(
               color: panel2,
@@ -1307,6 +1380,68 @@ class _ExerciseCardState extends State<ExerciseCard> {
         if (ex.cardio) _cardioPanel(ex) else _strengthBody(ex),
         ]),
       ]),
+    );
+  }
+
+  Map<String, dynamic>? _howto(String name) {
+    final a = Content.map('HOWTO'), b = Content.map('HOWTO_CARDIO');
+    final v = a[name] ?? b[name];
+    return v is Map ? Map<String, dynamic>.from(v) : null;
+  }
+
+  void _showHowto(Exercise ex) {
+    final h = _howto(ex.name);
+    if (h == null) return;
+    final steps = [for (final x in (h['steps'] as List? ?? const [])) '$x'];
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: panel,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (ctx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * .85),
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(18, 18, 18, 22),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                if (ExPic.has(ex.name)) ...[ExPic(name: ex.name, size: 58), SizedBox(width: 12)],
+                Expanded(child: Text(ex.name.toUpperCase(), style: TextStyle(fontFamily: 'Oswald', fontSize: 19, fontWeight: FontWeight.w700, letterSpacing: .4))),
+              ]),
+              SizedBox(height: 14),
+              Text('HOW TO', style: TextStyle(fontFamily: 'JBMono', fontSize: 10.5, letterSpacing: 1.5, color: gold, fontWeight: FontWeight.w700)),
+              SizedBox(height: 8),
+              for (int i = 0; i < steps.length; i++)
+                Padding(
+                  padding: EdgeInsets.only(bottom: 10),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    CircleAvatar(radius: 11, backgroundColor: gold.withOpacity(.18), child: Text('${i + 1}', style: TextStyle(fontSize: 11, color: gold, fontWeight: FontWeight.w800))),
+                    SizedBox(width: 10),
+                    Expanded(child: Text(steps[i], style: TextStyle(fontSize: 14, height: 1.4))),
+                  ]),
+                ),
+              if (h['start'] != null) ...[
+                SizedBox(height: 4),
+                Container(
+                  width: double.infinity,
+                  padding: EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: ok.withOpacity(.10), borderRadius: BorderRadius.circular(12), border: Border.all(color: ok.withOpacity(.4))),
+                  child: Text.rich(TextSpan(children: [TextSpan(text: 'Starting out: ', style: TextStyle(fontWeight: FontWeight.w800)), TextSpan(text: '${h['start']}')]), style: TextStyle(fontSize: 13.5, height: 1.4)),
+                ),
+              ],
+              if (h['avoid'] != null) ...[
+                SizedBox(height: 8),
+                Container(
+                  width: double.infinity,
+                  padding: EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: Color(0xFFE5686B).withOpacity(.10), borderRadius: BorderRadius.circular(12), border: Border.all(color: Color(0xFFE5686B).withOpacity(.4))),
+                  child: Text.rich(TextSpan(children: [TextSpan(text: 'Avoid: ', style: TextStyle(fontWeight: FontWeight.w800)), TextSpan(text: '${h['avoid']}')]), style: TextStyle(fontSize: 13.5, height: 1.4)),
+                ),
+              ],
+            ]),
+          ),
+        ),
+      ),
     );
   }
 
@@ -1496,4 +1631,47 @@ Color? cardColorOf(UserData d) {
   final k = (d.rawSettings['cardColor'] ?? 'teal').toString();
   final v = cardColorOptions.containsKey(k) ? cardColorOptions[k] : cardColorOptions['teal'];
   return v == null ? null : Color(v);
+}
+
+/// The cardio stopwatch: one at a time, kept on this phone so it survives closing the app.
+class CardioTimerStore {
+  static String? exId;
+  static int startMs = 0;
+  static bool loaded = false;
+
+  static Future<void> load() async {
+    if (loaded) return;
+    loaded = true;
+    try {
+      final p = await SharedPreferences.getInstance();
+      exId = p.getString('cardio_timer_ex');
+      startMs = p.getInt('cardio_timer_start') ?? 0;
+      if (exId == null || startMs == 0) {
+        exId = null;
+        startMs = 0;
+      }
+    } catch (_) {}
+  }
+
+  static Future<void> start(String id) async {
+    exId = id;
+    startMs = DateTime.now().millisecondsSinceEpoch;
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setString('cardio_timer_ex', id);
+      await p.setInt('cardio_timer_start', startMs);
+    } catch (_) {}
+  }
+
+  static Future<void> clear() async {
+    exId = null;
+    startMs = 0;
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.remove('cardio_timer_ex');
+      await p.remove('cardio_timer_start');
+    } catch (_) {}
+  }
+
+  static int get elapsed => startMs == 0 ? 0 : ((DateTime.now().millisecondsSinceEpoch - startMs) ~/ 1000).clamp(0, 86400 * 2);
 }

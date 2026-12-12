@@ -1,7 +1,7 @@
 import 'season.dart';
 import 'package:flutter/material.dart';
 
-import 'challenge.dart';
+import 'today.dart';
 import 'extras.dart';
 import 'rest_day.dart';
 import 'models.dart';
@@ -538,11 +538,16 @@ class _LogHomeState extends State<LogHome> {
             if (!fresh && st.streak >= 2) _chip('🔥 ${st.streak} day streak'),
             if (!fresh) _chip('💪 ${st.week}${data.weekGoal != null ? '/${data.weekGoal}' : ''} this week'),
             if (!fresh && st.prs > 0) _chip('🏆 ${st.prs} PR${st.prs == 1 ? '' : 's'}'),
-            _chip('🎯 Daily challenge', fg: Color(0xFFF5A623), bd: Color(0xFFF5A623).withOpacity(.5), bgc: Color(0xFFF5A623).withOpacity(.08), onTap: () => setState(() => chOpen = !chOpen)),
+            Padding(
+              padding: EdgeInsets.only(right: 8),
+              child: TodayFab(
+                data: data,
+                onTap: () => showToday(context, data: data, uid: widget.uid, onData: widget.onData, onStartRoutine: (r) async => widget.onStartRoutine(r), onGoLog: () {}),
+              ),
+            ),
           ]),
         ),
       ),
-      if (chOpen) ...[ChallengeCard(data: data, uid: widget.uid, onData: widget.onData), SizedBox(height: 12)],
       if (_deloadN() > 0) ...[_deloadCard(_deloadN()), SizedBox(height: 12)],
       hero,
       SizedBox(height: 12),

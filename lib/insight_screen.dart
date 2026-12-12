@@ -5,6 +5,7 @@ import 'body_view.dart';
 import 'cardio_view.dart';
 import 'repo.dart';
 import 'models.dart';
+import 'muscle_volume.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -82,6 +83,83 @@ class _InsightState extends State<InsightScreen> {
     );
   }
 
+  Future<void> _mgSettings() async {
+    String mode = '${data.rawSettings['progressOverviewMode'] ?? 'regular'}';
+    final stored = data.rawSettings['customMuscleTargets'] is Map ? data.rawSettings['customMuscleTargets'] as Map : {};
+    final enabled = data.rawSettings['customMuscleGroupsEnabled'] is Map ? data.rawSettings['customMuscleGroupsEnabled'] as Map : {};
+    final ctl = {for (final k in mgOrder) k: TextEditingController(text: '${(stored[k] is num && (stored[k] as num) > 0) ? (stored[k] as num).toInt() : mgCaps[k]}')};
+    final on = {for (final k in mgOrder) k: enabled[k] != false};
+    const desc = {
+      'regular': 'Standard \u2014 more exercises and sets spread through the week. Fits a typical push/pull/legs or upper/lower split.',
+      'intensity': 'Advanced \u2014 very few sets, each pushed close to failure, with more recovery before that muscle is hit again.',
+      'custom': 'Your own weekly set target per muscle. Switch a muscle off to hide it.',
+    };
+    String? err;
+    final res = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: panel,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+          child: SafeArea(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * .88),
+              child: ListView(shrinkWrap: true, padding: EdgeInsets.fromLTRB(18, 18, 18, 18), children: [
+                Text('VOLUME SETTINGS', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600)),
+                SizedBox(height: 12),
+                Seg(options: ['Regular', 'Intensity', 'Custom'], selected: mode == 'intensity' ? 1 : (mode == 'custom' ? 2 : 0), onChanged: (i) => set(() => mode = i == 1 ? 'intensity' : (i == 2 ? 'custom' : 'regular'))),
+                SizedBox(height: 10),
+                Text(desc[mode]!, style: TextStyle(color: dim, fontSize: 12.5, height: 1.4)),
+                if (mode == 'custom') ...[
+                  SizedBox(height: 10),
+                  for (final k in mgOrder)
+                    Row(children: [
+                      Switch(value: on[k]!, activeColor: gold, onChanged: (v) => set(() => on[k] = v)),
+                      Expanded(child: Text(k, style: TextStyle(fontWeight: FontWeight.w600, color: on[k]! ? txt : faint))),
+                      SizedBox(
+                        width: 70,
+                        child: TextField(controller: ctl[k], enabled: on[k]!, keyboardType: TextInputType.number, textAlign: TextAlign.center, decoration: InputDecoration(isDense: true, suffixText: 'sets')),
+                      ),
+                    ]),
+                ],
+                if (err != null) Padding(padding: EdgeInsets.only(top: 8), child: Text(err!, style: TextStyle(color: Color(0xFFE5686B), fontSize: 12.5))),
+                SizedBox(height: 14),
+                FilledButton(
+                  onPressed: () {
+                    if (mode == 'custom') {
+                      for (final k in mgOrder) {
+                        final v = int.tryParse(ctl[k]!.text.trim());
+                        if (on[k]! && (v == null || v < 1 || v > 99)) return set(() => err = 'Enter a number 1\u201399 for every muscle that is on.');
+                      }
+                      if (on.values.every((v) => !v)) return set(() => err = 'Keep at least one muscle on.');
+                    }
+                    Navigator.pop(ctx, true);
+                  },
+                  style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Color(0xFF1C1500), minimumSize: Size.fromHeight(46), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                  child: Text(mode == 'custom' ? 'Save' : 'Apply', style: TextStyle(fontWeight: FontWeight.w800)),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+    if (res != true || !mounted) return;
+    final kv = <String, dynamic>{'progressOverviewMode': mode};
+    if (mode == 'custom') {
+      kv['customMuscleTargets'] = {for (final k in mgOrder) k: int.tryParse(ctl[k]!.text.trim()) ?? mgCaps[k]};
+      kv['customMuscleGroupsEnabled'] = {for (final k in mgOrder) k: on[k]!};
+    }
+    widget.onData(data.copyWith(settingsPatch: kv));
+    try {
+      await Repo(widget.uid).setSettings(kv);
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not save. Check your internet.')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
@@ -97,6 +175,16 @@ class _InsightState extends State<InsightScreen> {
             SizedBox(height: 4),
             Text('${sd(monday)} – ${sd(sunday)} · tap a dot', style: TextStyle(fontSize: 12, color: dim)),
           ]),
+        ),
+        GestureDetector(
+          onTap: _mgSettings,
+          child: Container(
+            width: 38,
+            height: 38,
+            margin: EdgeInsets.only(right: 8),
+            decoration: BoxDecoration(color: panel, shape: BoxShape.circle, border: Border.all(color: line)),
+            child: Icon(Icons.tune, size: 18, color: dim),
+          ),
         ),
         GestureDetector(
           onTap: () => _review(context),
