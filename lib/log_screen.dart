@@ -542,7 +542,7 @@ class _LogScreenState extends State<LogScreen> {
         },
         onOpenRoutines: openRoutines,
         onOpenTemplates: openTemplates,
-        onOpenAssistant: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AssistantScreen(data: widget.data))),
+        onOpenAssistant: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AssistantScreen(data: widget.data, uid: widget.uid, onData: widget.onData, onReload: widget.onReload))),
         onToggleUnit: _toggleUnit,
         onCoach: _openCoach,
       ));

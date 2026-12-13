@@ -329,7 +329,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
           SizedBox(width: 8),
           HeaderBtn(svg: svgClock, onTap: () => showRestPicker(context, cur.restSeconds, timer)),
           SizedBox(width: 8),
-          HeaderBtn(svg: svgChat, accent: true, spark: true, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AssistantScreen(data: cur)))),
+          HeaderBtn(svg: svgChat, accent: true, spark: true, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AssistantScreen(data: cur, uid: widget.user.uid, onData: setData, onReload: reload, onGoTab: go)))),
         ]),
       ]),
     );
