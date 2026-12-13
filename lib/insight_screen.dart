@@ -5,6 +5,7 @@ import 'ai.dart';
 import 'body_view.dart';
 import 'cardio_view.dart';
 import 'repo.dart';
+import 'celebrate.dart';
 import 'models.dart';
 import 'muscle_volume.dart';
 import 'theme.dart';
@@ -196,7 +197,8 @@ class _InsightState extends State<InsightScreen> {
     } catch (_) {}
   }
 
-  void _infoDialog() => showDialog<void>(
+  void _infoDialog() => Celebrate.showInfo(context, data, 'mgvolume');
+  void _oldInfoDialog() => showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
           backgroundColor: panel,

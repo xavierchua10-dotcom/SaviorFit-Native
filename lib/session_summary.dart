@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'ai.dart';
 import 'export.dart';
+import 'celebrate.dart';
 import 'models.dart';
 import 'pro.dart';
 import 'theme.dart';
@@ -193,7 +194,12 @@ class _SummarySheetState extends State<_SummarySheet> {
 
   Widget _metric(String label, String val, {String? delta, String dk = 'same'}) => Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(label, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, letterSpacing: .8, color: faint)),
+          Row(children: [
+            Flexible(child: Text(label, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, letterSpacing: .8, color: faint))),
+            if (label == 'VOLUME') InfoDot(data: widget.data, term: 'volume'),
+            if (label == 'EST. 1RM') InfoDot(data: widget.data, term: '1rm'),
+            if (label == 'TOP SET') InfoDot(data: widget.data, term: 'topset'),
+          ]),
           SizedBox(height: 2),
           Text(val, style: TextStyle(fontFamily: 'JBMono', fontSize: 14, fontWeight: FontWeight.w700, color: txt)),
           if (delta != null) Text(delta, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: _col(dk))),

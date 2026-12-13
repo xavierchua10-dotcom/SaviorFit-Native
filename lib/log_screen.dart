@@ -5,7 +5,9 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'assistant_screen.dart';
+import 'achievements.dart';
 import 'brief.dart';
+import 'celebrate.dart';
 import 'push.dart';
 import 'session_summary.dart';
 import 'coach.dart';
@@ -250,8 +252,36 @@ class _LogScreenState extends State<LogScreen> {
         supersetWith: e.supersetWith,
       );
 
+  final Set<String> _trophySeen = {};
+
+  static const _ratio = {'Glutes': 2.0, 'Back': 1.5, 'Quads': 1.5, 'Traps': 1.5, 'Calves': 1.5, 'Chest': 1.25, 'Hamstrings': 1.25, 'Shoulders': 0.75, 'Shoulder/Trap': 1.0, 'Triceps': 0.6, 'Biceps': 0.5};
+
+  /// One-time "that's strong" message when a muscle first passes its bodyweight ratio (needs your bodyweight in Profile).
+  void _checkStrength(Exercise ex, double kg) {
+    final bwRaw = widget.data.rawSettings['bodyweightKg'];
+    final bw = bwRaw is num ? bwRaw.toDouble() : 0.0;
+    if (bw <= 0) return;
+    final r = _ratio[ex.muscle];
+    if (r == null) return;
+    final seen = widget.data.rawSettings['strengthBadges'];
+    final map = <String, dynamic>{if (seen is Map) for (final e in seen.entries) '${e.key}': e.value};
+    if (map[ex.muscle] == true) return;
+    if (Eff.load(ex.name, kg) / bw < r) return;
+    map[ex.muscle] = true;
+    widget.onData(widget.data.copyWith(settingsPatch: {'strengthBadges': map}));
+    () async {
+      try {
+        await Repo(widget.uid).setSetting('strengthBadges', map);
+      } catch (_) {}
+    }();
+    Future.delayed(Duration(milliseconds: 1800), () {
+      if (mounted) _toast('That\u2019s strong AF \u2014 ${ex.muscle} just crossed ${r}\u00d7 your bodyweight on ${ex.name} \u{1F4AA}');
+    });
+  }
+
   Future<bool> addSetAndRest(WorkoutSession s, Exercise ex, double kg, int reps, bool warm) async {
     final pr = warm ? null : widget.data.prKind(ex.name, kg, reps);
+    final prevBest = warm ? 0.0 : Celebrate.prevBestE1rm(widget.data, ex.name);
     final id = newId();
     final entry = SetEntry(roundNice(kg), reps, id, pr != null, pr, null, DateTime.now());
     final next = WorkoutSession(
@@ -264,9 +294,26 @@ class _LogScreenState extends State<LogScreen> {
     );
     widget.onData(widget.data.withSession(next));
     if (pr != null) {
+      Celebrate.markFresh(id);
       if (widget.data.haptic) HapticFeedback.mediumImpact();
-      _toast('New PR on ${ex.name}!');
+      final joke = Celebrate.susJoke(widget.data, ex.name, kg, prevBest);
+      _toast(joke ?? Celebrate.prWording(pr, ex.name));
+      if (joke == null && prevBest > 0 && kg > 0 && !Eff.isHold(ex.name) && widget.data.rawSettings['setFlashEffect'] != false) {
+        final key = '${s.id}:${ex.name}';
+        if (_trophySeen.add(key)) {
+          final dlt = e1rm(Eff.load(ex.name, kg), reps) - prevBest;
+          Future.delayed(Duration(milliseconds: 350), () {
+            if (!mounted) return;
+            Celebrate.showTrophy(context,
+                kick: 'NEW PR',
+                title: ex.name,
+                sub: kg > 0 ? '${widget.data.w(kg)} ${widget.data.unit} \u00d7 $reps' : '$reps reps',
+                chip: dlt > 0.05 ? '+${widget.data.w(dlt)} ${widget.data.unit} EST. 1RM' : 'PERSONAL BEST');
+          });
+        }
+      }
     }
+    if (!warm) _checkStrength(ex, kg);
     if (widget.data.rawSettings['setFlashEffect'] != false && !warm) {
       setState(() => _flash = true);
       Future.delayed(Duration(milliseconds: 450), () {
@@ -405,7 +452,9 @@ class _LogScreenState extends State<LogScreen> {
       return;
     }
     final fin = WorkoutSession(id: s.id, name: s.name, when: DateTime.now(), active: false, coach: s.coach, exercises: kept);
+    final tiersBefore = Celebrate.tiers(widget.data);
     final snapshot = widget.data.withSession(fin);
+    final won = Celebrate.unlocks(snapshot, tiersBefore);
     widget.onData(snapshot);
     Brief.log('Finished session "${s.title}" \u00b7 ${s.exerciseCount} exercise${s.exerciseCount == 1 ? '' : 's'} \u00b7 ${s.setCount} sets');
     setState(() {
@@ -416,6 +465,11 @@ class _LogScreenState extends State<LogScreen> {
     if (!mounted) return;
     if (widget.data.rawSettings['sessionSummary'] != false) {
       await showSessionSummary(context, snapshot, fin);
+    }
+    if (won.isNotEmpty && mounted) {
+      Future.delayed(Duration(milliseconds: 500), () {
+        if (mounted) Celebrate.showAchBanner(context, won, onView: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AchievementsScreen(data: snapshot))));
+      });
     }
   }
 
@@ -1686,13 +1740,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
               if (up) ...[SizedBox(width: 6), GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => _upInfo(int.tryParse(label) == null ? 0 : int.parse(label) - 1, st, prev), child: Padding(padding: EdgeInsets.all(4), child: Icon(Icons.arrow_upward, size: 14, color: ok)))],
               if (st.isPR) ...[
                 SizedBox(width: 8),
-                GestureDetector(
-                  onTap: () => _prInfo(st),
-                  child: Container(
-                    padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(6)),
-                    child: Text('PR', style: TextStyle(color: Color(0xFF1A1300), fontSize: 10, fontWeight: FontWeight.w800)),
-                  ),
+                PrTag(setId: st.id, onTap: () => _prInfo(st)),
                 ),
               ],
               Spacer(),

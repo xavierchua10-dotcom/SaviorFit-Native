@@ -4,6 +4,7 @@ import 'package:share_plus/share_plus.dart';
 import 'cardio_progress.dart';
 import 'ex_lib.dart';
 import 'ex_pic.dart';
+import 'celebrate.dart';
 import 'models.dart';
 import 'pro.dart';
 import 'progress_share.dart';
@@ -238,8 +239,12 @@ class _ProgressScreenState extends State<ProgressScreen> {
             padding: EdgeInsets.fromLTRB(14, 12, 14, 12),
             decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(label, style: TextStyle(fontSize: 10, color: faint, letterSpacing: 1.2, fontWeight: FontWeight.w700)),
-              SizedBox(height: 6),
+              Row(children: [
+                Flexible(child: Text(label, style: TextStyle(fontSize: 10, color: faint, letterSpacing: 1.2, fontWeight: FontWeight.w700))),
+                if (label == 'EST. BEST 1RM') InfoDot(data: data, term: '1rm'),
+                if (label == 'LATEST TOP SET') InfoDot(data: data, term: 'topset'),
+              ]),
+              SizedBox(height: label.startsWith('EST') || label.startsWith('LATEST') ? 3 : 6),
               value,
             ]),
           ),
@@ -489,7 +494,9 @@ class _ProgressScreenState extends State<ProgressScreen> {
         child: Padding(
           padding: EdgeInsets.only(top: 14, bottom: 8),
           child: Row(children: [
-            Expanded(child: Text('PERSONAL RECORDS', style: TextStyle(fontFamily: 'Oswald', fontSize: 12.5, fontWeight: FontWeight.w600, letterSpacing: 1.75, color: dim))),
+            Text('PERSONAL RECORDS', style: TextStyle(fontFamily: 'Oswald', fontSize: 12.5, fontWeight: FontWeight.w600, letterSpacing: 1.75, color: dim)),
+            InfoDot(data: data, term: 'records'),
+            Spacer(),
             if (can) ...[
               Text('$total IN TOTAL', style: TextStyle(fontFamily: 'JBMono', fontSize: 10, letterSpacing: 1, color: faint, fontWeight: FontWeight.w700)),
               Icon(open ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded, color: gold, size: 20),
