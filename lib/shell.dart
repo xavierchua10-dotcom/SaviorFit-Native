@@ -15,6 +15,7 @@ import 'pro.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'brief.dart';
 import 'season.dart';
+import 'local_notif.dart';
 import 'push.dart';
 import 'settings_extra.dart';
 import 'tour.dart';
@@ -94,6 +95,8 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
         await Navigator.of(context).push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => SetupWizard(data: d, uid: widget.user.uid, onData: setData, onReload: reload)));
       }
     }
+    if (!mounted) return;
+    await askNotificationsOnce(context, uid: widget.user.uid, guest: data?.isGuest ?? false);
   }
 
   bool _safetyChecked = false;

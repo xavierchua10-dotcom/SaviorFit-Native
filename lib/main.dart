@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'content.dart';
 import 'ex_lib.dart';
 import 'ex_pic.dart';
+import 'local_notif.dart';
 import 'login_screen.dart';
 import 'templates_screen.dart';
 import 'season.dart';
@@ -23,6 +24,9 @@ Future<void> main() async {
       authDomain: 'iron-ledge.firebaseapp.com',
     ),
   );
+  try {
+    await LocalNotif.init();
+  } catch (_) {}
   try {
     await ExPic.load();
     await ExLib.load();

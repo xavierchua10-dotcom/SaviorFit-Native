@@ -21,10 +21,27 @@ jobs:
         run: |
           flutter create --platforms=android --org com.saviorfitlogger --project-name saviorfit_native /tmp/scaffold
           cp -r /tmp/scaffold/android ./android
-      - name: Allow notifications (Android 13+)
+      - name: Allow notifications and exact alarms
         run: |
-          sed -i 's#<application#<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <application#' android/app/src/main/AndroidManifest.xml
-          grep -n "POST_NOTIFICATIONS" android/app/src/main/AndroidManifest.xml
+          sed -i 's#<application#<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>\n    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>\n    <uses-permission android:name="android.permission.VIBRATE"/>\n    <application#' android/app/src/main/AndroidManifest.xml
+          grep -n "uses-permission" android/app/src/main/AndroidManifest.xml
+      - name: Java desugaring (needed by local notifications)
+        run: |
+          python3 - <<'PY'
+          import re, os
+          for f in ['android/app/build.gradle.kts', 'android/app/build.gradle']:
+              if not os.path.exists(f):
+                  continue
+              s = open(f).read()
+              kts = f.endswith('.kts')
+              if 'oreLibraryDesugaring' not in s:
+                  flag = 'isCoreLibraryDesugaringEnabled = true' if kts else 'coreLibraryDesugaringEnabled true'
+                  s = re.sub(r'compileOptions\s*\{', 'compileOptions {\n        ' + flag, s, count=1)
+                  dep = 'coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")' if kts else "coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'"
+                  s += '\ndependencies {\n    ' + dep + '\n}\n'
+                  open(f, 'w').write(s)
+              print(f); print(s)
+          PY
       - name: Use the same test signing key every build
         run: |
           mkdir -p ~/.android

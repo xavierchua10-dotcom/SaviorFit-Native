@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'local_notif.dart';
 import 'push.dart';
 import 'theme.dart';
 
@@ -34,7 +35,7 @@ class RestTimer extends ChangeNotifier {
       }
       notifyListeners();
     });
-    Push.scheduleRest(endsAtMs);
+    _alert();
     notifyListeners();
   }
 
@@ -46,12 +47,22 @@ class RestTimer extends ChangeNotifier {
       stop();
       return;
     }
-    Push.scheduleRest(endsAtMs);
+    _alert();
     notifyListeners();
   }
 
+  // The phone's own alarm first; the server ping only if the phone can't do it.
+  Future<void> _alert() async {
+    final at = endsAtMs;
+    final ok = await LocalNotif.scheduleRest(at, ex: Push.ex, setNo: Push.setNo);
+    if (!ok && _endsAt != null && endsAtMs == at) Push.scheduleRest(at);
+  }
+
   void stop() {
-    if (_endsAt != null) Push.cancelRest();
+    if (_endsAt != null) {
+      Push.cancelRest();
+      LocalNotif.cancelRest();
+    }
     _t?.cancel();
     _t = null;
     _endsAt = null;

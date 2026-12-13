@@ -1,0 +1,129 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:timezone/timezone.dart' as tz;
+
+import 'push.dart';
+import 'theme.dart';
+
+/// Notifications made by the phone itself. The "rest is over" alert is scheduled with the phone's alarm
+/// clock, so it works with the app closed and with no internet (the server ping is only the back-up).
+class LocalNotif {
+  static final FlutterLocalNotificationsPlugin _p = FlutterLocalNotificationsPlugin();
+  static bool _ready = false;
+  static const int _restId = 7001;
+
+  static AndroidFlutterLocalNotificationsPlugin? get _a => _p.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+
+  static Future<void> init() async {
+    if (_ready || !Platform.isAndroid) return;
+    try {
+      await _p.initialize(const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')));
+      _ready = true;
+    } catch (_) {}
+  }
+
+  static Future<bool> enabled() async {
+    if (!_ready) return false;
+    try {
+      return await _a?.areNotificationsEnabled() ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Shows the phone's "Allow notifications?" box if it has not been answered yet.
+  static Future<bool> ask() async {
+    if (!_ready) return false;
+    try {
+      return await _a?.requestNotificationsPermission() ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static const _details = NotificationDetails(
+    android: AndroidNotificationDetails(
+      'rest_over',
+      'Rest timer',
+      channelDescription: 'Tells you when your rest is over',
+      importance: Importance.high,
+      priority: Priority.high,
+      category: AndroidNotificationCategory.alarm,
+      playSound: true,
+      enableVibration: true,
+      visibility: NotificationVisibility.public,
+    ),
+  );
+
+  /// True if the phone will show the alert itself (then the server ping is not needed).
+  static Future<bool> scheduleRest(int endsAtMs, {String? ex, int setNo = 0}) async {
+    if (!await enabled()) return false;
+    final when = tz.TZDateTime.fromMillisecondsSinceEpoch(tz.UTC, endsAtMs + 600);
+    if (!when.isAfter(tz.TZDateTime.now(tz.UTC))) return false;
+    final body = ex == null || ex.isEmpty ? 'Time for your next set' : (setNo > 0 ? '$ex · set $setNo' : ex);
+    Future<void> go(AndroidScheduleMode mode) => _p.zonedSchedule(
+          _restId,
+          'Rest over',
+          body,
+          when,
+          _details,
+          androidScheduleMode: mode,
+          uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
+        );
+    try {
+      await go(AndroidScheduleMode.exactAllowWhileIdle);
+      return true;
+    } on PlatformException {
+      try {
+        await go(AndroidScheduleMode.inexactAllowWhileIdle);
+        return true;
+      } catch (_) {
+        return false;
+      }
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Removes the waiting alert, and the one already in the shade.
+  static Future<void> cancelRest() async {
+    if (!_ready) return;
+    try {
+      await _p.cancel(_restId);
+    } catch (_) {}
+  }
+}
+
+/// One-time "Turn on notifications?" box (same words as the web app).
+Future<void> askNotificationsOnce(BuildContext context, {required String uid, required bool guest}) async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool('il_notif_asked_v1') ?? false) return;
+    if (!Platform.isAndroid) return;
+    if (await LocalNotif.enabled()) {
+      await prefs.setBool('il_notif_asked_v1', true);
+      return;
+    }
+    if (!context.mounted) return;
+    await prefs.setBool('il_notif_asked_v1', true);
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: panel,
+        title: Text('Turn on notifications?', style: TextStyle(fontFamily: 'Oswald', fontSize: 20, fontWeight: FontWeight.w600)),
+        content: Text('Get a ping the moment your rest timer ends, even with the app closed. You can change this any time in Settings.', style: TextStyle(color: dim, height: 1.4)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Not now', style: TextStyle(color: dim))),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Turn on', style: TextStyle(color: gold, fontWeight: FontWeight.w700))),
+        ],
+      ),
+    );
+    if (yes != true) return;
+    await LocalNotif.ask();
+    if (!guest) await Push.enable(uid);
+  } catch (_) {}
+}

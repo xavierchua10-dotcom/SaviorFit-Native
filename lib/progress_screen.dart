@@ -6,6 +6,7 @@ import 'ex_lib.dart';
 import 'ex_pic.dart';
 import 'models.dart';
 import 'pro.dart';
+import 'progress_share.dart';
 import 'tips.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -281,6 +282,16 @@ class _ProgressScreenState extends State<ProgressScreen> {
         if (last != null)
           GestureDetector(
             onTap: () {
+              if (!hold && all.length >= 2 && all.any((p) => p.top > 0)) {
+                shareProgressCard(context,
+                    name: name,
+                    muscle: muscle,
+                    pts: [for (final p in all) SharePt(p.when, p.e1rm, p.top)],
+                    prCount: prs.length,
+                    fmt: d,
+                    unit: unit);
+                return;
+              }
               final dtxt = prev == null ? '' : ' (${last.e1rm >= prev.e1rm ? '+' : '-'}${d((last.e1rm - prev.e1rm).abs())} $unit vs last time)';
               Share.share('My $name progress: top set ${d(last.top)} $unit, est. 1RM ${d(bestE)} $unit$dtxt. Tracked with SaviorFit Logger.');
             },
