@@ -47,16 +47,17 @@ class SectionTitle extends StatelessWidget {
 
 /// Dashed rounded border (the web app's "dashed" buttons).
 class DashedBorderPainter extends CustomPainter {
-  DashedBorderPainter({required this.color, this.radius = 16});
+  DashedBorderPainter({required this.color, this.radius = 16, this.width = 1});
   final Color color;
   final double radius;
+  final double width;
   @override
   void paint(Canvas canvas, Size size) {
     final path = Path()..addRRect(RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(radius)));
     final paint = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
+      ..strokeWidth = width;
     for (final m in path.computeMetrics()) {
       double d = 0;
       while (d < m.length) {
@@ -67,7 +68,7 @@ class DashedBorderPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant DashedBorderPainter old) => old.color != color || old.radius != radius;
+  bool shouldRepaint(covariant DashedBorderPainter old) => old.color != color || old.radius != radius || old.width != width;
 }
 
 /// A card of settings rows (web app: .settings-group).

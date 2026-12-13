@@ -582,15 +582,18 @@ class _LogHomeState extends State<LogHome> {
           Expanded(
             child: GestureDetector(
               onTap: widget.busy ? null : widget.onStartBlank,
-              child: Container(
+              child: CustomPaint(
+               painter: DashedBorderPainter(color: gold.withOpacity(.8), radius: 20, width: 1.6),
+               child: Container(
                 constraints: BoxConstraints(minHeight: 96),
                 padding: EdgeInsets.all(10),
-                decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(20), border: Border.all(color: line)),
+                decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(20)),
                 child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                   Text('+', style: TextStyle(fontSize: 22, color: gold, height: 1)),
                   SizedBox(height: 6),
                   Text('BUILD WORKOUT', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Oswald', fontSize: 15, fontWeight: FontWeight.w600, letterSpacing: 1.5, height: 1.15)),
                 ]),
+              ),
               ),
             ),
           ),

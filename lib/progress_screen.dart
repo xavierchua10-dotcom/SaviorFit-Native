@@ -189,8 +189,34 @@ class _ProgressScreenState extends State<ProgressScreen> {
     final nDone = data.done.length;
     final hasCardio = hasCardioHistory(data);
     if (names.isEmpty && !hasCardio) return _empty(nDone);
+    final showSwitch = hasCardio && names.isNotEmpty;
+    Widget seg(String label, bool on, bool cardioSide, VoidCallback tap) => Expanded(
+          child: GestureDetector(
+            onTap: tap,
+            child: Container(
+              padding: EdgeInsets.symmetric(vertical: 9),
+              decoration: BoxDecoration(color: on ? (cardioSide ? Color(0x294FC3D9) : panel3) : Colors.transparent, borderRadius: BorderRadius.circular(11)),
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                if (cardioSide) Padding(padding: EdgeInsets.only(right: 6), child: Icon(Icons.favorite_rounded, size: 14, color: on ? Color(0xFF4FC3D9) : dim)),
+                Text(label, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: on ? (cardioSide ? Color(0xFF4FC3D9) : txt) : dim)),
+              ]),
+            ),
+          ),
+        );
+    Widget kindSwitch() => !showSwitch
+        ? SizedBox.shrink()
+        : Container(
+            margin: EdgeInsets.only(bottom: 14),
+            padding: EdgeInsets.all(3),
+            decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(14), border: Border.all(color: line)),
+            child: Row(children: [
+              seg('Strength', !cardioMode, false, () => setState(() => cardioMode = false)),
+              seg('Cardio', cardioMode, true, () => setState(() => cardioMode = true)),
+            ]),
+          );
     if (cardioMode || names.isEmpty) {
       return ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, 130), children: [
+        kindSwitch(),
         CardioProgress(
           data: data,
           act: cardioAct,
@@ -252,6 +278,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
 
     final unit = hold ? 'S' : data.unit.toUpperCase();
     return ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, 130), children: [
+      kindSwitch(),
       if (muscle.isNotEmpty) Padding(padding: EdgeInsets.only(bottom: 4), child: Text(muscle.toUpperCase(), style: TextStyle(fontSize: 11, color: faint, letterSpacing: 1.6, fontWeight: FontWeight.w700))),
       GestureDetector(
         onTap: () => _choose(names),

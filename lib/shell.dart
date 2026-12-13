@@ -307,10 +307,10 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
         Row(children: [
           SeasonCtl.active && !Pal.light
               ? Stack(clipBehavior: Clip.none, children: [
-                  Image.asset('assets/logo-mark.png', height: 46, errorBuilder: (_, __, ___) => SizedBox(height: 46)),
+                  Image.asset(Pal.light ? 'assets/logo-mark-light.png' : 'assets/logo-mark.png', height: 46, errorBuilder: (_, __, ___) => SizedBox(height: 46)),
                   Positioned(left: -6, top: -8, child: SantaHat()),
                 ])
-              : Image.asset('assets/logo-mark.png', height: 46, errorBuilder: (_, __, ___) => SizedBox(height: 46)),
+              : Image.asset(Pal.light ? 'assets/logo-mark-light.png' : 'assets/logo-mark.png', height: 46, errorBuilder: (_, __, ___) => SizedBox(height: 46)),
           SizedBox(width: 12),
           GestureDetector(
             onTap: () => _openPricing(cur),
