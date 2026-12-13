@@ -1741,7 +1741,6 @@ class _ExerciseCardState extends State<ExerciseCard> {
               if (st.isPR) ...[
                 SizedBox(width: 8),
                 PrTag(setId: st.id, onTap: () => _prInfo(st)),
-                ),
               ],
               Spacer(),
               Text(_time(st.ts), style: TextStyle(fontFamily: 'JBMono', fontSize: 11, color: faint)),
