@@ -1,7 +1,11 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:url_launcher/url_launcher.dart';
 
 import 'ai.dart';
@@ -12,12 +16,18 @@ import 'repo.dart';
 import 'theme.dart';
 import 'tips.dart';
 
+typedef _NoteEx = ({String name, List<({double kg, int reps})> sets});
+
 class _Msg {
-  _Msg(this.mine, this.text, {this.pending = false, this.undo});
+  _Msg(this.mine, this.text, {this.pending = false, this.undo, this.photo, this.notes, this.nSets = 0});
   final bool mine;
   String text;
   bool pending;
   Future<void> Function()? undo;
+  Uint8List? photo; // picture the person sent
+  List<_NoteEx>? notes; // exercises read from a photo, waiting for "Log all"
+  int nSets;
+  bool notesDone = false;
 }
 
 class _Chip {
@@ -54,6 +64,225 @@ class _AssistantScreenState extends State<AssistantScreen> {
   int? _pendingTab; // "Take me there?" waiting for yes / no
   final _used = <String>{};
   Repo get repo => Repo(widget.uid);
+
+  final stt.SpeechToText _stt = stt.SpeechToText();
+  bool _listening = false;
+  String _base = '';
+  Uint8List? _staged; // picture waiting to be sent
+  final _picker = ImagePicker();
+
+  @override
+  void dispose() {
+    try {
+      _stt.cancel();
+    } catch (_) {}
+    ctl.dispose();
+    scroll.dispose();
+    super.dispose();
+  }
+
+  void _snack(String m) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+  }
+
+  // ---------- microphone: words appear in the box while you speak; you press send ----------
+
+  Future<void> _mic() async {
+    if (_listening) {
+      try {
+        await _stt.stop();
+      } catch (_) {}
+      if (mounted) setState(() => _listening = false);
+      return;
+    }
+    bool ok = false;
+    try {
+      ok = await _stt.initialize(
+        onStatus: (st) {
+          if ((st == 'done' || st == 'notListening') && mounted) setState(() => _listening = false);
+        },
+        onError: (e) {
+          if (!mounted) return;
+          setState(() => _listening = false);
+          if (e.errorMsg != 'error_no_match' && e.errorMsg != 'error_speech_timeout') _snack('Mic problem: ${e.errorMsg}');
+        },
+      );
+    } catch (_) {}
+    if (!ok) {
+      _snack('Could not use the microphone. Allow the microphone for SaviorFit in your phone settings.');
+      return;
+    }
+    _base = ctl.text.trimRight();
+    setState(() => _listening = true);
+    try {
+      await _stt.listen(
+        onResult: (r) {
+          if (!mounted) return;
+          final words = r.recognizedWords;
+          final t = _base.isEmpty ? words : (words.isEmpty ? _base : '$_base $words');
+          ctl.value = TextEditingValue(text: t, selection: TextSelection.collapsed(offset: t.length));
+          if (r.finalResult) setState(() => _listening = false);
+        },
+        listenFor: const Duration(seconds: 90),
+        pauseFor: const Duration(seconds: 8),
+        listenOptions: stt.SpeechListenOptions(partialResults: true, listenMode: stt.ListenMode.dictation, cancelOnError: true),
+      );
+    } catch (_) {
+      if (mounted) setState(() => _listening = false);
+      _snack('Could not start listening.');
+    }
+  }
+
+  // ---------- "+" : a picture of your workout notes ----------
+
+  Future<void> _plus() async {
+    if (_listening) await _mic();
+    final src = await showModalBottomSheet<ImageSource>(
+      context: context,
+      backgroundColor: panel,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(18, 16, 18, 18),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('PICTURE OF YOUR WORKOUT NOTES', style: TextStyle(fontFamily: 'Oswald', fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: .8)),
+            SizedBox(height: 4),
+            Text('I read the sets from it and you choose what to log. Pro, 5 a day.', style: TextStyle(color: dim, fontSize: 13)),
+            SizedBox(height: 10),
+            ListTile(leading: Icon(Icons.photo_library_outlined, color: gold), title: Text('Choose from gallery'), onTap: () => Navigator.pop(ctx, ImageSource.gallery)),
+            ListTile(leading: Icon(Icons.photo_camera_outlined, color: gold), title: Text('Take a photo'), onTap: () => Navigator.pop(ctx, ImageSource.camera)),
+          ]),
+        ),
+      ),
+    );
+    if (src == null) return;
+    try {
+      var f = await _picker.pickImage(source: src, maxWidth: 1600, maxHeight: 1600, imageQuality: 80);
+      if (f == null) return;
+      var bytes = await f.readAsBytes();
+      if (base64Encode(bytes).length > 1400000) {
+        f = await _picker.pickImage(source: src, maxWidth: 1280, maxHeight: 1280, imageQuality: 65) ?? f;
+        bytes = await f.readAsBytes();
+      }
+      if (base64Encode(bytes).length > 1450000) {
+        _snack('That picture is too big. Try a smaller one.');
+        return;
+      }
+      if (mounted) setState(() => _staged = bytes);
+    } catch (_) {
+      _snack('Could not open the picture.');
+    }
+  }
+
+  List<_NoteEx> _parseNotes(Map<String, dynamic> res) {
+    final f = res['unit'] == 'lb' ? 0.45359237 : (res['unit'] == 'kg' ? 1.0 : (_data.unit == 'lb' ? 0.45359237 : 1.0));
+    final out = <_NoteEx>[];
+    final list = res['exercises'];
+    if (list is! List) return out;
+    for (final e in list.take(15)) {
+      if (e is! Map || e['name'] is! String || (e['name'] as String).trim().isEmpty) continue;
+      final sets = <({double kg, int reps})>[];
+      final ss = e['sets'];
+      if (ss is List) {
+        for (final st in ss.take(20)) {
+          if (st is! Map) continue;
+          final w = st['weight'], r = st['reps'];
+          if (w is! num || r is! num) continue;
+          final reps = r.round();
+          if (w < 0 || w > 1000 || reps < 1 || reps > 200) continue;
+          sets.add((kg: (w * f * 100).round() / 100, reps: reps));
+        }
+      }
+      if (sets.isNotEmpty) {
+        final nm = (e['name'] as String).trim();
+        out.add((name: nm.length > 60 ? nm.substring(0, 60) : nm, sets: sets));
+      }
+    }
+    return out;
+  }
+
+  Future<void> _sendPhoto(Uint8List bytes, String note) async {
+    final n = note.length > 300 ? note.substring(0, 300) : note;
+    _add(_Msg(true, n.isEmpty ? '\u{1F4F7} Photo' : n, photo: bytes));
+    final thinking = _Msg(false, 'Looking at your picture\u2026', pending: true);
+    setState(() {
+      msgs.add(thinking);
+      busy = true;
+    });
+    _down();
+    _Msg reply;
+    try {
+      final res = await callFn('readWorkoutNotes', {'image': base64Encode(bytes), 'unit': _data.unit, 'note': n});
+      final notes = _parseNotes(res);
+      if (notes.isEmpty) {
+        final seen = '${res['description'] ?? ''}'.trim(), ans = '${res['answer'] ?? ''}'.trim();
+        if (seen.isNotEmpty || ans.isNotEmpty) {
+          reply = _Msg(false, '${seen.isNotEmpty ? 'I see: $seen${RegExp(r'[.!?]$').hasMatch(seen) ? '' : '.'}' : ''}${ans.isNotEmpty ? '${seen.isNotEmpty ? '\n\n' : ''}$ans' : ''}${res['kind'] == 'workout_notes' ? '\n\nI could not read any sets in it. Try a closer, sharper picture of just the workout part.' : ''}');
+        } else {
+          reply = _Msg(false, 'I could not find any logged sets in that picture. Try a closer, sharper picture of just the workout part.');
+        }
+      } else {
+        final nSets = notes.fold<int>(0, (a, e) => a + e.sets.length);
+        final lines = [for (final e in notes) '\u2022 ${e.name}: ${e.sets.map((x) => '${x.kg > 0 ? '${_data.w(x.kg)}\u00d7' : ''}${x.reps}').join(', ')}'];
+        var txt = 'Here\u2019s what I found (${notes.length} exercise${notes.length == 1 ? '' : 's'}, $nSets set${nSets == 1 ? '' : 's'}, in ${_data.unit}):\n${lines.join('\n')}';
+        final dt = '${res['dateText'] ?? ''}'.trim();
+        if (dt.isNotEmpty) txt += '\n\nNotes say \u201c$dt\u201d. I\u2019ll log them into today\u2019s workout.';
+        final sk = '${res['skipped'] ?? ''}'.trim();
+        if (sk.isNotEmpty) txt += '\n\nCould not read: $sk';
+        txt += '\n\nLog these?';
+        reply = _Msg(false, txt, notes: notes, nSets: nSets);
+      }
+    } on FirebaseFunctionsException catch (e) {
+      reply = _Msg(
+          false,
+          e.code == 'resource-exhausted'
+              ? 'You used today\u2019s picture reads (5 a day). Try again tomorrow, or type your sets here.'
+              : (e.code == 'permission-denied' ? 'Reading notes is a Pro feature.' : 'Could not read that picture right now. Try again in a bit, or type your sets here.'));
+    } catch (_) {
+      reply = _Msg(false, 'Could not read that picture right now. Check your internet, or type your sets here.');
+    }
+    if (!mounted) return;
+    msgs.remove(thinking);
+    busy = false;
+    _add(reply);
+  }
+
+  _Msg? get _pendingNotes {
+    if (msgs.isEmpty) return null;
+    final m = msgs.last;
+    return !m.mine && m.notes != null && !m.notesDone ? m : null;
+  }
+
+  void _logNotes(_Msg m) {
+    m.notesDone = true;
+    if (_data.active == null) {
+      _add(_Msg(false, 'No workout is open. Start one on the Log tab, then send the picture again.'));
+      return;
+    }
+    final undos = <Future<void> Function()>[];
+    var okEx = 0, okSets = 0;
+    for (final e in m.notes!) {
+      final r = _applySets(e.name, e.sets);
+      if (r != null) {
+        okEx++;
+        okSets += e.sets.length;
+        undos.add(r.undo);
+      }
+    }
+    if (okEx == 0) {
+      _add(_Msg(false, 'Could not log those. Add them with the Add Set button.'));
+      return;
+    }
+    Future<void> undoAll() async {
+      for (final u in undos.reversed) {
+        await u();
+      }
+    }
+
+    _add(_Msg(false, 'Logged $okEx exercise${okEx == 1 ? '' : 's'} ($okSets set${okSets == 1 ? '' : 's'}) into today\u2019s workout.', undo: undoAll));
+  }
 
   String get _remKey => 'sfl_chat_ai_rem_${widget.uid}';
   String get _histKey => 'sfl_chat_hist_${widget.uid}';
@@ -107,6 +336,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
   bool get _hasUserMsg => msgs.any((m) => m.mine);
 
   List<_Chip> get _chips {
+    final pn = _pendingNotes;
+    if (pn != null) return [_Chip('Log all ${pn.nSets} set${pn.nSets == 1 ? '' : 's'}', '__notes_log__'), const _Chip('Cancel', '__notes_cancel__')];
     if (_pendingTab != null) return const [_Chip('Take me there', 'yes'), _Chip('Not now', 'no')];
     final all = const [
       _Chip('What’s my next workout?', 'what’s my next workout'),
@@ -295,9 +526,21 @@ class _AssistantScreenState extends State<AssistantScreen> {
   // ---------- sending ----------
 
   Future<void> _send([String? preset]) async {
+    if (_listening) {
+      try {
+        await _stt.stop();
+      } catch (_) {}
+      if (mounted) setState(() => _listening = false);
+    }
     final t = (preset ?? ctl.text).trim();
-    if (t.isEmpty || busy) return;
+    final pic = preset == null ? _staged : null;
+    if (busy || (t.isEmpty && pic == null)) return;
     ctl.clear();
+    if (pic != null) {
+      setState(() => _staged = null);
+      await _sendPhoto(pic, t);
+      return;
+    }
     final low = t.toLowerCase().replaceAll('’', "'");
     _used.add(low);
     _add(_Msg(true, t));
@@ -465,7 +708,14 @@ class _AssistantScreenState extends State<AssistantScreen> {
           padding: EdgeInsets.symmetric(horizontal: 18, vertical: 12),
           constraints: BoxConstraints(maxWidth: w * .8),
           decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.only(topLeft: Radius.circular(22), topRight: Radius.circular(22), bottomLeft: Radius.circular(22), bottomRight: Radius.circular(6))),
-          child: Text(m.text, style: TextStyle(color: Colors.black, fontSize: 16, height: 1.35, fontWeight: FontWeight.w500)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+            if (m.photo != null)
+              Padding(
+                padding: EdgeInsets.only(bottom: 8),
+                child: ClipRRect(borderRadius: BorderRadius.circular(14), child: Image.memory(m.photo!, width: w * .55, fit: BoxFit.cover)),
+              ),
+            if (m.photo == null || !m.text.startsWith('\u{1F4F7}')) Text(m.text, style: TextStyle(color: Colors.black, fontSize: 16, height: 1.35, fontWeight: FontWeight.w500)),
+          ]),
         ),
       );
     }
@@ -505,7 +755,23 @@ class _AssistantScreenState extends State<AssistantScreen> {
       child: ListView(scrollDirection: Axis.horizontal, padding: EdgeInsets.fromLTRB(16, 8, 16, 8), children: [
         for (final c in chips)
           GestureDetector(
-            onTap: () => c.value == 'report a bug' ? _bugTap() : _send(c.value),
+            onTap: () {
+              if (c.value == 'report a bug') {
+                _bugTap();
+              } else if (c.value == '__notes_log__' || c.value == '__notes_cancel__') {
+                final pn = _pendingNotes;
+                if (pn == null) return;
+                _add(_Msg(true, c.label));
+                if (c.value == '__notes_log__') {
+                  _logNotes(pn);
+                } else {
+                  pn.notesDone = true;
+                  _add(_Msg(false, 'Okay, nothing logged.'));
+                }
+              } else {
+                _send(c.value);
+              }
+            },
             child: Container(
               margin: EdgeInsets.only(right: 10),
               padding: EdgeInsets.symmetric(horizontal: 16),
@@ -570,35 +836,63 @@ class _AssistantScreenState extends State<AssistantScreen> {
           ),
           _chipRow(),
           Divider(height: 1, color: line.withOpacity(.6)),
+          if (_staged != null)
+            Padding(
+              padding: EdgeInsets.fromLTRB(14, 10, 14, 0),
+              child: Row(children: [
+                ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.memory(_staged!, width: 54, height: 54, fit: BoxFit.cover)),
+                SizedBox(width: 12),
+                Expanded(child: Text('Add a message if you like, then send', style: TextStyle(color: dim, fontSize: 13))),
+                GestureDetector(onTap: () => setState(() => _staged = null), child: Padding(padding: EdgeInsets.all(8), child: Icon(Icons.close, size: 20, color: dim))),
+              ]),
+            ),
           Padding(
-            padding: EdgeInsets.fromLTRB(14, 12, 14, 12),
+            padding: EdgeInsets.fromLTRB(12, 10, 12, 12),
             child: Row(children: [
+              GestureDetector(
+                onTap: busy ? null : _plus,
+                child: Container(width: 46, height: 46, decoration: BoxDecoration(shape: BoxShape.circle, color: Pal.light ? panel2 : Color(0xFF262A36), border: Border.all(color: line)), child: Icon(Icons.add, size: 24, color: dim)),
+              ),
+              SizedBox(width: 8),
               Expanded(
                 child: TextField(
                   controller: ctl,
                   onSubmitted: (_) => _send(),
                   textInputAction: TextInputAction.send,
-                  style: TextStyle(fontSize: 17),
+                  minLines: 1,
+                  maxLines: 4,
+                  style: TextStyle(fontSize: 16),
                   decoration: InputDecoration(
-                    hintText: 'Type here…',
-                    hintStyle: TextStyle(color: faint),
+                    hintText: _listening ? 'Listening\u2026' : 'Type here\u2026',
+                    hintStyle: TextStyle(color: _listening ? gold : faint),
                     filled: true,
                     fillColor: Pal.light ? panel2 : Color(0xFF1B1E26),
-                    contentPadding: EdgeInsets.symmetric(horizontal: 22, vertical: 16),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: BorderSide(color: line)),
-                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: BorderSide(color: line)),
-                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: BorderSide(color: gold.withOpacity(.7))),
+                    isDense: true,
+                    contentPadding: EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(26), borderSide: BorderSide(color: line)),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(26), borderSide: BorderSide(color: _listening ? gold.withOpacity(.7) : line)),
+                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(26), borderSide: BorderSide(color: gold.withOpacity(.7))),
                   ),
                 ),
               ),
-              SizedBox(width: 10),
+              SizedBox(width: 8),
+              GestureDetector(
+                onTap: _mic,
+                child: Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: _listening ? gold : (Pal.light ? panel2 : Color(0xFF262A36)), border: Border.all(color: _listening ? gold : line), boxShadow: _listening ? [BoxShadow(color: gold.withOpacity(.45), blurRadius: 14, spreadRadius: 2)] : null),
+                  child: Icon(_listening ? Icons.stop_rounded : Icons.mic_none_rounded, size: 24, color: _listening ? Colors.black : dim),
+                ),
+              ),
+              SizedBox(width: 8),
               GestureDetector(
                 onTap: busy ? null : _send,
                 child: Container(
-                  width: 56,
-                  height: 56,
+                  width: 46,
+                  height: 46,
                   decoration: BoxDecoration(shape: BoxShape.circle, color: Pal.light ? panel2 : Color(0xFF262A36), border: Border.all(color: line)),
-                  child: Icon(Icons.send_outlined, size: 24, color: busy ? faint : gold),
+                  child: Icon(Icons.send_outlined, size: 22, color: busy ? faint : gold),
                 ),
               ),
             ]),
