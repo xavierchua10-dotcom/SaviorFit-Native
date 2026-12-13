@@ -85,7 +85,7 @@ class _CategoryScreen extends StatelessWidget {
         for (final t in list)
           Container(
             margin: EdgeInsets.only(bottom: 8),
-            decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
+            decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(22)),
             child: InkWell(
               borderRadius: BorderRadius.circular(16),
               onTap: () => Navigator.of(context).pop(t),

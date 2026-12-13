@@ -278,7 +278,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Container(
       margin: EdgeInsets.only(top: 12),
       padding: EdgeInsets.fromLTRB(16, 14, 16, 14),
-      decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: line)),
+      decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(22)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('HOW YOU TRAIN', style: TextStyle(fontFamily: 'Oswald', fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 1.4, color: gold, height: 1)),
         SizedBox(height: 10),

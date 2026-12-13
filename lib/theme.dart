@@ -7,15 +7,15 @@ class Pal {
   static bool xmas = false; // Christmas look (dark theme only)
 }
 
-Color get bg => Pal.light ? const Color(0xFFF3F0E8) : (Pal.xmas ? const Color(0xFF0B1411) : const Color(0xFF1F232B));
-Color get panel => Pal.light ? const Color(0xFFFFFFFF) : (Pal.xmas ? const Color(0xFF12201A) : const Color(0xFF282D36));
-Color get panel2 => Pal.light ? const Color(0xFFF1EDE4) : (Pal.xmas ? const Color(0xFF182A22) : const Color(0xFF303641));
-Color get panel3 => Pal.light ? const Color(0xFFE9E4D9) : (Pal.xmas ? const Color(0xFF1F352B) : const Color(0xFF383F4B));
-Color get line => Pal.light ? const Color(0xFFDCD6C8) : (Pal.xmas ? const Color(0x3D82CDA0) : const Color(0xFF434A57));
+Color get bg => Pal.light ? const Color(0xFFFBF7EE) : (Pal.xmas ? const Color(0xFF0B1411) : const Color(0xFF1F232B));
+Color get panel => Pal.light ? const Color(0xFFEFE9DA) : (Pal.xmas ? const Color(0xFF12201A) : const Color(0xFF282D36));
+Color get panel2 => Pal.light ? const Color(0xFFFFFDF8) : (Pal.xmas ? const Color(0xFF182A22) : const Color(0xFF303641));
+Color get panel3 => Pal.light ? const Color(0xFFE4DCC6) : (Pal.xmas ? const Color(0xFF1F352B) : const Color(0xFF383F4B));
+Color get line => Pal.light ? const Color(0xFFD9D1BC) : (Pal.xmas ? const Color(0x3D82CDA0) : const Color(0xFF434A57));
 Color get txt => Pal.light ? const Color(0xFF1C1E23) : const Color(0xFFE9E6DF);
 Color get dim => Pal.light ? const Color(0xFF5B616A) : const Color(0xFFAAB0B9);
 Color get faint => Pal.light ? const Color(0xFF767B83) : const Color(0xFFA1A7B0);
-Color get sceneBg => Pal.light ? const Color(0xFFF1EDE4) : const Color(0xFF171B21);
+Color get sceneBg => Pal.light ? const Color(0xFFEFE9DA) : const Color(0xFF171B21);
 const gold = Color(0xFFF2B134);
 const ok = Color(0xFF5FB86A);
 

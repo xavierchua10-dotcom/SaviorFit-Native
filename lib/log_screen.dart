@@ -487,7 +487,7 @@ class _LogScreenState extends State<LogScreen> {
         onTap: busy ? null : onTap,
         child: Container(
           padding: EdgeInsets.all(14),
-          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
+          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(22)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Icon(icon, color: gold, size: 22),
             SizedBox(height: 8),

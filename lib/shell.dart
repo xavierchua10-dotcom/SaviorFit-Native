@@ -232,6 +232,11 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                   ]),
                 ),
               ),
+            if (tab == 1 || tab == 3)
+              Padding(
+                padding: EdgeInsets.fromLTRB(20, 14, 20, 0),
+                child: Align(alignment: Alignment.centerLeft, child: Text(tab == 1 ? 'History' : 'Progress', style: TextStyle(fontFamily: 'Oswald', fontSize: 32, fontWeight: FontWeight.w600, height: 1.1))),
+              ),
             Expanded(
               child: Stack(children: [
                 ClipRect(
@@ -249,35 +254,19 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                     ),
                   ),
                 ),
-                // soft fade so content does not collide with the floating tab bar
+                if (SeasonCtl.active && !Pal.light) SnowOverlay(),
+                Positioned.fill(child: RestBubble(timer: timer, topInset: 70 + MediaQuery.of(context).padding.top, bottomInset: 96 + MediaQuery.of(context).padding.bottom)),
                 Positioned(
                   left: 0,
                   right: 0,
                   bottom: 0,
-                  child: IgnorePointer(
-                    child: Container(
-                      height: 128 + MediaQuery.of(context).padding.bottom,
-                      decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.bottomCenter, end: Alignment.topCenter, colors: [bg, bg.withOpacity(0)], stops: [.55, 1])),
-                    ),
-                  ),
-                ),
-                if (SeasonCtl.active && !Pal.light) SnowOverlay(),
-                Positioned.fill(child: RestBubble(timer: timer, topInset: 70 + MediaQuery.of(context).padding.top, bottomInset: 96 + MediaQuery.of(context).padding.bottom)),
-                Positioned(
-                  left: 12,
-                  right: 12,
-                  bottom: 8 + MediaQuery.of(context).padding.bottom,
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: 456),
-                      child: Container(
-                        padding: EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: panel,
-                          borderRadius: BorderRadius.circular(30),
-                          border: Border.all(color: line),
-                          boxShadow: [BoxShadow(color: Color(0x59000000), blurRadius: 28, offset: Offset(0, 10))],
-                        ),
+                  child: Container(
+                    color: Pal.light ? Color(0xFFF3EDDD) : panel,
+                    padding: EdgeInsets.fromLTRB(6, 6, 6, 6 + MediaQuery.of(context).padding.bottom),
+                    child: Center(
+                      heightFactor: 1,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: 480),
                         child: Row(children: [
                           for (int i = 0; i < _tabs.length; i++) Expanded(child: TabItem(label: _tabs[i][0], svg: _tabs[i][1], active: tab == i, onTap: () => go(i))),
                         ]),
@@ -400,7 +389,7 @@ class _TabItemState extends State<TabItem> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final c = widget.active ? gold : faint;
+    final c = widget.active ? (Pal.light ? Color(0xFF2A2418) : txt) : faint;
     final curved = CurvedAnimation(parent: pop, curve: Curves.easeOut);
     return Listener(
       onPointerDown: (_) => setState(() => pressed = true),
@@ -414,15 +403,20 @@ class _TabItemState extends State<TabItem> with SingleTickerProviderStateMixin {
           duration: Duration(milliseconds: pressed ? 70 : 240),
           curve: pressed ? Curves.easeOut : Cubic(.3, 1.7, .5, 1),
           child: Padding(
-            padding: EdgeInsets.fromLTRB(2, 8, 2, 6),
+            padding: EdgeInsets.fromLTRB(2, 2, 2, 2),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               AnimatedBuilder(
                 animation: curved,
                 builder: (context, child) => Transform.translate(offset: Offset(0, _dy.transform(curved.value)), child: Transform.scale(scale: _sc.transform(curved.value), child: child)),
-                child: Svg(widget.svg, size: 17, color: c),
+                child: AnimatedContainer(
+                  duration: Duration(milliseconds: 220),
+                  padding: EdgeInsets.symmetric(horizontal: 18, vertical: 5),
+                  decoration: BoxDecoration(color: widget.active ? (Pal.light ? Color(0xFFF2D98C) : gold.withOpacity(.28)) : Colors.transparent, borderRadius: BorderRadius.circular(16)),
+                  child: Svg(widget.svg, size: 19, color: c),
+                ),
               ),
               SizedBox(height: 3),
-              Text(widget.label, style: TextStyle(fontFamily: 'Oswald', fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: .55, color: c)),
+              Text(widget.label[0] + widget.label.substring(1).toLowerCase(), style: TextStyle(fontSize: 11.5, fontWeight: widget.active ? FontWeight.w700 : FontWeight.w500, color: widget.active ? txt : faint)),
             ]),
           ),
         ),

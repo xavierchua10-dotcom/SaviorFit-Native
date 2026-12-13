@@ -210,7 +210,7 @@ class _PlateCalcState extends State<_PlateCalc> {
 
   Widget _round(IconData i, VoidCallback f) => GestureDetector(
         onTap: f,
-        child: Container(width: 46, height: 46, decoration: BoxDecoration(color: panel2, shape: BoxShape.circle, border: Border.all(color: line)), child: Icon(i, color: txt)),
+        child: Container(width: 46, height: 46, decoration: BoxDecoration(color: panel2, shape: BoxShape.circle), child: Icon(i, color: txt)),
       );
 }
 

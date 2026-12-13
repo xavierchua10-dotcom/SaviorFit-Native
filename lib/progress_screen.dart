@@ -208,7 +208,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
         : Container(
             margin: EdgeInsets.only(bottom: 14),
             padding: EdgeInsets.all(3),
-            decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(14), border: Border.all(color: line)),
+            decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(18)),
             child: Row(children: [
               seg('Strength', !cardioMode, false, () => setState(() => cardioMode = false)),
               seg('Cardio', cardioMode, true, () => setState(() => cardioMode = true)),
@@ -263,7 +263,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
     Widget block(String label, Widget value) => Expanded(
           child: Container(
             padding: EdgeInsets.fromLTRB(14, 12, 14, 12),
-            decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
+            decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(22)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 Flexible(child: Text(label, style: TextStyle(fontSize: 10, color: faint, letterSpacing: 1.2, fontWeight: FontWeight.w700))),
@@ -284,7 +284,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
         onTap: () => _choose(names),
         child: Container(
           padding: EdgeInsets.fromLTRB(10, 10, 14, 10),
-          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
+          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(22)),
           child: Row(children: [
             ExPic(name: name, size: 44),
             SizedBox(width: 12),
@@ -330,7 +330,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
             child: Container(
               margin: EdgeInsets.only(right: 8),
               padding: EdgeInsets.all(7),
-              decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(12), border: Border.all(color: line)),
+              decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(16)),
               child: Icon(Icons.ios_share, size: 15, color: gold),
             ),
           ),
@@ -344,7 +344,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
           },
           child: Container(
             padding: EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-            decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(12), border: Border.all(color: line)),
+            decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(16)),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Svg(svgCalendar, size: 11, color: gold),
               SizedBox(width: 6),
@@ -357,7 +357,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
       Container(
         height: 220,
         padding: EdgeInsets.fromLTRB(6, 12, 12, 8),
-        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
+        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(22)),
         child: pts.length < 2
             ? Center(child: Text(view == 0 ? 'Log this exercise once more to see a chart' : 'Not enough history for a ${view == 1 ? 'weekly' : 'monthly'} view yet', textAlign: TextAlign.center, style: TextStyle(color: faint, fontSize: 13)))
             : PageView(
@@ -470,7 +470,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
       Container(
         margin: EdgeInsets.only(bottom: 6),
         padding: EdgeInsets.fromLTRB(16, 14, 16, 14),
-        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: line)),
+        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(22)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('NEXT SESSION TARGET', style: TextStyle(fontFamily: 'JBMono', fontSize: 10.5, letterSpacing: 1.4, fontWeight: FontWeight.w700, color: gold)),
           SizedBox(height: 8),
@@ -536,7 +536,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
       else
         Container(
           padding: EdgeInsets.fromLTRB(16, 6, 16, 6),
-          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
+          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(22)),
           child: Column(children: [
             for (int i = 0; i < shown.length; i++)
               Container(
@@ -573,7 +573,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
     return ListView(padding: EdgeInsets.fromLTRB(16, 40, 16, 130), children: [
       Container(
         padding: EdgeInsets.all(22),
-        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(20), border: Border.all(color: line)),
+        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(22)),
         child: Column(children: [
           Text('Your progress starts here', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Oswald', fontSize: 22, fontWeight: FontWeight.w600, letterSpacing: .6)),
           SizedBox(height: 8),

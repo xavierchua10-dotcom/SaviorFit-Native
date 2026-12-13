@@ -437,7 +437,7 @@ class _CoachModeState extends State<CoachModeScreen> {
   Widget _field(TextEditingController c, String label, {bool decimal = false}) => Expanded(
         child: Container(
           padding: EdgeInsets.fromLTRB(14, 8, 14, 6),
-          decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
+          decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(20)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(label.toUpperCase(), style: TextStyle(fontFamily: 'JBMono', fontSize: 10, color: faint, letterSpacing: 1)),
             TextField(

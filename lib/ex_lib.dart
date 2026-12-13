@@ -254,7 +254,7 @@ class _ExerciseSearchState extends State<ExerciseSearchScreen> {
     return Container(
       margin: EdgeInsets.fromLTRB(16, 0, 16, 10),
       padding: EdgeInsets.fromLTRB(14, 4, 14, 14),
-      decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
+      decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(20)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         group('TYPE', ['strength', 'cardio', 'calisthenics'], fTypes, labels: {'strength': 'Strength', 'cardio': 'Cardio', 'calisthenics': 'Calisthenics'}),
         group('MUSCLE', muscles, fMuscles),

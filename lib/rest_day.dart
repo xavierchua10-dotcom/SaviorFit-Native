@@ -195,7 +195,7 @@ class _RestDayState extends State<RestDayScreen> {
   Widget _card(Widget child, {EdgeInsets? pad}) => Container(
         margin: EdgeInsets.only(bottom: 12),
         padding: pad ?? EdgeInsets.all(14),
-        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: line)),
+        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(22)),
         child: child,
       );
 
@@ -371,7 +371,7 @@ class _RestDayState extends State<RestDayScreen> {
             child: Container(
               margin: EdgeInsets.only(bottom: 10),
               padding: EdgeInsets.all(12),
-              decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: line)),
+              decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(22)),
               child: Row(children: [
                 Container(width: 56, height: 56, alignment: Alignment.center, decoration: BoxDecoration(color: _hex('${g['bg']}'), borderRadius: BorderRadius.circular(14)), child: SvgPicture.string('${g['icon']}', width: 34, height: 34)),
                 SizedBox(width: 12),

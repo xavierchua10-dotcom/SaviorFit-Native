@@ -164,7 +164,7 @@ class _CardioOverviewState extends State<CardioOverview> {
         Expanded(child: Text('CARDIO OVERVIEW', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600, letterSpacing: .8, color: txt))),
         GestureDetector(
           onTap: () => setState(() => goalOpen = !goalOpen),
-          child: Container(width: 36, height: 36, decoration: BoxDecoration(color: panel, shape: BoxShape.circle, border: Border.all(color: line)), child: Icon(Icons.tune, size: 18, color: dim)),
+          child: Container(width: 36, height: 36, decoration: BoxDecoration(color: panel, shape: BoxShape.circle), child: Icon(Icons.tune, size: 18, color: dim)),
         ),
       ]),
       SizedBox(height: 4),
@@ -179,7 +179,7 @@ class _CardioOverviewState extends State<CardioOverview> {
       SizedBox(height: 16),
       Container(
         padding: EdgeInsets.all(16),
-        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(20), border: Border.all(color: line)),
+        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(22)),
         child: Column(children: [
           SizedBox(
             width: 130,
@@ -200,7 +200,7 @@ class _CardioOverviewState extends State<CardioOverview> {
       SizedBox(height: 12),
       Container(
         padding: EdgeInsets.all(16),
-        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(20), border: Border.all(color: line)),
+        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(22)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Text('MINUTES PER DAY', style: TextStyle(fontFamily: 'JBMono', fontSize: 10.5, letterSpacing: 1.1, fontWeight: FontWeight.w700, color: faint)),
@@ -225,7 +225,7 @@ class _CardioOverviewState extends State<CardioOverview> {
       if (acts.isNotEmpty)
         Container(
           padding: EdgeInsets.all(14),
-          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(20), border: Border.all(color: line)),
+          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(22)),
           child: Column(children: [
             for (final a in acts)
               Padding(
@@ -248,7 +248,7 @@ class _CardioOverviewState extends State<CardioOverview> {
         Container(
           width: double.infinity,
           padding: EdgeInsets.all(16),
-          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(20), border: Border.all(color: line)),
+          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(22)),
           child: Column(children: [
             Text('No cardio logged this week', style: TextStyle(fontWeight: FontWeight.w800, color: txt)),
             SizedBox(height: 4),

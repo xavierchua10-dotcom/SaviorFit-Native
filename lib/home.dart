@@ -341,7 +341,7 @@ class _LogHomeState extends State<LogHome> {
 
   Widget _deloadCard(int n) => Container(
         padding: EdgeInsets.fromLTRB(14, 10, 6, 10),
-        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
+        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(22)),
         child: Row(children: [
           Expanded(child: Text.rich(TextSpan(style: TextStyle(fontSize: 13, color: dim), children: [TextSpan(text: '$n weeks in a row. ', style: TextStyle(fontWeight: FontWeight.w700, color: txt)), TextSpan(text: 'A lighter week helps you recover.')]))),
           TextButton(onPressed: _deloadSheet, child: Text('How', style: TextStyle(color: gold, fontWeight: FontWeight.w700))),
@@ -453,10 +453,8 @@ class _LogHomeState extends State<LogHome> {
     final hero = Container(
       padding: EdgeInsets.all(20),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(26),
-        gradient: LinearGradient(begin: Alignment(-.5, -1), end: Alignment(.5, 1), colors: [(c.kind == _Kind.rest ? Color(0xFF5EEAD4).withOpacity(.22) : gold.withOpacity(.24)), panel], stops: [0, .62]),
-        border: Border.all(color: c.kind == _Kind.rest ? Color(0xFF2DBEAA).withOpacity(.55) : gold.withOpacity(.4)),
-        boxShadow: [BoxShadow(color: Color(0x47000000), blurRadius: 34, offset: Offset(0, 14))],
+        borderRadius: BorderRadius.circular(28),
+        color: Color.alphaBlend((c.kind == _Kind.rest ? Color(0xFF5EEAD4).withOpacity(Pal.light ? .30 : .18) : gold.withOpacity(Pal.light ? .34 : .17)), panel),
       ),
       child: LayoutBuilder(builder: (context, box) {
         final w = box.maxWidth;
@@ -490,8 +488,8 @@ class _LogHomeState extends State<LogHome> {
                   padding: EdgeInsets.symmetric(horizontal: 28, vertical: 14),
                   decoration: c.kind == _Kind.rest
                       ? BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF8FF5E4), Color(0xFF2BBFA8)]), borderRadius: BorderRadius.circular(16), boxShadow: [BoxShadow(color: Color(0xFF2BBFA8).withOpacity(.3), blurRadius: 20, offset: Offset(0, 8))])
-                      : BoxDecoration(color: gold, borderRadius: BorderRadius.circular(16), boxShadow: [BoxShadow(color: gold.withOpacity(.32), blurRadius: 22, offset: Offset(0, 8))]),
-                  child: Text(c.kind == _Kind.picker ? 'CHOOSE' : (c.kind == _Kind.repeat ? 'REPEAT' : (c.kind == _Kind.rest ? 'PLAY A ROUND' : 'START')), style: TextStyle(fontFamily: 'Oswald', fontSize: c.kind == _Kind.rest ? 15 : 16, fontWeight: FontWeight.w700, letterSpacing: 1.6, color: c.kind == _Kind.rest ? Color(0xFF06302B) : Color(0xFF1A1300))),
+                      : BoxDecoration(color: txt, borderRadius: BorderRadius.circular(20)),
+                  child: Text(c.kind == _Kind.picker ? 'CHOOSE' : (c.kind == _Kind.repeat ? 'REPEAT' : (c.kind == _Kind.rest ? 'PLAY A ROUND' : 'START')), style: TextStyle(fontFamily: 'Oswald', fontSize: c.kind == _Kind.rest ? 15 : 16, fontWeight: FontWeight.w700, letterSpacing: 1.6, color: c.kind == _Kind.rest ? Color(0xFF06302B) : bg)),
                 ),
               ),
               if (cands.length > 1)

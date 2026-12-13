@@ -217,7 +217,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
       SizedBox(height: 8),
       Container(
         padding: EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(14), border: Border.all(color: line)),
+        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(22)),
         child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
           _mini('$sessionsN', 'WORKOUTS'),
           _mini('$daysN', 'DAYS'),
@@ -330,7 +330,7 @@ class SessionDetail extends StatelessWidget {
           Container(
             margin: EdgeInsets.only(bottom: 8),
             padding: EdgeInsets.all(14),
-            decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
+            decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(22)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 if (ExPic.has(e.name)) ...[ExPic(name: e.name, size: 44), SizedBox(width: 12)],

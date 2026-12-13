@@ -79,7 +79,7 @@ class SettingsGroup extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         margin: EdgeInsets.only(bottom: 16),
         padding: EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
+        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(22)),
         child: Column(children: [
           for (int i = 0; i < rows.length; i++) Container(decoration: BoxDecoration(border: i == 0 ? null : Border(top: BorderSide(color: line))), child: rows[i]),
         ]),

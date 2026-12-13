@@ -244,7 +244,7 @@ class _CardioProgressState extends State<CardioProgress> {
           child: Container(
             margin: EdgeInsets.symmetric(horizontal: 4),
             padding: EdgeInsets.fromLTRB(12, 12, 10, 12),
-            decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
+            decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(22)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Icon(ic, size: 16, color: _cpColor),
               SizedBox(height: 8),
@@ -263,7 +263,7 @@ class _CardioProgressState extends State<CardioProgress> {
     Widget statBlock(String l, String v) => Expanded(
           child: Container(
             padding: EdgeInsets.fromLTRB(14, 12, 14, 12),
-            decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(14), border: Border.all(color: line)),
+            decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(18)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(l.toUpperCase(), style: TextStyle(fontSize: 10, color: faint, letterSpacing: 1.2, fontWeight: FontWeight.w700)),
               SizedBox(height: 6),
@@ -284,7 +284,7 @@ class _CardioProgressState extends State<CardioProgress> {
         onTap: widget.onPick,
         child: Container(
           padding: EdgeInsets.fromLTRB(14, 12, 14, 12),
-          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
+          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(22)),
           child: Row(children: [
             Container(width: 40, height: 40, decoration: BoxDecoration(color: _cpColor.withOpacity(.14), shape: BoxShape.circle), child: Icon(Icons.favorite, color: _cpColor, size: 20)),
             SizedBox(width: 12),
@@ -307,7 +307,7 @@ class _CardioProgressState extends State<CardioProgress> {
       SizedBox(height: 12),
       Container(
         padding: EdgeInsets.all(4),
-        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(14), border: Border.all(color: line)),
+        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(22)),
         child: Row(children: [
           tab('time', 'Time'),
           if (anyDist) tab('dist', 'Distance'),
@@ -317,7 +317,7 @@ class _CardioProgressState extends State<CardioProgress> {
       SizedBox(height: 12),
       Container(
         padding: EdgeInsets.fromLTRB(12, 12, 12, 10),
-        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: line)),
+        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(22)),
         child: Column(children: [
           if (statL != null) Row(children: [statBlock(statLabel!, statL), SizedBox(width: 10), statBlock('Latest', statR!)]),
           SizedBox(height: 12),

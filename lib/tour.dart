@@ -67,7 +67,7 @@ class _TourState extends State<TourScreen> {
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Container(
                           padding: EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                          decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(99), border: Border.all(color: line)),
+                          decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(99)),
                           child: Text('${_tabIcon[tab] ?? '✦'}  ${_tabName[tab] ?? tab.toUpperCase()} TAB', style: TextStyle(fontFamily: 'JBMono', fontSize: 10.5, color: gold, fontWeight: FontWeight.w700, letterSpacing: .8)),
                         ),
                         SizedBox(height: 14),
@@ -133,7 +133,7 @@ class _HelpState extends State<HelpScreen> {
           Container(
             margin: EdgeInsets.only(bottom: 10),
             padding: EdgeInsets.all(14),
-            decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
+            decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(22)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(k, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: txt)),
               SizedBox(height: 8),
@@ -146,7 +146,7 @@ class _HelpState extends State<HelpScreen> {
           Container(
             margin: EdgeInsets.only(bottom: 10),
             padding: EdgeInsets.all(14),
-            decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
+            decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(22)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(((f['keywords'] as List?)?.isNotEmpty ?? false) ? '${(f['keywords'] as List).first}'.toUpperCase() : 'TIP', style: TextStyle(fontFamily: 'JBMono', fontSize: 10.5, color: gold, letterSpacing: 1, fontWeight: FontWeight.w700)),
               SizedBox(height: 6),

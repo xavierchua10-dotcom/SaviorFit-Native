@@ -349,7 +349,7 @@ class _BackupScreenState extends State<BackupScreen> {
                 onTap: () => _pickDate(isFrom),
                 child: Container(
                   padding: EdgeInsets.fromLTRB(12, 9, 12, 9),
-                  decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(12), border: Border.all(color: line)),
+                  decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(12)),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(isFrom ? 'FROM' : 'TO', style: TextStyle(fontFamily: 'JBMono', fontSize: 9.5, letterSpacing: 1.2, color: faint, fontWeight: FontWeight.w700)),
                     SizedBox(height: 3),
