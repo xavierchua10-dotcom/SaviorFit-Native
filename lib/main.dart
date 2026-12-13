@@ -17,7 +17,7 @@ Future<void> main() async {
   await Firebase.initializeApp(
     options: const FirebaseOptions(
       apiKey: 'AIzaSyA5zTxIK6Yn81BZ03_rlUUgWjGBkbtL2Wo',
-      appId: '1:978680753798:web:13fdbdb6b4bd3dbc72ab07',
+      appId: '1:978680753798:android:2bf6bf93008cf32a72ab07',
       messagingSenderId: '978680753798',
       projectId: 'iron-ledge',
       storageBucket: 'iron-ledge.firebasestorage.app',
