@@ -627,7 +627,7 @@ class _ChartPainter extends CustomPainter {
     }
     double minV = 0;
     if (!bars) {
-      minV = pts.map((p) => p.e1rm * f).reduce((a, b) => a < b ? a : b);
+      minV = pts.map((p) => (weight && p.top > 0 ? (p.top < p.e1rm ? p.top : p.e1rm) : p.e1rm) * f).reduce((a, b) => a < b ? a : b);
       final pad = (maxV - minV) * .15 + 1;
       minV = (minV - pad).clamp(0, maxV);
       maxV += pad;

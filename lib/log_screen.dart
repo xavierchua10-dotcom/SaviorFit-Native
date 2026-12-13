@@ -398,20 +398,24 @@ class _LogScreenState extends State<LogScreen> {
       ),
     );
     if (ok != true) return;
-    final done = await run(() => repo.finishSession(s.id));
-    if (done) Brief.log('Finished session "${s.title}" \u00b7 ${s.exerciseCount} exercise${s.exerciseCount == 1 ? '' : 's'} \u00b7 ${s.setCount} sets');
-    if (done && mounted) {
-      setState(() {
-        openId = null;
-        closedIds.clear();
-      });
-      if (widget.data.rawSettings['sessionSummary'] != false) {
-        final m = _lastMap;
-        if (m != null) {
-          final fin = WorkoutSession.fromMap(m);
-          await showSessionSummary(context, widget.data.withSession(fin), fin);
-        }
-      }
+    // Finish instantly (like the web app): show the summary now, save in the background.
+    final kept = s.exercises.where((e) => e.sets.isNotEmpty || e.cardioCount > 0).toList();
+    if (kept.isEmpty) {
+      _toast('Log at least one set before finishing.');
+      return;
+    }
+    final fin = WorkoutSession(id: s.id, name: s.name, when: DateTime.now(), active: false, coach: s.coach, exercises: kept);
+    final snapshot = widget.data.withSession(fin);
+    widget.onData(snapshot);
+    Brief.log('Finished session "${s.title}" \u00b7 ${s.exerciseCount} exercise${s.exerciseCount == 1 ? '' : 's'} \u00b7 ${s.setCount} sets');
+    setState(() {
+      openId = null;
+      closedIds.clear();
+    });
+    _bg(() => repo.finishSession(s.id));
+    if (!mounted) return;
+    if (widget.data.rawSettings['sessionSummary'] != false) {
+      await showSessionSummary(context, snapshot, fin);
     }
   }
 
