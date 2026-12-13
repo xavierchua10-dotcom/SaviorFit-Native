@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 import 'pro.dart';
 import 'theme.dart';
@@ -126,14 +127,23 @@ class _LoginScreenState extends State<LoginScreen> {
         }
       });
 
+  // The phone's own account chooser (no browser page).
   Future<void> _google() => _run(() async {
+        final g = GoogleSignIn(scopes: ['email'], serverClientId: '978680753798-do7gibjom81ie9qf87a63e6f7tm17pbb.apps.googleusercontent.com');
+        try {
+          await g.signOut();
+        } catch (_) {}
+        final acc = await g.signIn();
+        if (acc == null) return; // they closed the chooser
+        final au = await acc.authentication;
+        final gc = GoogleAuthProvider.credential(idToken: au.idToken, accessToken: au.accessToken);
         final a = FirebaseAuth.instance;
         final cur = a.currentUser;
         UserCredential cred;
         if (widget.linking && cur != null && cur.isAnonymous) {
-          cred = await cur.linkWithProvider(GoogleAuthProvider());
+          cred = await cur.linkWithCredential(gc);
         } else {
-          cred = await a.signInWithProvider(GoogleAuthProvider());
+          cred = await a.signInWithCredential(gc);
         }
         if (cred.user != null) await ensureUserDoc(cred.user!);
         if (widget.linking && mounted) Navigator.of(context).pop(true);
