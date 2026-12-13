@@ -445,7 +445,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
 
   // ---------- look ----------
 
-  Color get _bg => Pal.light ? bg : _darkBg;
+  Color get _pageBg => Pal.light ? bg : _darkBg;
 
   Widget _avatar() => Container(
         width: 44,
@@ -535,7 +535,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
   Widget build(BuildContext context) {
     final low = _left <= 10;
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: _pageBg,
       body: SafeArea(
         child: Column(children: [
           Padding(
