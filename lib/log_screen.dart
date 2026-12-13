@@ -85,6 +85,14 @@ class _LogScreenState extends State<LogScreen> {
   Map<String, dynamic>? _lastMap;
   Future<bool> run(Future<Map<String, dynamic>> Function() op) async {
     if (busy) return false;
+    // Show the change right away on this phone; the real save runs behind it (same as logging a set).
+    final tape = <String>[];
+    final pre = await Repo.preview(op, tape);
+    if (pre != null && mounted) {
+      widget.onData(widget.data.withSession(WorkoutSession.fromMap(pre)));
+      _bg(() => Repo.replay(tape, op), track: false);
+      return true;
+    }
     setState(() => busy = true);
     var ok = false;
     try {
@@ -221,7 +229,8 @@ class _LogScreenState extends State<LogScreen> {
   bool _flash = false;
 
   /// Saves in the background so the screen never waits (like the web app).
-  Future<void> _bg(Future<Map<String, dynamic>> Function() op) async {
+  Future<void> _bg(Future<Map<String, dynamic>> Function() op, {bool track = true}) async {
+    if (track) Repo.preview(op, <String>[]);
     _pending++;
     try {
       final m = await op();

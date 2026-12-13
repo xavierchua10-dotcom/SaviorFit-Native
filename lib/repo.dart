@@ -10,6 +10,24 @@ dynamic _deep(dynamic v) {
 }
 
 final _rnd = Random();
+// ---- instant preview of a save (so the screen never waits for the cloud) ----
+List<String>? _rec; // while previewing: ids that get made are written here
+List<String>? _play; // while replaying the real save: the same ids are handed out again
+final Map<String, Map<String, dynamic>> _local = {}; // latest known copy of each active workout
+int _replaying = 0;
+
+String _id() {
+  final r = _rec;
+  if (r != null) {
+    final v = newId();
+    r.add(v);
+    return v;
+  }
+  final p = _play;
+  if (p != null && p.isNotEmpty) return p.removeAt(0);
+  return newId();
+}
+
 String newId() => DateTime.now().microsecondsSinceEpoch.toRadixString(36) + _rnd.nextInt(1 << 30).toRadixString(36);
 double roundNice(double v) => (v * 100).round() / 100;
 String isoNow() => '${DateTime.now().toUtc().toIso8601String().substring(0, 23)}Z';
@@ -76,7 +94,67 @@ class Repo {
 
   DocumentReference<Map<String, dynamic>> get _ref => FirebaseFirestore.instance.collection('users').doc(uid);
 
+  /// Remember the newest copy of a workout (used to show a change instantly).
+  static void remember(Map m) {
+    final id = '${m['id'] ?? ''}';
+    if (id.isEmpty) return;
+    _local[id] = _deep(m) as Map<String, dynamic>;
+  }
+
+  /// Runs [op] on the phone's own copy only, and returns what the workout will look like. Null = could not (use the normal slow way).
+  static Future<Map<String, dynamic>?> preview(Future<Map<String, dynamic>> Function() op, List<String> tape) async {
+    _rec = tape;
+    Future<Map<String, dynamic>> f;
+    try {
+      f = op();
+    } catch (_) {
+      _rec = null;
+      return null;
+    }
+    _rec = null;
+    try {
+      return await f;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The real save for something already shown: same ids as the preview.
+  static Future<Map<String, dynamic>> replay(List<String> tape, Future<Map<String, dynamic>> Function() op) {
+    _play = List<String>.of(tape);
+    _replaying++;
+    Future<Map<String, dynamic>> f;
+    try {
+      f = op();
+    } catch (e) {
+      _replaying--;
+      rethrow;
+    } finally {
+      _play = null;
+    }
+    return f.whenComplete(() => _replaying--);
+  }
+
   Future<Map<String, dynamic>> _mutate(String sessionId, void Function(Map<String, dynamic> s) fn, {Map<String, dynamic>? create}) {
+    if (_rec != null) {
+      try {
+        final base = _local[sessionId];
+        Map<String, dynamic> s;
+        if (base != null) {
+          s = _deep(base) as Map<String, dynamic>;
+        } else if (create != null) {
+          s = _deep(create) as Map<String, dynamic>;
+        } else {
+          return Future.error(SaveException('No local copy.'));
+        }
+        fn(s);
+        _local[sessionId] = _deep(s) as Map<String, dynamic>;
+        return Future.value(s);
+      } catch (e) {
+        return Future.error(e);
+      }
+    }
+    final play = _play;
     return _txn<Map<String, dynamic>>(_ref, (tx) async {
       final snap = await tx.get(_ref);
       if (!snap.exists) throw SaveException('Account data not found. Nothing was saved.');
@@ -98,9 +176,16 @@ class Repo {
       } else {
         throw SaveException('That workout was not found. Pull down to refresh.');
       }
-      fn(s);
+      final keep = _play;
+      _play = play;
+      try {
+        fn(s);
+      } finally {
+        _play = keep;
+      }
       if (list.length < before) throw SaveException('Safety stop: nothing was saved.');
       tx.set(_ref, {'sessions': list, 'updatedAt': DateTime.now().millisecondsSinceEpoch}, SetOptions(merge: true));
+      if (_replaying <= 1) _local[sessionId] = _deep(s) as Map<String, dynamic>;
       return s;
     });
   }
@@ -124,7 +209,7 @@ class Repo {
   }
 
   Future<Map<String, dynamic>> startSession() {
-    final id = newId();
+    final id = _id();
     return _mutate(id, (s) {}, create: {'id': id, 'name': '', 'date': isoNow(), 'status': 'active', 'exercises': <dynamic>[]});
   }
 
@@ -139,11 +224,11 @@ class Repo {
 
   /// Starts a Coach workout: the same fields the web app writes (session.coach and exercise.coach).
   Future<Map<String, dynamic>> startCoachPlan(String name, Map<String, dynamic> coach, List<Map<String, dynamic>> exercises, {String? reuseId}) {
-    final id = reuseId ?? newId();
+    final id = reuseId ?? _id();
     final fields = <String, dynamic>{
       'name': name,
       'coach': coach,
-      'exercises': [for (final e in exercises) {'id': newId(), 'sets': <dynamic>[], 'done': false, ...e}],
+      'exercises': [for (final e in exercises) {'id': _id(), 'sets': <dynamic>[], 'done': false, ...e}],
     };
     return _mutate(id, (s) {
       if (reuseId != null) s.addAll(fields);
@@ -177,7 +262,7 @@ class Repo {
     return _mutate(sid, (s) {
       final exs = s['exercises'];
       final l = exs is List ? exs : <dynamic>[];
-      l.add({'id': newId(), 'name': name, 'muscle': muscle.isEmpty ? null : muscle, 'sets': <dynamic>[], 'done': false, 'coach': coach});
+      l.add({'id': _id(), 'name': name, 'muscle': muscle.isEmpty ? null : muscle, 'sets': <dynamic>[], 'done': false, 'coach': coach});
       s['exercises'] = l;
     });
   }
@@ -333,7 +418,7 @@ class Repo {
       final ex = _ex(s, exId);
       final c = ex['cardio'];
       final l = c is List ? c : <dynamic>[];
-      l.add({'id': newId(), 'durationSec': sec, 'distanceKm': km == null ? null : (km * 1000).round() / 1000, 'inclinePct': incline, 'timestamp': isoNow()});
+      l.add({'id': _id(), 'durationSec': sec, 'distanceKm': km == null ? null : (km * 1000).round() / 1000, 'inclinePct': incline, 'timestamp': isoNow()});
       ex['cardio'] = l;
       ex['kind'] = 'cardio';
     });
@@ -405,13 +490,13 @@ class Repo {
 
   /// Starts a workout with exercises already in it (a routine or a template).
   Future<Map<String, dynamic>> startWith(String name, List<Map<String, dynamic>> exercises, {String? reuseId}) {
-    final id = reuseId ?? newId();
+    final id = reuseId ?? _id();
     Map<String, dynamic> build() => {
       'name': name,
       'exercises': [
         for (final e in exercises)
           {
-            'id': newId(),
+            'id': _id(),
             'name': e['name'],
             'muscle': (e['muscle'] == null || e['muscle'] == '') ? null : e['muscle'],
             'sets': <dynamic>[],
@@ -443,7 +528,7 @@ class Repo {
   Future<List<dynamic>> saveRoutine(String name, List<Map<String, dynamic>> exercises) {
     return _mutateRoutines((l) {
       l.insert(0, {
-        'id': newId(),
+        'id': _id(),
         'name': name,
         'exercises': [
           for (final e in exercises)

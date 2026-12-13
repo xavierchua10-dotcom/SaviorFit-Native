@@ -1,4 +1,5 @@
 import 'ex_lib.dart';
+import 'repo.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 double _d(dynamic v) => v is num ? v.toDouble() : 0;
@@ -348,6 +349,9 @@ Future<UserData> loadUserData(String uid, String email, {bool cacheOnly = false}
   }
 
   take(data['sessions']);
+  for (final m in all) {
+    if (m['status'] == 'active') Repo.remember(m);
+  }
   final ids = (data['archiveIds'] is List) ? List<String>.from((data['archiveIds'] as List).map((e) => '$e')) : <String>[];
   final chunks = await Future.wait(ids.map((k) async {
     try {
