@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import 'content.dart';
@@ -24,6 +25,9 @@ Future<void> main() async {
       authDomain: 'iron-ledge.firebaseapp.com',
     ),
   );
+  try {
+    FirebaseFirestore.instance.settings = const Settings(persistenceEnabled: true, cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED);
+  } catch (_) {}
   try {
     await LocalNotif.init();
   } catch (_) {}

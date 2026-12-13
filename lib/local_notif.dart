@@ -15,6 +15,7 @@ class LocalNotif {
   static final FlutterLocalNotificationsPlugin _p = FlutterLocalNotificationsPlugin();
   static bool _ready = false;
   static const int _restId = 7001;
+  static const int _liveId = 7002;
 
   static AndroidFlutterLocalNotificationsPlugin? get _a => _p.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
 
@@ -74,19 +75,51 @@ class LocalNotif {
           androidScheduleMode: mode,
           uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
         );
+    var ok = false;
     try {
       await go(AndroidScheduleMode.exactAllowWhileIdle);
-      return true;
+      ok = true;
     } on PlatformException {
       try {
         await go(AndroidScheduleMode.inexactAllowWhileIdle);
-        return true;
-      } catch (_) {
-        return false;
-      }
-    } catch (_) {
-      return false;
-    }
+        ok = true;
+      } catch (_) {}
+    } catch (_) {}
+    if (ok) await _live(endsAtMs, ex);
+    return ok;
+  }
+
+  /// A quiet notification with a live countdown while you rest (lock screen and notification bar).
+  static Future<void> _live(int endsAtMs, String? ex) async {
+    try {
+      final left = endsAtMs - DateTime.now().millisecondsSinceEpoch;
+      if (left <= 0) return;
+      await _p.show(
+        _liveId,
+        'Resting',
+        ex == null || ex.isEmpty ? 'Next set when this reaches 0:00' : 'Next: $ex',
+        NotificationDetails(
+          android: AndroidNotificationDetails(
+            'rest_live',
+            'Rest countdown',
+            channelDescription: 'Shows the time left while you rest',
+            importance: Importance.low,
+            priority: Priority.low,
+            ongoing: true,
+            autoCancel: false,
+            onlyAlertOnce: true,
+            playSound: false,
+            enableVibration: false,
+            showWhen: true,
+            when: endsAtMs,
+            usesChronometer: true,
+            chronometerCountDown: true,
+            timeoutAfter: left,
+            visibility: NotificationVisibility.public,
+          ),
+        ),
+      );
+    } catch (_) {}
   }
 
   /// Removes the waiting alert, and the one already in the shade.
@@ -94,6 +127,7 @@ class LocalNotif {
     if (!_ready) return;
     try {
       await _p.cancel(_restId);
+      await _p.cancel(_liveId);
     } catch (_) {}
   }
 }

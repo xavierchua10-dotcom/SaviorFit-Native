@@ -15,6 +15,8 @@ import 'pro.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'brief.dart';
 import 'season.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
+
 import 'local_notif.dart';
 import 'push.dart';
 import 'settings_extra.dart';
@@ -102,7 +104,20 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
   bool _safetyChecked = false;
 
   Future<void> reload() async {
-    if (data == null) setState(() => loading = true);
+    if (data == null) {
+      setState(() => loading = true);
+      // open at once from the copy saved on this phone, then refresh from the server
+      try {
+        final c = await loadUserData(widget.user.uid, FirebaseAuth.instance.currentUser?.email ?? widget.user.email ?? '', cacheOnly: true);
+        if (mounted && data == null) {
+          setState(() {
+            data = c;
+            loading = false;
+          });
+          _syncAwake(c);
+        }
+      } catch (_) {}
+    }
     try {
       final d = await loadUserData(widget.user.uid, FirebaseAuth.instance.currentUser?.email ?? widget.user.email ?? '');
       if (!mounted) return;
@@ -111,6 +126,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
         error = null;
         loading = false;
       });
+      _syncAwake(d);
       if (!_safetyChecked) {
         _safetyChecked = true;
         Safety.maybeDaily(widget.user.uid, d.rawSettings['autoSafetyCopy'] != false);
@@ -126,12 +142,30 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
 
   @override
   void dispose() {
+    try {
+      WakelockPlus.disable();
+    } catch (_) {}
     slide.dispose();
     timer.dispose();
     super.dispose();
   }
 
-  void setData(UserData d) => setState(() => data = d);
+  void setData(UserData d) {
+    setState(() => data = d);
+    _syncAwake(d);
+  }
+
+  bool _awake = false;
+
+  // screen stays on while a workout is open
+  void _syncAwake(UserData d) {
+    final want = d.active != null;
+    if (want == _awake) return;
+    _awake = want;
+    try {
+      want ? WakelockPlus.enable() : WakelockPlus.disable();
+    } catch (_) {}
+  }
 
   Future<void> _openPricing(UserData cur) async {
     final r = await openPricing(context, cur, widget.user.uid, setData, reload);

@@ -325,9 +325,11 @@ class UserData {
 }
 
 /// READ ONLY. This never writes to Firestore, so it cannot change anything the web app saved.
-Future<UserData> loadUserData(String uid, String email) async {
+Future<UserData> loadUserData(String uid, String email, {bool cacheOnly = false}) async {
   final db = FirebaseFirestore.instance;
-  final snap = await db.collection('users').doc(uid).get();
+  final opt = cacheOnly ? const GetOptions(source: Source.cache) : null;
+  final snap = await db.collection('users').doc(uid).get(opt);
+  if (cacheOnly && !snap.exists) throw StateError('nothing saved on this phone yet');
   final data = snap.data() ?? <String, dynamic>{};
   final settings = (data['settings'] is Map) ? data['settings'] as Map : const {};
   final all = <Map>[];
@@ -349,7 +351,7 @@ Future<UserData> loadUserData(String uid, String email) async {
   final ids = (data['archiveIds'] is List) ? List<String>.from((data['archiveIds'] as List).map((e) => '$e')) : <String>[];
   final chunks = await Future.wait(ids.map((k) async {
     try {
-      final c = await db.collection('users').doc(uid).collection('archive').doc(k).get();
+      final c = await db.collection('users').doc(uid).collection('archive').doc(k).get(opt);
       return c.data();
     } catch (_) {
       return null;

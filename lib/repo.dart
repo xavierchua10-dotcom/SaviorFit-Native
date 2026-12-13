@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -12,6 +13,52 @@ final _rnd = Random();
 String newId() => DateTime.now().microsecondsSinceEpoch.toRadixString(36) + _rnd.nextInt(1 << 30).toRadixString(36);
 double roundNice(double v) => (v * 100).round() / 100;
 String isoNow() => '${DateTime.now().toUtc().toIso8601String().substring(0, 23)}Z';
+
+/// Saves run one after another, and work with no internet: the newest copy is read from the server
+/// (or from this phone when offline), and the write is kept on the phone and sent when you are back online.
+Future<void> _queue = Future.value();
+
+class _OfflineTx {
+  final List<Future<void> Function()> _writes = [];
+
+  Future<DocumentSnapshot<Map<String, dynamic>>> get(DocumentReference<Map<String, dynamic>> ref) async {
+    try {
+      return await ref.get(const GetOptions(source: Source.server)).timeout(const Duration(seconds: 4));
+    } catch (_) {
+      try {
+        return await ref.get(const GetOptions(source: Source.cache));
+      } catch (_) {
+        throw SaveException('No internet, and this phone has no saved copy yet. Open the app online once.');
+      }
+    }
+  }
+
+  void set(DocumentReference<Map<String, dynamic>> ref, Map<String, dynamic> data, [SetOptions? options]) {
+    _writes.add(() => ref.set(data, options));
+  }
+
+  Future<void> flush() async {
+    for (final w in _writes) {
+      // offline, the write waits on the phone and the future never answers, so do not wait for it
+      try {
+        await w().timeout(const Duration(milliseconds: 2500));
+      } on TimeoutException {
+        // queued on the phone
+      }
+    }
+  }
+}
+
+Future<T> _txn<T>(DocumentReference<Map<String, dynamic>> ref, Future<T> Function(_OfflineTx tx) body) {
+  final run = _queue.then((_) async {
+    final tx = _OfflineTx();
+    final r = await body(tx);
+    await tx.flush();
+    return r;
+  });
+  _queue = run.then<void>((_) {}, onError: (_) {});
+  return run;
+}
 
 class SaveException implements Exception {
   SaveException(this.message);
@@ -30,7 +77,7 @@ class Repo {
   DocumentReference<Map<String, dynamic>> get _ref => FirebaseFirestore.instance.collection('users').doc(uid);
 
   Future<Map<String, dynamic>> _mutate(String sessionId, void Function(Map<String, dynamic> s) fn, {Map<String, dynamic>? create}) {
-    return FirebaseFirestore.instance.runTransaction<Map<String, dynamic>>((tx) async {
+    return _txn<Map<String, dynamic>>(_ref, (tx) async {
       final snap = await tx.get(_ref);
       if (!snap.exists) throw SaveException('Account data not found. Nothing was saved.');
       final data = snap.data() ?? <String, dynamic>{};
@@ -327,7 +374,7 @@ class Repo {
 
   /// Replaces one FINISHED workout with an edited copy (History > Edit session). Everything else is untouched.
   Future<void> replaceSession(String sid, Map<String, dynamic> edited) {
-    return FirebaseFirestore.instance.runTransaction<void>((tx) async {
+    return _txn<void>(_ref, (tx) async {
       final snap = await tx.get(_ref);
       if (!snap.exists) throw SaveException('Account data not found. Nothing was saved.');
       final raw = snap.data()?['sessions'];
@@ -343,7 +390,7 @@ class Repo {
 
   /// Deletes ONE finished workout (History > Delete session, after the confirm). Never the active one.
   Future<void> deleteSession(String sid) {
-    return FirebaseFirestore.instance.runTransaction<void>((tx) async {
+    return _txn<void>(_ref, (tx) async {
       final snap = await tx.get(_ref);
       if (!snap.exists) throw SaveException('Account data not found. Nothing was deleted.');
       final raw = snap.data()?['sessions'];
@@ -380,7 +427,7 @@ class Repo {
   }
 
   Future<List<dynamic>> _mutateRoutines(void Function(List<dynamic> l) fn, int expectDelta) {
-    return FirebaseFirestore.instance.runTransaction<List<dynamic>>((tx) async {
+    return _txn<List<dynamic>>(_ref, (tx) async {
       final snap = await tx.get(_ref);
       if (!snap.exists) throw SaveException('Account data not found. Nothing was saved.');
       final raw = (snap.data() ?? <String, dynamic>{})['routines'];
@@ -414,7 +461,7 @@ class Repo {
   Future<void> setSetting(String key, dynamic value) => setSettings({key: value});
 
   Future<void> setSettings(Map<String, dynamic> kv) {
-    return _ref.update({for (final e in kv.entries) 'settings.${e.key}': e.value, 'updatedAt': DateTime.now().millisecondsSinceEpoch});
+    return _ref.update({for (final e in kv.entries) 'settings.${e.key}': e.value, 'updatedAt': DateTime.now().millisecondsSinceEpoch}).timeout(const Duration(seconds: 3), onTimeout: () {});
   }
 
   // ---------- Backup, restore, erase, delete ----------
@@ -470,7 +517,7 @@ class Repo {
       addR.add(_deep(x) as Map<String, dynamic>);
     }
     if (addS.isEmpty && addR.isEmpty) return (sessions: 0, routines: 0);
-    await FirebaseFirestore.instance.runTransaction((tx) async {
+    await _txn<void>(_ref, (tx) async {
       final snap = await tx.get(_ref);
       final data = snap.data() ?? <String, dynamic>{};
       final sl = data['sessions'] is List ? (_deep(data['sessions']) as List<dynamic>) : <dynamic>[];
