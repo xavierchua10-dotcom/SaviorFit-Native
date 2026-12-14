@@ -167,10 +167,10 @@ class _CoachPlanState extends State<CoachPlanScreen> {
           child: GestureDetector(
             onTap: busy ? null : _start,
             child: Container(
+              width: double.infinity,
               padding: EdgeInsets.symmetric(vertical: 16),
-              alignment: Alignment.center,
               decoration: BoxDecoration(color: busy || plan.items.isEmpty ? panel3 : gold, borderRadius: BorderRadius.circular(18)),
-              child: Text('START COACH', style: TextStyle(fontFamily: 'Oswald', fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: 2, color: ink)),
+              child: Text('START THIS PLAN', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Oswald', fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: 1.5, color: ink)),
             ),
           ),
         ),
@@ -184,21 +184,39 @@ class _CoachPlanState extends State<CoachPlanScreen> {
     final kg = (it.t['kg'] as num?)?.toDouble();
     final hold = it.t['hold'] == true;
     final tag = '${it.t['tag'] ?? ''}';
+    final lastTxt = '${it.t['lastTxt'] ?? ''}';
+    final lastKg = (it.t['lastKg'] as num?)?.toDouble() ?? 0;
+    final isNew = it.t['isNew'] == true;
+    String sub;
+    if (isNew && kg == null) {
+      sub = 'New \u00b7 find your weight';
+    } else {
+      final sp = <String>[];
+      if (lastTxt.isNotEmpty) sp.add('Last $lastTxt');
+      if (kg != null && kg > 0) {
+        final up = lastKg > 0 && kg > lastKg, same = lastKg > 0 && kg == lastKg;
+        sp.add(up ? 'try ${d.w(kg)} ${d.unit}' : (same ? 'match it' : '${d.w(kg)} ${d.unit}'));
+      }
+      if (tag.isNotEmpty && tag != 'New' && lastTxt.isEmpty) sp.add(tag);
+      sub = sp.join(' \u00b7 ');
+    }
+    final reps = (it.t['reps'] as int?) ?? 8;
     return Container(
       margin: EdgeInsets.only(bottom: 8),
-      padding: EdgeInsets.all(10),
-      decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(14)),
+      padding: EdgeInsets.fromLTRB(10, 10, 4, 10),
+      decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(18)),
       child: Row(children: [
-        if (ExPic.has(it.name)) ...[ExPic(name: it.name, size: 44), SizedBox(width: 10)],
+        Container(width: 26, height: 26, alignment: Alignment.center, decoration: BoxDecoration(shape: BoxShape.circle, color: gold.withOpacity(.2)), child: Text('${i + 1}', style: TextStyle(fontFamily: 'JBMono', fontSize: 12, fontWeight: FontWeight.w700, color: gold))),
+        SizedBox(width: 10),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(it.name, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: txt)),
-            SizedBox(height: 2),
-            Text('${it.sets} sets · ${coachSetTxt(d, kg, (it.t['reps'] as int?) ?? 8, hold)}${tag.isEmpty ? '' : ' · $tag'}', style: TextStyle(fontSize: 12, color: dim)),
+            Text(it.name, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: txt)),
+            if (sub.isNotEmpty) Padding(padding: EdgeInsets.only(top: 2), child: Text(sub, style: TextStyle(fontSize: 12, color: dim))),
           ]),
         ),
+        Text('${it.sets} \u00d7 $reps${hold ? 's' : ''}', style: TextStyle(fontFamily: 'JBMono', fontSize: 13, fontWeight: FontWeight.w700, color: txt)),
         IconButton(
-          icon: Icon(Icons.autorenew, color: dim, size: 20),
+          icon: Icon(Icons.more_horiz, color: dim, size: 22),
           onPressed: () => setState(() => coachSwap(widget.data, plan, i, o)),
         ),
       ]),
@@ -285,8 +303,30 @@ class _CoachModeState extends State<CoachModeScreen> {
     rCtl.text = '$reps';
   }
 
+  int _pend = 0;
+
   Future<bool> _run(Future<Map<String, dynamic>> Function() op) async {
     if (busy) return false;
+    // Show the change at once; the real save runs behind it (no waiting after you log a set).
+    final tape = <String>[];
+    final pre = await Repo.preview(op, tape);
+    if (pre != null && mounted) {
+      data = data.withSession(WorkoutSession.fromMap(pre));
+      widget.onData(data);
+      _pend++;
+      Repo.replay(tape, op).then((m) {
+        _pend--;
+        if (_pend == 0 && mounted) {
+          data = data.withSession(WorkoutSession.fromMap(m));
+          widget.onData(data);
+          setState(() {});
+        }
+      }).catchError((Object e) {
+        _pend--;
+        _snack(e is SaveException ? e.message : 'Could not save. Check your internet and try again.');
+      });
+      return true;
+    }
     setState(() => busy = true);
     var ok = false;
     try {
