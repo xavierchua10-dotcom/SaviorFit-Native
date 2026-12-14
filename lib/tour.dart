@@ -41,6 +41,46 @@ const _where = <String, List<Object?>>{
   'Backup & restore': [['backupRow'], 4, 'data'],
 };
 
+/// New accounts get a choice first: start the tour or skip it.
+Future<void> offerTour(BuildContext context) async {
+  final go = await showDialog<bool>(
+    context: context,
+    barrierDismissible: false,
+    builder: (ctx) => Dialog(
+      backgroundColor: panel,
+      insetPadding: EdgeInsets.symmetric(horizontal: 28),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(24, 26, 24, 20),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(width: 58, height: 58, decoration: BoxDecoration(shape: BoxShape.circle, color: gold.withOpacity(.2)), child: Icon(Icons.explore_outlined, color: gold, size: 30)),
+          SizedBox(height: 14),
+          Text('Take a quick tour?', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w700, color: txt)),
+          SizedBox(height: 8),
+          Text('A one-minute walkthrough of Log, History, Insight and Progress. You can replay it any time from Settings \u203a Help & about.', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, height: 1.45, color: dim)),
+          SizedBox(height: 12),
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            for (final t in ['~1 MIN', 'SKIP ANYTIME'])
+              Container(margin: EdgeInsets.symmetric(horizontal: 4), padding: EdgeInsets.symmetric(horizontal: 10, vertical: 4), decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(99)), child: Text(t, style: TextStyle(fontFamily: 'JBMono', fontSize: 10.5, letterSpacing: 1, color: faint, fontWeight: FontWeight.w700))),
+          ]),
+          SizedBox(height: 18),
+          GestureDetector(
+            onTap: () => Navigator.pop(ctx, true),
+            child: Container(width: double.infinity, padding: EdgeInsets.symmetric(vertical: 14), decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(16)), child: Text('Start tour', textAlign: TextAlign.center, style: TextStyle(color: ink, fontWeight: FontWeight.w800, fontSize: 15))),
+          ),
+          SizedBox(height: 4),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Skip for now', style: TextStyle(color: dim, fontWeight: FontWeight.w600))),
+        ]),
+      ),
+    ),
+  );
+  if (go == true && context.mounted) {
+    await showTour(context);
+  } else {
+    await tourMarkSeen();
+  }
+}
+
 /// Guided tour: dims the screen, rings the real button and points a small card at it.
 Future<void> showTour(BuildContext context) async {
   TourCtl.settings?.call(false, null);

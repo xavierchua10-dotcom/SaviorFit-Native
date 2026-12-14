@@ -88,7 +88,6 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
     }
     await Future<void>.delayed(Duration(milliseconds: 400));
     if (!mounted) return;
-    if (!await tourSeen() && mounted) await showTour(context);
     if (!mounted) return;
     final prefs = await SharedPreferences.getInstance();
     final d = data;
@@ -98,6 +97,10 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
         await Navigator.of(context).push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => SetupWizard(data: d, uid: widget.user.uid, onData: setData, onReload: reload)));
       }
     }
+    if (!mounted) return;
+    // Only brand-new accounts (no workouts yet) are offered the tour, after setup. Everyone can replay it from Settings > Help & about.
+    final dn = data;
+    if (dn != null && dn.done.isEmpty && !await tourSeen() && mounted) await offerTour(context);
     if (!mounted) return;
     await askNotificationsOnce(context, uid: widget.user.uid, guest: data?.isGuest ?? false);
   }
