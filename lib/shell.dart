@@ -217,7 +217,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
           timer.sound = cur.restSound;
           timer.vibrate = cur.restVibrate;
           return Column(children: [
-            _topBar(context, cur),
+            ValueListenableBuilder<bool>(valueListenable: fullPage, builder: (c, full, _) => full ? SizedBox(height: MediaQuery.of(c).padding.top) : _topBar(c, cur)),
             if (SeasonCtl.active && !Pal.light && tab == 0) Garland(),
             if (cur.isGuest)
               GestureDetector(
@@ -260,7 +260,9 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                   left: 0,
                   right: 0,
                   bottom: 0,
-                  child: Container(
+                  child: ValueListenableBuilder<bool>(
+                   valueListenable: fullPage,
+                   builder: (c, full, _) => full ? SizedBox.shrink() : Container(
                     color: Pal.light ? Color(0xFFF3EDDD) : panel,
                     padding: EdgeInsets.fromLTRB(6, 6, 6, 6 + MediaQuery.of(context).padding.bottom),
                     child: Center(
@@ -272,6 +274,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                         ]),
                       ),
                     ),
+                  ),
                   ),
                 ),
               ]),

@@ -210,6 +210,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _settingsOpen = false;
   String? _sub;
 
+  @override
+  void dispose() {
+    Future.microtask(() => fullPage.value = false);
+    super.dispose();
+  }
+
   static const _pages = <String, List<String>>{
     'account': ['Account', 'Email, profile icon, password'],
     'plan': ['Plan', ''],
@@ -339,7 +345,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ]),
       ),
       Expanded(
-        child: ListView(padding: EdgeInsets.fromLTRB(16, 6, 16, 130), children: sub == null ? _settingsHub() : _settingsPage(sub)),
+        child: ListView(padding: EdgeInsets.fromLTRB(16, 6, 16, 40 + MediaQuery.of(context).padding.bottom), children: sub == null ? _settingsHub() : _settingsPage(sub)),
       ),
     ]);
   }
@@ -543,7 +549,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
           }
         });
       },
-      child: _settingsOpen ? _settingsView() : _hub(),
+      child: Builder(builder: (_) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (fullPage.value != _settingsOpen) fullPage.value = _settingsOpen;
+        });
+        return _settingsOpen ? _settingsView() : _hub();
+      }),
     );
   }
 }

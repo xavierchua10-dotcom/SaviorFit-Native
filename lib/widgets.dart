@@ -3,6 +3,9 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import 'theme.dart';
 
+/// True while a page wants the whole screen (hides the app header and bottom bar), e.g. Settings.
+final ValueNotifier<bool> fullPage = ValueNotifier<bool>(false);
+
 final goldDim = Color(0xFF7A6224);
 final ink = Color(0xFF1C1500); // dark text on gold, same as the web app
 
