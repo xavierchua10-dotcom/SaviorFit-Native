@@ -26,6 +26,7 @@ import 'rest_timer.dart';
 import 'routines_screen.dart';
 import 'templates_screen.dart';
 import 'theme.dart';
+import 'tour.dart';
 import 'today.dart';
 import 'tips.dart';
 import 'widgets.dart';
@@ -641,7 +642,7 @@ class _LogScreenState extends State<LogScreen> {
               gap,
               AnimatedScale(scale: _flash ? 1.28 : 1, duration: Duration(milliseconds: 180), curve: Curves.easeOut, child: n(s.setCount, ' sets')),
               Spacer(),
-              PlateButton(unit: data.unit, canUse: true),
+              KeyedSubtree(key: TourCtl.key('plates2'), child: PlateButton(unit: data.unit, canUse: true)),
               SizedBox(width: short ? 5 : 8),
               GestureDetector(
                 onTap: busy ? null : _toggleUnit,
@@ -745,7 +746,7 @@ class _LogScreenState extends State<LogScreen> {
       final canFinish = !busy && s.exerciseCount > 0;
       children.addAll([
         SizedBox(height: 6),
-        GestureDetector(
+        KeyedSubtree(key: TourCtl.key('addEx'), child: GestureDetector(
           onTap: busy ? null : () => addExercise(s),
           child: Container(
             height: 46,
@@ -753,7 +754,7 @@ class _LogScreenState extends State<LogScreen> {
             decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: goldDim, width: 1.5)),
             child: Text('+  ADD EXERCISE', style: TextStyle(fontFamily: 'Oswald', fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: .7, color: gold)),
           ),
-        ),
+        )),
         if (s.exercises.isEmpty) Center(child: TextButton(onPressed: () => setState(() => _building = false), child: Text('Cancel', style: TextStyle(color: dim)))),
         if (s.exercises.isNotEmpty) SizedBox(height: 12),
         if (s.exercises.isNotEmpty) GestureDetector(

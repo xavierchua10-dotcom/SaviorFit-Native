@@ -66,6 +66,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
 
   @override
   void initState() {
+    TourCtl.goTab = go;
     super.initState();
     slide.addListener(() {
       if (!swapped && slide.value * 280 >= 110) {
@@ -270,7 +271,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                       child: ConstrainedBox(
                         constraints: BoxConstraints(maxWidth: 480),
                         child: Row(children: [
-                          for (int i = 0; i < _tabs.length; i++) Expanded(child: TabItem(label: _tabs[i][0], svg: _tabs[i][1], active: tab == i, onTap: () => go(i))),
+                          for (int i = 0; i < _tabs.length; i++) Expanded(child: TabItem(key: TourCtl.key('tab$i'), label: _tabs[i][0], svg: _tabs[i][1], active: tab == i, onTap: () => go(i))),
                         ]),
                       ),
                     ),
@@ -317,11 +318,11 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
           ),
         ]),
         Row(children: [
-          HeaderBtn(svg: svgBell, onTap: () => showBell(context, cur, () => _openPricing(cur))),
+          HeaderBtn(key: TourCtl.key('bellBtn'), svg: svgBell, onTap: () => showBell(context, cur, () => _openPricing(cur))),
           SizedBox(width: 8),
-          HeaderBtn(svg: svgClock, onTap: () => showRestPicker(context, cur.restSeconds, timer)),
+          HeaderBtn(key: TourCtl.key('restBtn'), svg: svgClock, onTap: () => showRestPicker(context, cur.restSeconds, timer)),
           SizedBox(width: 8),
-          HeaderBtn(svg: svgChat, accent: true, spark: true, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AssistantScreen(data: cur, uid: widget.user.uid, onData: setData, onReload: reload, onGoTab: go)))),
+          HeaderBtn(key: TourCtl.key('assistantBtn'), svg: svgChat, accent: true, spark: true, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AssistantScreen(data: cur, uid: widget.user.uid, onData: setData, onReload: reload, onGoTab: go)))),
         ]),
       ]),
     );

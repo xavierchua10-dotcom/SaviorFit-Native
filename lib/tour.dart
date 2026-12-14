@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -11,9 +13,43 @@ const _tabName = {'log': 'LOG', 'history': 'HISTORY', 'insight': 'INSIGHT', 'pro
 Future<bool> tourSeen() async => (await SharedPreferences.getInstance()).getBool('tour_done_v1') ?? false;
 Future<void> tourMarkSeen() async => (await SharedPreferences.getInstance()).setBool('tour_done_v1', true);
 
-/// Guided tour: the same steps as the web app, one card each. Swipe or tap Next.
+/// Lets the tour find buttons on screen and move around the app.
+class TourCtl {
+  static final Map<String, GlobalKey> _keys = {};
+  static GlobalKey key(String name) => _keys.putIfAbsent(name, () => GlobalKey(debugLabel: 'tour_$name'));
+  static void Function(int)? goTab;
+  static void Function(bool open, String? sub)? settings;
+}
+
+// PWA tour step title -> where it points in the native app: [keys to try, tab, settings page ('' = none, null = settings hub)]
+const _where = <String, List<Object?>>{
+  'Pick a template': [['routines'], 0, ''],
+  'Add an exercise': [['addEx'], 0, ''],
+  'Plate calculator': [['plates', 'plates2'], 0, ''],
+  'Rest timer': [['restBtn'], 0, ''],
+  'Today': [['challenge'], 0, ''],
+  'Log Assistant': [['assistantBtn'], 0, ''],
+  'Notifications': [['bellBtn'], 0, ''],
+  'History': [['tab1'], 1, ''],
+  'Insight': [['tab2'], 2, ''],
+  'Progress': [['tab3'], 3, ''],
+  'Achievements': [['achCard'], 4, null],
+  'Rest Day Mode': [['restDayCard'], 4, null],
+  'Bodyweight & goal': [['bwRow'], 4, 'work'],
+  'Units': [['unitsRow'], 4, 'work'],
+  'Card colour': [['cardColorRow'], 4, 'look'],
+  'Backup & restore': [['backupRow'], 4, 'data'],
+};
+
+/// Guided tour: dims the screen, rings the real button and points a small card at it.
 Future<void> showTour(BuildContext context) async {
-  await Navigator.of(context).push(PageRouteBuilder(opaque: false, barrierColor: Colors.black87, pageBuilder: (_, __, ___) => TourScreen()));
+  TourCtl.settings?.call(false, null);
+  TourCtl.goTab?.call(0);
+  await Future.delayed(const Duration(milliseconds: 300));
+  if (!context.mounted) return;
+  await Navigator.of(context).push(PageRouteBuilder(opaque: false, barrierColor: Colors.transparent, transitionDuration: Duration(milliseconds: 150), pageBuilder: (_, __, ___) => TourScreen()));
+  TourCtl.settings?.call(false, null);
+  TourCtl.goTab?.call(0);
   await tourMarkSeen();
 }
 
@@ -24,84 +60,165 @@ class TourScreen extends StatefulWidget {
 }
 
 class _TourState extends State<TourScreen> {
-  final pc = PageController();
+  late final steps = [
+    for (final s in Content.list('TOUR_STEPS'))
+      if (_where.containsKey('${s['title']}')) s
+  ];
   int i = 0;
-  late final steps = [for (final s in Content.list('TOUR_STEPS')) s];
+  int total = 0;
+  Rect? hole;
+  bool ready = false;
+  bool _busy = false;
 
   @override
-  void dispose() {
-    pc.dispose();
-    super.dispose();
+  void initState() {
+    super.initState();
+    total = steps.length;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _show(0, 1));
+  }
+
+  BuildContext? _find(List keys) {
+    for (final k in keys) {
+      final c = TourCtl.key('$k').currentContext;
+      if (c != null && c.findRenderObject() is RenderBox && (c.findRenderObject() as RenderBox).attached) return c;
+    }
+    return null;
+  }
+
+  /// Move to step [k]. If its button is not on screen, skip to the next one in the same direction.
+  Future<void> _show(int k, int dir) async {
+    if (_busy) return;
+    _busy = true;
+    var n = k;
+    while (n >= 0 && n < steps.length) {
+      final w = _where['${steps[n]['title']}']!;
+      final keys = w[0] as List;
+      final tab = w[1] as int;
+      final sp = w[2] as String?;
+      if (mounted) setState(() => ready = false);
+      if (tab == 4) {
+        TourCtl.goTab?.call(4);
+        await Future.delayed(const Duration(milliseconds: 380));
+        TourCtl.settings?.call(sp != null, sp);
+      } else {
+        TourCtl.settings?.call(false, null);
+        TourCtl.goTab?.call(tab);
+      }
+      await Future.delayed(const Duration(milliseconds: 420));
+      if (!mounted) return;
+      final c = _find(keys);
+      if (c != null) {
+        try {
+          await Scrollable.ensureVisible(c, alignment: .4, duration: const Duration(milliseconds: 200));
+        } catch (_) {}
+        await Future.delayed(const Duration(milliseconds: 120));
+        if (!mounted) return;
+        final box = c.findRenderObject() as RenderBox;
+        final off = box.localToGlobal(Offset.zero);
+        setState(() {
+          i = n;
+          hole = (off & box.size).inflate(6);
+          ready = true;
+        });
+        _busy = false;
+        return;
+      }
+      n += dir;
+    }
+    _busy = false;
+    if (mounted) Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (steps.isEmpty) return Scaffold(backgroundColor: Colors.transparent, body: Center(child: TextButton(onPressed: () => Navigator.pop(context), child: Text('Close'))));
-    final last = i == steps.length - 1;
+    final size = MediaQuery.of(context).size;
+    final h = hole;
+    final step = steps.isEmpty ? null : steps[i.clamp(0, steps.length - 1)];
+    final last = i >= steps.length - 1;
+    final below = h == null ? true : h.center.dy < size.height * .5;
+    const cardW = 330.0;
+    final left = ((size.width - cardW) / 2).clamp(12.0, 999.0);
+    final ax = h == null ? size.width / 2 : h.center.dx.clamp(left + 28, left + cardW - 28);
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: SafeArea(
-        child: Center(
-          child: Container(
-            margin: EdgeInsets.all(22),
-            padding: EdgeInsets.fromLTRB(20, 18, 20, 16),
-            constraints: BoxConstraints(maxWidth: 440, maxHeight: 520),
-            decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(24), border: Border.all(color: gold.withOpacity(.5))),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Row(children: [
-                Text('STEP ${i + 1} OF ${steps.length}', style: TextStyle(fontFamily: 'JBMono', fontSize: 11, letterSpacing: 1.3, color: faint, fontWeight: FontWeight.w700)),
-                Spacer(),
-                GestureDetector(onTap: () => Navigator.pop(context), child: Text('Skip tour', style: TextStyle(color: dim, fontWeight: FontWeight.w600))),
-              ]),
-              SizedBox(height: 14),
-              SizedBox(
-                height: 270,
-                child: PageView.builder(
-                  controller: pc,
-                  itemCount: steps.length,
-                  onPageChanged: (v) => setState(() => i = v),
-                  itemBuilder: (_, k) {
-                    final s = steps[k];
-                    final tab = '${s['tab'] ?? ''}';
-                    return SingleChildScrollView(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Container(
-                          padding: EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                          decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(99)),
-                          child: Text('${_tabIcon[tab] ?? '✦'}  ${_tabName[tab] ?? tab.toUpperCase()} TAB', style: TextStyle(fontFamily: 'JBMono', fontSize: 10.5, color: gold, fontWeight: FontWeight.w700, letterSpacing: .8)),
-                        ),
-                        SizedBox(height: 14),
-                        Text('${s['title']}', style: TextStyle(fontFamily: 'Oswald', fontSize: 26, fontWeight: FontWeight.w700, color: txt, height: 1.1)),
-                        SizedBox(height: 10),
-                        Text('${s['text']}', style: TextStyle(fontSize: 15, height: 1.5, color: dim)),
-                      ]),
-                    );
-                  },
-                ),
-              ),
-              SizedBox(height: 10),
-              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                for (int k = 0; k < steps.length; k++) Container(width: k == i ? 14 : 5, height: 5, margin: EdgeInsets.symmetric(horizontal: 2), decoration: BoxDecoration(color: k == i ? gold : line, borderRadius: BorderRadius.circular(9))),
-              ]),
-              SizedBox(height: 14),
-              Row(children: [
-                if (i > 0) Expanded(child: OutlinedButton(onPressed: () => pc.previousPage(duration: Duration(milliseconds: 250), curve: Curves.easeOut), style: OutlinedButton.styleFrom(minimumSize: Size.fromHeight(46), side: BorderSide(color: line), foregroundColor: txt), child: Text('Back'))),
-                if (i > 0) SizedBox(width: 10),
-                Expanded(
-                  flex: 2,
-                  child: FilledButton(
-                    onPressed: () => last ? Navigator.pop(context) : pc.nextPage(duration: Duration(milliseconds: 250), curve: Curves.easeOut),
-                    style: FilledButton.styleFrom(minimumSize: Size.fromHeight(46), backgroundColor: gold, foregroundColor: ink),
-                    child: Text(last ? 'Done' : 'Next', style: TextStyle(fontWeight: FontWeight.w800)),
-                  ),
-                ),
-              ]),
-            ]),
+      body: Stack(children: [
+        Positioned.fill(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {},
+            child: TweenAnimationBuilder<Rect?>(
+              tween: RectTween(begin: h, end: h),
+              duration: const Duration(milliseconds: 220),
+              builder: (_, r, __) => CustomPaint(painter: _SpotPainter(ready ? (r ?? h) : null)),
+            ),
           ),
         ),
-      ),
+        if (ready && h != null && step != null)
+          Positioned(
+            left: left,
+            width: cardW,
+            top: below ? h.bottom + 14 : null,
+            bottom: below ? null : size.height - h.top + 14,
+            child: Stack(clipBehavior: Clip.none, children: [
+              Container(
+                padding: EdgeInsets.fromLTRB(18, 14, 18, 14),
+                decoration: BoxDecoration(color: Pal.light ? Color(0xFFFBF7EE) : panel, borderRadius: BorderRadius.circular(22)),
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('STEP ${i + 1} OF $total', style: TextStyle(fontFamily: 'JBMono', fontSize: 11, letterSpacing: 1.3, color: faint, fontWeight: FontWeight.w700)),
+                  SizedBox(height: 4),
+                  Text('${step['title']}', style: TextStyle(fontFamily: 'Oswald', fontSize: 22, fontWeight: FontWeight.w700, color: txt, height: 1.15)),
+                  SizedBox(height: 6),
+                  Text('${step['text']}', style: TextStyle(fontSize: 14, height: 1.45, color: dim)),
+                  SizedBox(height: 14),
+                  Row(children: [
+                    GestureDetector(onTap: () => Navigator.pop(context), child: Padding(padding: EdgeInsets.symmetric(vertical: 8, horizontal: 2), child: Text('Skip tour', style: TextStyle(color: dim, fontWeight: FontWeight.w600)))),
+                    Spacer(),
+                    if (i > 0)
+                      GestureDetector(onTap: () => _show(i - 1, -1), child: Padding(padding: EdgeInsets.symmetric(vertical: 8, horizontal: 12), child: Text('Back', style: TextStyle(color: txt, fontWeight: FontWeight.w700)))),
+                    GestureDetector(
+                      onTap: () => last ? Navigator.pop(context) : _show(i + 1, 1),
+                      child: Container(
+                        padding: EdgeInsets.symmetric(horizontal: 22, vertical: 10),
+                        decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(14)),
+                        child: Text(last ? 'Done' : 'Next', style: TextStyle(color: ink, fontWeight: FontWeight.w800)),
+                      ),
+                    ),
+                  ]),
+                ]),
+              ),
+              Positioned(
+                left: ax - left - 8,
+                top: below ? -7 : null,
+                bottom: below ? null : -7,
+                child: Transform.rotate(angle: .785398, child: Container(width: 16, height: 16, color: Pal.light ? Color(0xFFFBF7EE) : panel)),
+              ),
+            ]),
+          ),
+      ]),
     );
   }
+}
+
+class _SpotPainter extends CustomPainter {
+  _SpotPainter(this.hole);
+  final Rect? hole;
+  @override
+  void paint(Canvas c, Size s) {
+    final full = Path()..addRect(Offset.zero & s);
+    final dim = Paint()..color = Color(0xB8140F06);
+    final h = hole;
+    if (h == null) {
+      c.drawPath(full, dim);
+      return;
+    }
+    final rr = RRect.fromRectAndRadius(h, Radius.circular(math.min(18, h.shortestSide / 2)));
+    c.drawPath(Path.combine(PathOperation.difference, full, Path()..addRRect(rr)), dim);
+    c.drawRRect(rr, Paint()..style = PaintingStyle.stroke..strokeWidth = 2.5..color = gold);
+    c.drawRRect(rr.inflate(4), Paint()..style = PaintingStyle.stroke..strokeWidth = 4..color = gold.withOpacity(.25));
+  }
+
+  @override
+  bool shouldRepaint(covariant _SpotPainter o) => o.hole != hole;
 }
 
 /// Help: how-to steps for exercises and the app FAQ, from the web app.

@@ -8,6 +8,7 @@ import 'models.dart';
 import 'repo.dart';
 import 'templates_screen.dart';
 import 'theme.dart';
+import 'tour.dart';
 import 'widgets.dart';
 
 const _bucketOf = {
@@ -511,7 +512,7 @@ class _LogHomeState extends State<LogHome> {
           child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
             Flexible(child: Text(hi, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: dim))),
             Row(children: [
-              PlateButton(unit: data.unit),
+              KeyedSubtree(key: TourCtl.key('plates'), child: PlateButton(unit: data.unit)),
               SizedBox(width: 8),
               GestureDetector(
                 onTap: widget.busy ? null : widget.onToggleUnit,
@@ -538,10 +539,10 @@ class _LogHomeState extends State<LogHome> {
             if (!fresh && st.prs > 0) _chip('🏆 ${st.prs} PR${st.prs == 1 ? '' : 's'}'),
             Padding(
               padding: EdgeInsets.only(right: 8),
-              child: TodayFab(
+              child: KeyedSubtree(key: TourCtl.key('challenge'), child: TodayFab(
                 data: data,
                 onTap: () => showToday(context, data: data, uid: widget.uid, onData: widget.onData, onStartRoutine: (r) async => widget.onStartRoutine(r), onGoLog: () {}),
-              ),
+              )),
             ),
           ]),
         ),
@@ -601,7 +602,7 @@ class _LogHomeState extends State<LogHome> {
         Padding(
           padding: EdgeInsets.fromLTRB(2, 24, 2, 10),
           child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-            Text('YOUR ROUTINES', style: TextStyle(fontFamily: 'Oswald', fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: 1.8)),
+            KeyedSubtree(key: TourCtl.key('routines'), child: Text('YOUR ROUTINES', style: TextStyle(fontFamily: 'Oswald', fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: 1.8))),
             if (routineCands.length > 2) GestureDetector(onTap: widget.onOpenRoutines, child: Text('See all (${routineCands.length})', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: gold))),
           ]),
         ),

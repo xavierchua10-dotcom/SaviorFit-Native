@@ -211,6 +211,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String? _sub;
 
   @override
+  void initState() {
+    super.initState();
+    TourCtl.settings = (open, sub) {
+      if (mounted) setState(() {
+        _settingsOpen = open;
+        _sub = sub;
+      });
+    };
+  }
+
+  @override
   void dispose() {
     Future.microtask(() => fullPage.value = false);
     super.dispose();
@@ -313,8 +324,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return ListView(padding: EdgeInsets.fromLTRB(16, 10, 16, 130), children: [
       ProfileHero(data: data, uid: widget.uid, onData: widget.onData),
       _trainMix(),
-      _navCard(Icons.workspace_premium_outlined, 'Achievements', '${ach.$1} / ${ach.$2} medals \u00b7 your trophy shelf', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AchievementsScreen(data: data)))),
-      _navCard(Icons.nightlight_round, 'Rest Day Mode', '10 mini games \u00b7 Recovery \u00b7 Stretch', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => RestDayScreen(data: data, uid: widget.uid, onData: widget.onData))), iconColor: Color(0xFF5EEAD4)),
+      KeyedSubtree(key: TourCtl.key('achCard'), child: _navCard(Icons.workspace_premium_outlined, 'Achievements', '${ach.$1} / ${ach.$2} medals \u00b7 your trophy shelf', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AchievementsScreen(data: data))))),
+      KeyedSubtree(key: TourCtl.key('restDayCard'), child: _navCard(Icons.nightlight_round, 'Rest Day Mode', '10 mini games \u00b7 Recovery \u00b7 Stretch', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => RestDayScreen(data: data, uid: widget.uid, onData: widget.onData))), iconColor: Color(0xFF5EEAD4))),
       if (data.isDev) _navCard(Icons.groups_outlined, 'Trainer', 'Your clients and invites', () => _toast('Trainer mode is not in the native app yet.')),
       _navCard(Icons.settings_outlined, 'Settings', 'Account, plan, units, rest timer, data', () => setState(() {
             _settingsOpen = true;
@@ -393,11 +404,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
           SectionTitle('Training', top: 14),
           SettingsGroup(rows: [
         SettingsRow(
+          key: TourCtl.key('unitsRow'),
           label: 'Units',
           sub: 'Applies to new and existing entries',
           trailing: Seg(options: ['KG', 'LB'], selected: data.unit == 'lb' ? 1 : 0, onChanged: (i) => _save('unit', i == 1 ? 'lb' : 'kg', data.copyWith(unit: i == 1 ? 'lb' : 'kg'))),
         ),
         SettingsRow(
+          key: TourCtl.key('bwRow'),
           label: 'Bodyweight & Goal',
           sub: 'Powers real load, PRs, and progression tips in Pro Tips',
           value: '${data.rawSettings['bodyweightKg'] is num && (data.rawSettings['bodyweightKg'] as num) > 0 ? '${data.w((data.rawSettings['bodyweightKg'] as num).toDouble())} ${data.unit}' : 'Not set'} · ${const {'strength': 'Strength', 'endurance': 'Endurance'}['${data.rawSettings['goal']}'] ?? 'Hypertrophy'}',
@@ -477,7 +490,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             builder: (context, m, _) => Seg(options: ['Off', 'Auto', 'On'], selected: m == 'off' ? 0 : (m == 'on' ? 2 : 1), onChanged: (i) => SeasonCtl.set(i == 0 ? 'off' : (i == 2 ? 'on' : 'auto'))),
           ),
         ),
-        SettingsRow(label: 'Card colour', sub: 'Top colour of exercise cards', trailing: SrAction(((data.rawSettings['cardColor'] ?? 'teal').toString()), onTap: _pickCardColor)),
+        SettingsRow(key: TourCtl.key('cardColorRow'), label: 'Card colour', sub: 'Top colour of exercise cards', trailing: SrAction(((data.rawSettings['cardColor'] ?? 'teal').toString()), onTap: _pickCardColor)),
       ]), ];
       case 'rout':
         return [SectionTitle('Routines', top: 14), SettingsGroup(rows: [
@@ -492,7 +505,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           SectionTitle('Your data', top: 14),
           SettingsGroup(rows: [
         SettingsRow(label: '$done finished session${done == 1 ? '' : 's'}', sub: 'Everything is stored in your account', trailing: SrAction('Refresh', onTap: widget.onReload)),
-        SettingsRow(label: 'Backup & restore', sub: 'Export a backup file, or add back workouts from one', trailing: SrAction('Open', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => BackupScreen(data: data, uid: widget.uid, onReload: widget.onReload))))),
+        SettingsRow(key: TourCtl.key('backupRow'), label: 'Backup & restore', sub: 'Export a backup file, or add back workouts from one', trailing: SrAction('Open', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => BackupScreen(data: data, uid: widget.uid, onReload: widget.onReload))))),
         SettingsRow(
           label: 'Export workouts',
           sub: 'A spreadsheet (CSV) of every finished workout',
