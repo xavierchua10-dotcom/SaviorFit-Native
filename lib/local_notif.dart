@@ -16,6 +16,7 @@ class LocalNotif {
   static bool _ready = false;
   static const int _restId = 7001;
   static const int _liveId = 7002;
+  static bool _askedNow = false;
 
   static AndroidFlutterLocalNotificationsPlugin? get _a => _p.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
 
@@ -62,7 +63,12 @@ class LocalNotif {
 
   /// True if the phone will show the alert itself (then the server ping is not needed).
   static Future<bool> scheduleRest(int endsAtMs, {String? ex, int setNo = 0}) async {
-    if (!await enabled()) return false;
+    if (!await enabled()) {
+      // Android 13+: the permission box may never have been answered; ask once per app start.
+      if (_askedNow || !_ready) return false;
+      _askedNow = true;
+      if (!await ask()) return false;
+    }
     final when = tz.TZDateTime.fromMillisecondsSinceEpoch(tz.UTC, endsAtMs + 600);
     if (!when.isAfter(tz.TZDateTime.now(tz.UTC))) return false;
     final body = ex == null || ex.isEmpty ? 'Time for your next set' : (setNo > 0 ? '$ex · set $setNo' : ex);
