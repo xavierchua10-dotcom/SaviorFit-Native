@@ -36,8 +36,10 @@ const _mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oc
 const _views = ['Session', 'Week', 'Month'];
 
 class ProgressScreen extends StatefulWidget {
-  ProgressScreen({super.key, required this.data, this.onStart, this.onPro});
+  ProgressScreen({super.key, required this.data, this.uid, this.onData, this.onStart, this.onPro});
   final UserData data;
+  final String? uid;
+  final void Function(UserData)? onData;
   final VoidCallback? onStart;
   final VoidCallback? onPro;
   @override
@@ -222,6 +224,8 @@ class _ProgressScreenState extends State<ProgressScreen> {
           act: cardioAct,
           onPick: () => _choose(names),
           onPro: widget.onPro ?? () {},
+          uid: widget.uid,
+          onData: widget.onData,
           onAct: (a) => setState(() => cardioAct = a),
         ),
       ]);

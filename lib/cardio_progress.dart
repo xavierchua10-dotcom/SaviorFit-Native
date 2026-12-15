@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'cardio_view.dart';
 import 'models.dart';
+import 'repo.dart';
 import 'pro.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -52,7 +54,9 @@ String _clock(num s) {
 }
 
 class CardioProgress extends StatefulWidget {
-  CardioProgress({super.key, required this.data, required this.act, required this.onPick, required this.onPro, required this.onAct});
+  CardioProgress({super.key, required this.data, required this.act, required this.onPick, required this.onPro, required this.onAct, this.uid, this.onData});
+  final String? uid;
+  final void Function(UserData)? onData;
   final UserData data;
   final String? act; // null / '__all' = every cardio activity
   final VoidCallback onPick;
@@ -293,6 +297,8 @@ class _CardioProgressState extends State<CardioProgress> {
           ]),
         ),
       ),
+      SizedBox(height: 12),
+      _CpWeek(data: widget.data, uid: widget.uid, onData: widget.onData),
       if (acts.length > 1)
         Padding(
           padding: EdgeInsets.only(top: 12),
@@ -445,4 +451,91 @@ class _CardioChart extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _CardioChart old) => true;
+}
+
+
+/// "This week" card on the cardio Progress page: minutes vs the weekly goal plus a box per day.
+class _CpWeek extends StatefulWidget {
+  _CpWeek({required this.data, this.uid, this.onData});
+  final UserData data;
+  final String? uid;
+  final void Function(UserData)? onData;
+  @override
+  State<_CpWeek> createState() => _CpWeekState();
+}
+
+class _CpWeekState extends State<_CpWeek> {
+  bool open = false;
+
+  Future<void> _setGoal(int g) async {
+    widget.onData?.call(widget.data.copyWith(settingsPatch: {'cardioGoalMin': g}));
+    final u = widget.uid;
+    if (u == null) return;
+    try {
+      await Repo(u).setSetting('cardioGoalMin', g);
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final w = computeWeeklyCardio(widget.data), goal = cardioGoalMin(widget.data);
+    final mins = (w.totalSec / 60).round();
+    final pct = (mins / goal).clamp(0.02, 1.0).toDouble();
+    final left = goal - mins > 0 ? goal - mins : 0;
+    final today = DateTime.now().weekday - 1;
+    const letters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    return Container(
+      padding: EdgeInsets.fromLTRB(16, 14, 16, 14),
+      decoration: BoxDecoration(color: Color.alphaBlend(_cpColor.withOpacity(Pal.light ? .16 : .12), panel), borderRadius: BorderRadius.circular(22)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(child: Text('THIS WEEK', style: TextStyle(fontFamily: 'JBMono', fontSize: 10, letterSpacing: 1.6, color: _cpColor, fontWeight: FontWeight.w700))),
+          GestureDetector(
+            onTap: () => setState(() => open = !open),
+            child: Padding(padding: EdgeInsets.fromLTRB(8, 4, 0, 4), child: Text('GOAL $goal MIN', style: TextStyle(fontFamily: 'JBMono', fontSize: 10.5, letterSpacing: 1, color: _cpColor, fontWeight: FontWeight.w700))),
+          ),
+        ]),
+        if (open) ...[
+          SizedBox(height: 8),
+          Wrap(spacing: 8, children: [
+            for (final g in [90, 120, 150, 200, 300])
+              ChoiceChip(label: Text('$g'), selected: g == goal, selectedColor: _cpColor, labelStyle: TextStyle(color: g == goal ? ink : txt, fontWeight: FontWeight.w700), onSelected: (_) => _setGoal(g)),
+          ]),
+        ],
+        SizedBox(height: 6),
+        Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+          Text('$mins', style: TextStyle(fontFamily: 'Oswald', fontSize: 32, fontWeight: FontWeight.w600, color: txt)),
+          SizedBox(width: 8),
+          Text('of $goal min · ${left > 0 ? '$left to go' : 'goal hit'}', style: TextStyle(fontFamily: 'JBMono', fontSize: 11.5, color: dim, fontWeight: FontWeight.w500)),
+        ]),
+        SizedBox(height: 10),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(6),
+          child: Stack(children: [
+            Container(height: 10, color: panel3),
+            FractionallySizedBox(widthFactor: pct, child: Container(height: 10, color: _cpColor)),
+          ]),
+        ),
+        SizedBox(height: 12),
+        Row(children: [
+          for (var i = 0; i < 7; i++)
+            Expanded(
+              child: Column(children: [
+                Container(
+                  height: 26,
+                  margin: EdgeInsets.symmetric(horizontal: 3),
+                  decoration: BoxDecoration(
+                    color: w.days[i] > 0 ? _cpColor : panel3,
+                    borderRadius: BorderRadius.circular(7),
+                    border: i == today ? Border.all(color: _cpColor.withOpacity(.6), width: 2) : null,
+                  ),
+                ),
+                SizedBox(height: 4),
+                Text(letters[i], style: TextStyle(fontFamily: 'JBMono', fontSize: 9.5, color: dim, fontWeight: FontWeight.w600)),
+              ]),
+            ),
+        ]),
+      ]),
+    );
+  }
 }
