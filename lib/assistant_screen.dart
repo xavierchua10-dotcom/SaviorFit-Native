@@ -68,6 +68,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
   final stt.SpeechToText _stt = stt.SpeechToText();
   bool _listening = false;
   String _base = '';
+  int _micGen = 0; // late speech results from an old listen are ignored
   Uint8List? _staged; // picture waiting to be sent
   final _picker = ImagePicker();
 
@@ -115,11 +116,12 @@ class _AssistantScreenState extends State<AssistantScreen> {
       return;
     }
     _base = ctl.text.trimRight();
+    final gen = ++_micGen;
     setState(() => _listening = true);
     try {
       await _stt.listen(
         onResult: (r) {
-          if (!mounted) return;
+          if (!mounted || gen != _micGen) return;
           final words = r.recognizedWords;
           final t = _base.isEmpty ? words : (words.isEmpty ? _base : '$_base $words');
           ctl.value = TextEditingValue(text: t, selection: TextSelection.collapsed(offset: t.length));
@@ -526,9 +528,10 @@ class _AssistantScreenState extends State<AssistantScreen> {
   // ---------- sending ----------
 
   Future<void> _send([String? preset]) async {
+    _micGen++;
     if (_listening) {
       try {
-        await _stt.stop();
+        await _stt.cancel();
       } catch (_) {}
       if (mounted) setState(() => _listening = false);
     }
@@ -714,7 +717,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
                 padding: EdgeInsets.only(bottom: 8),
                 child: ClipRRect(borderRadius: BorderRadius.circular(14), child: Image.memory(m.photo!, width: w * .55, fit: BoxFit.cover)),
               ),
-            if (m.photo == null || !m.text.startsWith('\u{1F4F7}')) Text(m.text, style: TextStyle(color: Colors.black, fontSize: 16, height: 1.35, fontWeight: FontWeight.w500)),
+            if (m.photo == null || !m.text.startsWith('\u{1F4F7}')) Text(m.text, style: TextStyle(color: Colors.black, fontSize: 14.5, height: 1.35, fontWeight: FontWeight.w500)),
           ]),
         ),
       );
@@ -729,7 +732,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
               padding: EdgeInsets.symmetric(horizontal: 18, vertical: 13),
               constraints: BoxConstraints(maxWidth: w * .74),
               decoration: BoxDecoration(color: Pal.light ? panel : Color(0xFF262A36), borderRadius: BorderRadius.only(topLeft: Radius.circular(22), topRight: Radius.circular(22), bottomRight: Radius.circular(22), bottomLeft: Radius.circular(6)), border: Border.all(color: line.withOpacity(.6))),
-              child: Text(m.text, style: TextStyle(color: m.pending ? dim : txt, fontSize: 16, height: 1.4, fontStyle: m.pending ? FontStyle.italic : FontStyle.normal)),
+              child: Text(m.text, style: TextStyle(color: m.pending ? dim : txt, fontSize: 14.5, height: 1.4, fontStyle: m.pending ? FontStyle.italic : FontStyle.normal)),
             ),
             if (m.undo != null)
               GestureDetector(
@@ -780,7 +783,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
               child: Row(children: [
                 Icon(Icons.bolt_outlined, size: 18, color: gold),
                 SizedBox(width: 8),
-                Text(c.label, style: TextStyle(color: Pal.light ? txt : Color(0xFFF5C566), fontWeight: FontWeight.w700, fontSize: 15)),
+                Text(c.label, style: TextStyle(color: Pal.light ? txt : Color(0xFFF5C566), fontWeight: FontWeight.w700, fontSize: 13.5)),
               ]),
             ),
           ),
@@ -807,13 +810,13 @@ class _AssistantScreenState extends State<AssistantScreen> {
           Padding(
             padding: EdgeInsets.fromLTRB(16, 14, 16, 14),
             child: Row(children: [
-              Container(width: 4, height: 30, decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(2))),
+              Container(width: 4, height: 24, decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(2))),
               SizedBox(width: 12),
-              Expanded(child: Text('ASSISTANT', style: TextStyle(fontFamily: 'Oswald', fontSize: 30, fontWeight: FontWeight.w700, letterSpacing: 3))),
+              Expanded(child: Text('ASSISTANT', style: TextStyle(fontFamily: 'Oswald', fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: 3))),
               Container(
-                padding: EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(color: (low ? Color(0xFFC1443C) : gold).withOpacity(.12), borderRadius: BorderRadius.circular(22), border: Border.all(color: (low ? Color(0xFFC1443C) : gold).withOpacity(.6))),
-                child: Text('$_left/$_dailyLimit AI', style: TextStyle(fontFamily: 'JBMono', fontSize: 15, fontWeight: FontWeight.w700, color: low ? Color(0xFFE0645C) : gold, letterSpacing: 1)),
+                child: Text('$_left/$_dailyLimit AI', style: TextStyle(fontFamily: 'JBMono', fontSize: 11.5, fontWeight: FontWeight.w700, color: low ? Color(0xFFE0645C) : gold, letterSpacing: 1)),
               ),
               SizedBox(width: 10),
               GestureDetector(
@@ -861,7 +864,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
                   textInputAction: TextInputAction.send,
                   minLines: 1,
                   maxLines: 4,
-                  style: TextStyle(fontSize: 16),
+                  style: TextStyle(fontSize: 15),
                   decoration: InputDecoration(
                     hintText: _listening ? 'Listening\u2026' : 'Type here\u2026',
                     hintStyle: TextStyle(color: _listening ? gold : faint),
