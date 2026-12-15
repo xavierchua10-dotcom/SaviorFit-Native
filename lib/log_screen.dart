@@ -367,7 +367,9 @@ class _LogScreenState extends State<LogScreen> {
     }
     final pick = await showModalBottomSheet<Exercise>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: panel,
+      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.85),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) => SafeArea(
         child: Padding(
@@ -377,14 +379,22 @@ class _LogScreenState extends State<LogScreen> {
             SizedBox(height: 4),
             Text('${ex.name} + one more. No rest between the two.', style: TextStyle(color: dim, fontSize: 12.5)),
             SizedBox(height: 8),
-            for (final c in cands)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: ExPic.has(c.name) ? ExPic(name: c.name, size: 40) : null,
-                title: Text(c.name, style: TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: c.muscle.isEmpty ? null : Text(c.muscle, style: TextStyle(color: dim, fontSize: 12)),
-                onTap: () => Navigator.pop(ctx, c),
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                padding: EdgeInsets.zero,
+                children: [
+                  for (final c in cands)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: ExPic.has(c.name) ? ExPic(name: c.name, size: 40) : null,
+                      title: Text(c.name, style: TextStyle(fontWeight: FontWeight.w600)),
+                      subtitle: c.muscle.isEmpty ? null : Text(c.muscle, style: TextStyle(color: dim, fontSize: 12)),
+                      onTap: () => Navigator.pop(ctx, c),
+                    ),
+                ],
               ),
+            ),
           ]),
         ),
       ),
