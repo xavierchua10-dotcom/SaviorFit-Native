@@ -139,37 +139,23 @@ class Seg extends StatelessWidget {
     return Container(
       padding: EdgeInsets.all(3),
       decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(999)),
-      child: IntrinsicHeight(
-        child: Stack(children: [
-          Positioned.fill(
-            child: LayoutBuilder(builder: (context, box) {
-              final w = box.maxWidth / options.length;
-              return Stack(children: [
-                AnimatedPositioned(
-                  duration: Duration(milliseconds: 220),
-                  curve: Curves.easeOutCubic,
-                  left: w * selected,
-                  width: w,
-                  top: 0,
-                  bottom: 0,
-                  child: Container(decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(999))),
-                ),
-              ]);
-            }),
-          ),
-          Row(mainAxisSize: MainAxisSize.min, children: [
-            for (int i = 0; i < options.length; i++)
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => onChanged(i),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                  child: Text(options[i], style: TextStyle(fontFamily: 'JBMono', fontSize: 12, fontWeight: FontWeight.w700, color: i == selected ? ink : faint)),
-                ),
-              ),
-          ]),
-        ]),
-      ),
+      child: LayoutBuilder(builder: (context, box) {
+        final fill = box.hasBoundedWidth && box.maxWidth.isFinite;
+        Widget item(int i) {
+          final on = i == selected;
+          final t = AnimatedContainer(
+            duration: Duration(milliseconds: 200),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.center,
+            padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            decoration: BoxDecoration(color: on ? gold : Colors.transparent, borderRadius: BorderRadius.circular(999)),
+            child: Text(options[i], maxLines: 1, style: TextStyle(fontFamily: 'JBMono', fontSize: 12, fontWeight: FontWeight.w700, color: on ? ink : faint)),
+          );
+          final g = GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => onChanged(i), child: t);
+          return fill ? Expanded(child: g) : g;
+        }
+        return Row(mainAxisSize: fill ? MainAxisSize.max : MainAxisSize.min, children: [for (int i = 0; i < options.length; i++) item(i)]);
+      }),
     );
   }
 }
