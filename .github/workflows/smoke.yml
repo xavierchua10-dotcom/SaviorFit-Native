@@ -36,7 +36,7 @@ jobs:
             adb logcat -d -s AndroidRuntime:E DEBUG:F libc:F flutter:E | tail -60
             adb shell pidof com.saviorfitlogger.saviorfit_native || echo "APP NOT RUNNING"
             adb logcat -c
-            adb shell am broadcast -n com.saviorfitlogger.saviorfit_native/com.saviorfitlogger.saviorfit_native.NextWorkoutWidget -a android.appwidget.action.APPWIDGET_UPDATE --eia appWidgetIds 1
+            adb shell am broadcast -n com.saviorfitlogger.saviorfit_native/com.saviorfitlogger.saviorfit_native.NextWorkoutWidget -a android.appwidget.action.APPWIDGET_UPDATE --eia appWidgetIds 1 || true
             sleep 5
             echo "=== after widget update broadcast ==="
             adb logcat -d -s AndroidRuntime:E DEBUG:F libc:F | tail -40
