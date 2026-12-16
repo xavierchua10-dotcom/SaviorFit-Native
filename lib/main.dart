@@ -50,7 +50,7 @@ class SaviorFitApp extends StatelessWidget {
         builder: (context, _) {
           final mode = ThemeCtl.mode.value;
           Pal.light = ThemeCtl.resolve(mode, WidgetsBinding.instance.platformDispatcher.platformBrightness);
-          Pal.xmas = SeasonCtl.active && !Pal.light;
+          Pal.xmas = false;
           final b = Pal.light ? Brightness.light : Brightness.dark;
           return MaterialApp(
             debugShowCheckedModeBanner: false,

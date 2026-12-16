@@ -244,7 +244,6 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
               ),
             Expanded(
               child: Stack(children: [
-                if (SeasonCtl.active && !Pal.light) Positioned.fill(child: XmasBackdrop()),
                 ClipRect(
                   child: LayoutBuilder(
                     builder: (context, box) => AnimatedBuilder(
@@ -260,7 +259,6 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                     ),
                   ),
                 ),
-                if (SeasonCtl.active && !Pal.light) SnowOverlay(),
                 Positioned.fill(child: RestBubble(timer: timer, topInset: 70 + MediaQuery.of(context).padding.top, bottomInset: 96 + MediaQuery.of(context).padding.bottom)),
                 Positioned(
                   left: 0,
