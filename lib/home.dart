@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'dart:io';
+import 'package:home_widget/home_widget.dart';
+import 'widget_sync.dart';
 import 'season.dart';
 import 'package:flutter/material.dart';
 
@@ -122,6 +126,35 @@ class LogHome extends StatefulWidget {
 
 class _LogHomeState extends State<LogHome> {
   int pick = 0;
+  StreamSubscription<Uri?>? _wSub;
+
+  @override
+  void initState() {
+    super.initState();
+    if (Platform.isAndroid) {
+      try {
+        _wSub = HomeWidget.widgetClicked.listen(_fromWidget);
+        HomeWidget.initiallyLaunchedFromHomeWidget().then(_fromWidget);
+      } catch (_) {}
+    }
+  }
+
+  @override
+  void dispose() {
+    _wSub?.cancel();
+    super.dispose();
+  }
+
+  // The widget's Start button opens the app here and starts the top pick.
+  void _fromWidget(Uri? u) {
+    if (u == null || u.host != 'start') return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || widget.data.active != null) return;
+      final cs = _cands();
+      if (cs.isEmpty || cs.first.kind == _Kind.rest || cs.first.kind == _Kind.picker) return;
+      _start(cs.first);
+    });
+  }
 
   static DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
 
@@ -450,6 +483,16 @@ class _LogHomeState extends State<LogHome> {
         orb = '📋';
     }
 
+    if (idx == 0) {
+      final wsub = switch (c.kind) {
+        _Kind.rest => 'Rest day',
+        _Kind.picker => 'Pick a template',
+        _Kind.day => '${c.buckets.map((x) => x.toLowerCase()).join(', ')} ready',
+        _ => '${c.info!.n} exercise${c.info!.n == 1 ? '' : 's'} · about ${c.info!.est} min',
+      };
+      final wtitle = c.kind == _Kind.rest ? 'Rest day' : title;
+      WidgetsBinding.instance.addPostFrameCallback((_) => WidgetSync.push(wtitle, wsub));
+    }
     final routineCands = cands.where((x) => x.kind == _Kind.routine).toList();
     final hero = Container(
       padding: EdgeInsets.all(20),
