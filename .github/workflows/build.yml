@@ -57,20 +57,6 @@ jobs:
                   open(f, 'w').write(s)
               print(f); print(s)
           PY
-      - name: Add the home screen widget (Kotlin and layout files from android_extra)
-        run: |
-          KT=$(dirname "$(find android/app/src/main -name MainActivity.kt | head -1)")
-          cp android_extra/kotlin/*.kt "$KT/"
-          cp -r android_extra/res/* android/app/src/main/res/
-          python3 - <<'PY'
-          f = 'android/app/src/main/AndroidManifest.xml'
-          s = open(f).read()
-          rcv = '<receiver android:name="com.saviorfitlogger.saviorfit_native.NextWorkoutWidget" android:exported="true"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/next_workout_widget_info"/></receiver>\n    </application>'
-          if 'NextWorkoutWidget' not in s:
-              s = s.replace('</application>', rcv, 1)
-              open(f, 'w').write(s)
-          print(s)
-          PY
       - name: Use the same test signing key every build
         run: |
           mkdir -p ~/.android
