@@ -224,7 +224,6 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
           timer.vibrate = cur.restVibrate;
           return Column(children: [
             ValueListenableBuilder<bool>(valueListenable: fullPage, builder: (c, full, _) => full ? SizedBox(height: MediaQuery.of(c).padding.top) : _topBar(c, cur)),
-            if (SeasonCtl.active && !Pal.light && tab == 0) Garland(),
             if (cur.isGuest)
               PressFx(child: GestureDetector(
                 onTap: _linkGuest,
@@ -245,6 +244,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
               ),
             Expanded(
               child: Stack(children: [
+                if (SeasonCtl.active && !Pal.light) Positioned.fill(child: XmasBackdrop()),
                 ClipRect(
                   child: LayoutBuilder(
                     builder: (context, box) => AnimatedBuilder(
@@ -303,12 +303,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
       decoration: BoxDecoration(color: bg, border: Border(bottom: BorderSide(color: line))),
       child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
         Row(children: [
-          SeasonCtl.active && !Pal.light
-              ? Stack(clipBehavior: Clip.none, children: [
-                  Image.asset(Pal.light ? 'assets/logo-mark-light.png' : 'assets/logo-mark.png', height: 46, errorBuilder: (_, __, ___) => SizedBox(height: 46)),
-                  Positioned(left: -6, top: -8, child: SantaHat()),
-                ])
-              : Image.asset(Pal.light ? 'assets/logo-mark-light.png' : 'assets/logo-mark.png', height: 46, errorBuilder: (_, __, ___) => SizedBox(height: 46)),
+          Image.asset(Pal.light ? 'assets/logo-mark-light.png' : 'assets/logo-mark.png', height: 46, errorBuilder: (_, __, ___) => SizedBox(height: 46)),
           SizedBox(width: 12),
           PressFx(child: GestureDetector(
             onTap: () => _openPricing(cur),
