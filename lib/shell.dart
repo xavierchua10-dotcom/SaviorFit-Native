@@ -298,7 +298,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
 
     return Container(
       padding: EdgeInsets.fromLTRB(18, MediaQuery.of(context).padding.top + 6, 18, 4),
-      decoration: BoxDecoration(color: bg, border: Border(bottom: BorderSide(color: line))),
+      decoration: BoxDecoration(color: bg),
       child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
         Row(children: [
           Image.asset(Pal.light ? 'assets/logo-mark-light.png' : 'assets/logo-mark.png', height: 46, errorBuilder: (_, __, ___) => SizedBox(height: 46)),
