@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'widget_sync.dart';
+import 'steps.dart';
+import 'steps_ui.dart';
 import 'season.dart';
 import 'package:flutter/material.dart';
 
@@ -140,7 +142,10 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _widgetStart();
+    if (state == AppLifecycleState.resumed) {
+      _widgetStart();
+      StepsCtl.I.refresh();
+    }
   }
 
   // The widget's Start button opens the app here and starts the top pick.
@@ -574,6 +579,7 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
           child: Row(children: [
             if (!fresh && st.streak >= 2) _chip('🔥 ${st.streak} day streak'),
             if (!fresh) _chip('💪 ${st.week}${data.weekGoal != null ? '/${data.weekGoal}' : ''} this week'),
+            StepsChip(onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => StepsScreen()))),
             if (!fresh && st.prs > 0) _chip('🏆 ${st.prs} PR${st.prs == 1 ? '' : 's'}'),
             Padding(
               padding: EdgeInsets.only(right: 8),

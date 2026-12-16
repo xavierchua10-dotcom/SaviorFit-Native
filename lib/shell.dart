@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import 'assistant_screen.dart';
+import 'steps.dart';
 import 'history_screen.dart';
 import 'insight_screen.dart';
 import 'log_screen.dart';
@@ -66,6 +67,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
 
   @override
   void initState() {
+    StepsCtl.I.init().then((_) { if (mounted) setState(() {}); });
     TourCtl.goTab = go;
     super.initState();
     slide.addListener(() {

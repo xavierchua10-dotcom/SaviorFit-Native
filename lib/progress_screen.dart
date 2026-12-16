@@ -7,6 +7,8 @@ import 'ex_pic.dart';
 import 'celebrate.dart';
 import 'models.dart';
 import 'pro.dart';
+import 'steps.dart';
+import 'steps_ui.dart';
 import 'progress_share.dart';
 import 'tips.dart';
 import 'theme.dart';
@@ -51,6 +53,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
   String win = '';
   bool prOpen = false;
   bool cardioMode = false;
+  bool stepsMode = false;
   String? cardioAct;
   int view = 0;
   int page = 0;
@@ -190,17 +193,25 @@ class _ProgressScreenState extends State<ProgressScreen> {
     final names = _names();
     final nDone = data.done.length;
     final hasCardio = hasCardioHistory(data);
-    if (names.isEmpty && !hasCardio) return _empty(nDone);
-    final showSwitch = hasCardio && names.isNotEmpty;
+    final stepsOn = StepsCtl.I.supported;
+    if (names.isEmpty && !hasCardio && !stepsOn) return _empty(nDone);
+    final showSwitch = (hasCardio && names.isNotEmpty) || stepsOn;
+    final kinds = <String>[if (names.isNotEmpty || !hasCardio) 'Strength', if (hasCardio) 'Cardio', if (stepsOn) 'Steps'];
+    final kind = stepsMode ? 'Steps' : (cardioMode ? 'Cardio' : 'Strength');
+    void setKind(String k) => setState(() {
+          stepsMode = k == 'Steps';
+          cardioMode = k == 'Cardio';
+        });
     Widget seg(String label, bool on, bool cardioSide, VoidCallback tap) => Expanded(
           child: GestureDetector(
             onTap: tap,
             child: Container(
               padding: EdgeInsets.symmetric(vertical: 9),
-              decoration: BoxDecoration(color: on ? (cardioSide ? Color(0x294FC3D9) : panel3) : Colors.transparent, borderRadius: BorderRadius.circular(11)),
+              decoration: BoxDecoration(color: on ? (label == 'Steps' ? Color(0x295FD0A3) : (cardioSide ? Color(0x294FC3D9) : panel3)) : Colors.transparent, borderRadius: BorderRadius.circular(11)),
               child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                if (cardioSide) Padding(padding: EdgeInsets.only(right: 6), child: Icon(Icons.favorite_rounded, size: 14, color: on ? Color(0xFF4FC3D9) : dim)),
-                Text(label, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: on ? (cardioSide ? Color(0xFF4FC3D9) : txt) : dim)),
+                if (label == 'Cardio') Padding(padding: EdgeInsets.only(right: 6), child: Icon(Icons.favorite_rounded, size: 14, color: on ? Color(0xFF4FC3D9) : dim)),
+                if (label == 'Steps') Padding(padding: EdgeInsets.only(right: 6), child: Icon(Icons.directions_walk_rounded, size: 14, color: on ? Color(0xFF5FD0A3) : dim)),
+                Text(label, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: on ? (label == 'Steps' ? Color(0xFF5FD0A3) : (cardioSide ? Color(0xFF4FC3D9) : txt)) : dim)),
               ]),
             ),
           ),
@@ -212,10 +223,15 @@ class _ProgressScreenState extends State<ProgressScreen> {
             padding: EdgeInsets.all(3),
             decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(18)),
             child: Row(children: [
-              seg('Strength', !cardioMode, false, () => setState(() => cardioMode = false)),
-              seg('Cardio', cardioMode, true, () => setState(() => cardioMode = true)),
+              for (final k in kinds) seg(k, kind == k, k != 'Strength', () => setKind(k)),
             ]),
           );
+    if (stepsMode) {
+      return ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, 130), children: [kindSwitch(), StepsView()]);
+    }
+    if (names.isEmpty && !hasCardio) {
+      return ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, 130), children: [kindSwitch(), SizedBox(height: 40), Center(child: Text('Log a workout to see strength progress.', style: TextStyle(color: dim)))]);
+    }
     if (cardioMode || names.isEmpty) {
       return ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, 130), children: [
         kindSwitch(),
