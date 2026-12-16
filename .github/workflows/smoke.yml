@@ -1,0 +1,49 @@
+name: Smoke test on emulator
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to test
+        required: true
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Get the APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "${{ inputs.tag }}" --repo "${{ github.repository }}" --pattern app-release.apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: |
+            adb install -r app-release.apk
+            adb logcat -c
+            adb shell am start -n com.saviorfitlogger.saviorfit_native/.MainActivity
+            sleep 25
+            echo "=== after normal start ==="
+            adb logcat -d -s AndroidRuntime:E DEBUG:F libc:F flutter:E | tail -60
+            adb shell pidof com.saviorfitlogger.saviorfit_native || echo "APP NOT RUNNING"
+            adb logcat -c
+            adb shell am broadcast -n com.saviorfitlogger.saviorfit_native/com.saviorfitlogger.saviorfit_native.NextWorkoutWidget -a android.appwidget.action.APPWIDGET_UPDATE --eia appWidgetIds 1
+            sleep 5
+            echo "=== after widget update broadcast ==="
+            adb logcat -d -s AndroidRuntime:E DEBUG:F libc:F | tail -40
+            adb logcat -c
+            adb shell am force-stop com.saviorfitlogger.saviorfit_native
+            adb shell am start -n com.saviorfitlogger.saviorfit_native/.MainActivity -a es.antonborri.home_widget.action.LAUNCH -d saviorfit://start
+            sleep 25
+            echo "=== after widget start intent ==="
+            adb logcat -d -s AndroidRuntime:E DEBUG:F libc:F flutter:E | tail -60
+            adb shell pidof com.saviorfitlogger.saviorfit_native || echo "APP NOT RUNNING"
