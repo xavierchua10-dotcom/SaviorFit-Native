@@ -15,6 +15,11 @@ for t in "${T[@]}"; do
     adb shell input text "${t#text:}"
   elif [[ "$t" == key:* ]]; then
     adb shell input keyevent "${t#key:}"
+  elif [[ "$t" == long:* ]]; then
+    c=${t#long:}; x=${c%,*}; y=${c#*,}
+    adb shell input swipe $x $y $x $y 1500
+  elif [[ "$t" == swipe:* ]]; then
+    adb shell input swipe ${t#swipe:} 
   elif [[ "$t" == wait:* ]]; then
     sleep "${t#wait:}"
   else
