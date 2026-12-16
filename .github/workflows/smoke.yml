@@ -5,12 +5,17 @@ on:
       tag:
         description: Release tag to test
         required: true
+      taps:
+        description: "Steps separated by ; (x,y tap | text:abc | key:4 | wait:5)"
+        required: false
+        default: ""
 jobs:
   smoke:
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
+      - uses: actions/checkout@v4
       - name: Get the APK
         env:
           GH_TOKEN: ${{ github.token }}
@@ -22,28 +27,16 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Run on emulator
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          TAPS: ${{ inputs.taps }}
         with:
           api-level: 34
           arch: x86_64
           target: google_apis
           disable-animations: true
-          script: |
-            adb install -r app-release.apk
-            adb logcat -c
-            adb shell am start -n com.saviorfitlogger.saviorfit_native/.MainActivity
-            sleep 25
-            echo "=== after normal start ==="
-            adb logcat -d -s AndroidRuntime:E DEBUG:F libc:F flutter:E | tail -60
-            adb shell pidof com.saviorfitlogger.saviorfit_native || echo "APP NOT RUNNING"
-            adb logcat -c
-            adb shell am broadcast -n com.saviorfitlogger.saviorfit_native/com.saviorfitlogger.saviorfit_native.NextWorkoutWidget -a android.appwidget.action.APPWIDGET_UPDATE --eia appWidgetIds 1 || true
-            sleep 5
-            echo "=== after widget update broadcast ==="
-            adb logcat -d -s AndroidRuntime:E DEBUG:F libc:F | tail -40
-            adb logcat -c
-            adb shell am force-stop com.saviorfitlogger.saviorfit_native
-            adb shell am start -n com.saviorfitlogger.saviorfit_native/.MainActivity -a es.antonborri.home_widget.action.LAUNCH -d saviorfit://start
-            sleep 25
-            echo "=== after widget start intent ==="
-            adb logcat -d -s AndroidRuntime:E DEBUG:F libc:F flutter:E | tail -60
-            adb shell pidof com.saviorfitlogger.saviorfit_native || echo "APP NOT RUNNING"
+          script: bash scripts/smoke.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke
+          path: out
