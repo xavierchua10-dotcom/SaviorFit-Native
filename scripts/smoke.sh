@@ -12,19 +12,19 @@ IFS=';' read -ra T <<< "$TAPS"
 for t in "${T[@]}"; do
   [ -z "$t" ] && continue
   if [[ "$t" == text:* ]]; then
-    adb shell input text "${t#text:}"
+    timeout 20 adb shell input text "${t#text:}"
   elif [[ "$t" == key:* ]]; then
-    adb shell input keyevent "${t#key:}"
+    timeout 20 adb shell input keyevent "${t#key:}"
   elif [[ "$t" == long:* ]]; then
     c=${t#long:}; x=${c%,*}; y=${c#*,}
-    adb shell input swipe $x $y $x $y 1500
+    timeout 20 adb shell input swipe $x $y $x $y 1500
   elif [[ "$t" == swipe:* ]]; then
-    adb shell input swipe ${t#swipe:} 
+    timeout 20 adb shell input swipe ${t#swipe:} 
   elif [[ "$t" == wait:* ]]; then
     sleep "${t#wait:}"
   else
     x=${t%,*}; y=${t#*,}
-    adb shell input tap $x $y
+    timeout 20 adb shell input tap $x $y
   fi
   sleep 4
   adb exec-out screencap -p > out/s$n.png
