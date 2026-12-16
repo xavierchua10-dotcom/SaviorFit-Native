@@ -13,7 +13,7 @@ jobs:
   smoke:
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - name: Get the APK
@@ -35,8 +35,13 @@ jobs:
           target: google_apis
           disable-animations: true
           script: bash scripts/smoke.sh
-      - uses: actions/upload-artifact@v4
+      - name: Publish screenshots to a branch
         if: always()
-        with:
-          name: smoke
-          path: out
+        run: |
+          cd out
+          git init -q -b smoke-out
+          git config user.email ci@example.com
+          git config user.name ci
+          git add -A
+          git commit -q -m "smoke output"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" smoke-out
