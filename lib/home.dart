@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'widget_sync.dart';
 import 'season.dart';
 import 'package:flutter/material.dart';
 
@@ -120,8 +122,34 @@ class LogHome extends StatefulWidget {
   State<LogHome> createState() => _LogHomeState();
 }
 
-class _LogHomeState extends State<LogHome> {
+class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
   int pick = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _widgetStart());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _widgetStart();
+  }
+
+  // The widget's Start button opens the app here and starts the top pick.
+  Future<void> _widgetStart() async {
+    if (!await WidgetSync.consumeStart() || !mounted || widget.data.active != null) return;
+    final cs = _cands();
+    if (cs.isEmpty || cs.first.kind == _Kind.rest || cs.first.kind == _Kind.picker) return;
+    _start(cs.first);
+  }
 
   static DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
 
@@ -450,6 +478,16 @@ class _LogHomeState extends State<LogHome> {
         orb = '📋';
     }
 
+    if (idx == 0) {
+      final wsub = switch (c.kind) {
+        _Kind.rest => 'Rest day',
+        _Kind.picker => 'Pick a template',
+        _Kind.day => '${c.buckets.map((x) => x.toLowerCase()).join(', ')} ready',
+        _ => '${c.info!.n} exercise${c.info!.n == 1 ? '' : 's'} · about ${c.info!.est} min',
+      };
+      final wtitle = c.kind == _Kind.rest ? 'Rest day' : title;
+      WidgetsBinding.instance.addPostFrameCallback((_) => WidgetSync.push(wtitle, wsub));
+    }
     final routineCands = cands.where((x) => x.kind == _Kind.routine).toList();
     final hero = Container(
       padding: EdgeInsets.all(20),
