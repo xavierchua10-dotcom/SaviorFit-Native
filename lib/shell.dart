@@ -266,9 +266,11 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                   bottom: 0,
                   child: ValueListenableBuilder<bool>(
                    valueListenable: fullPage,
-                   builder: (c, full, _) => full ? SizedBox.shrink() : Container(
-                    color: Pal.light ? Color(0xFFF3EDDD) : panel,
-                    padding: EdgeInsets.fromLTRB(6, 6, 6, 6 + MediaQuery.of(context).padding.bottom),
+                   builder: (c, full, _) => full ? SizedBox.shrink() : Padding(
+                   padding: EdgeInsets.fromLTRB(14, 0, 14, 10 + MediaQuery.of(context).padding.bottom),
+                   child: Container(
+                    decoration: BoxDecoration(color: Pal.light ? Color(0xFFF3EDDD) : panel2, borderRadius: BorderRadius.circular(28), border: Border.all(color: line, width: .5)),
+                    padding: EdgeInsets.all(6),
                     child: Center(
                       heightFactor: 1,
                       child: ConstrainedBox(
@@ -278,6 +280,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                         ]),
                       ),
                     ),
+                  ),
                   ),
                   ),
                 ),
