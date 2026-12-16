@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -193,7 +194,7 @@ class _ProfileHeroState extends State<ProfileHero> with SingleTickerProviderStat
           SizedBox(height: 16),
           Row(children: [
             Expanded(
-              child: GestureDetector(
+              child: PressFx(child: GestureDetector(
                 onTap: () => shareProfile(context, data),
                 child: Container(
                   height: 44,
@@ -201,14 +202,14 @@ class _ProfileHeroState extends State<ProfileHero> with SingleTickerProviderStat
                   decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(12)),
                   child: Text('SHARE PROFILE', style: TextStyle(fontFamily: 'Oswald', fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: .85, color: Color(0xFF1C1500))),
                 ),
-              ),
+              )),
             ),
             if (!data.isGuest && widget.uid != null && widget.onData != null) ...[
               SizedBox(width: 10),
-              GestureDetector(
+              PressFx(child: GestureDetector(
                 onTap: () => pickAvatar(context, data, widget.uid!, widget.onData!),
                 child: Container(width: 44, height: 44, decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: gold.withOpacity(.55))), child: Icon(Icons.edit_outlined, size: 18, color: gold)),
-              ),
+              )),
             ],
           ]),
         ]),

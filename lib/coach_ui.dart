@@ -12,14 +12,14 @@ import 'rest_timer.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-Widget _chipSel(String t, bool on, VoidCallback f) => GestureDetector(
+Widget _chipSel(String t, bool on, VoidCallback f) => PressFx(child: GestureDetector(
       onTap: f,
       child: Container(
         padding: EdgeInsets.symmetric(horizontal: 14, vertical: 9),
         decoration: BoxDecoration(color: on ? gold : panel2, borderRadius: BorderRadius.circular(99), border: Border.all(color: on ? gold : line)),
         child: Text(t, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: on ? ink : dim)),
       ),
-    );
+    ));
 
 Widget _lbl(String t) => Padding(padding: EdgeInsets.only(top: 16, bottom: 8), child: Text(t, style: TextStyle(fontFamily: 'JBMono', fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1.3, color: faint)));
 
@@ -90,7 +90,7 @@ class _CoachPlanState extends State<CoachPlanScreen> {
     final fullFocus = o.focus == 'general' || o.focus == 'endurance' || o.focus == 'calisthenics';
     return Scaffold(
       backgroundColor: bg,
-      appBar: AppBar(backgroundColor: bg, elevation: 0, leading: IconButton(icon: Icon(Icons.close, color: txt), onPressed: () => Navigator.pop(context)), title: Text('Coach me', style: TextStyle(fontFamily: 'Oswald', fontWeight: FontWeight.w600, color: txt))),
+      appBar: AppBar(backgroundColor: bg, elevation: 0, leading: PressFx(child: IconButton(icon: Icon(Icons.close, color: txt), onPressed: () => Navigator.pop(context))), title: Text('Coach me', style: TextStyle(fontFamily: 'Oswald', fontWeight: FontWeight.w600, color: txt))),
       body: ListView(padding: EdgeInsets.fromLTRB(16, 0, 16, 120), children: [
         coachSay('Tell me how you feel and I build today’s workout from your own numbers.'),
         _lbl('TRAINING FOR'),
@@ -156,15 +156,15 @@ class _CoachPlanState extends State<CoachPlanScreen> {
           ]),
         ),
         SizedBox(height: 10),
-        Center(child: TextButton(onPressed: () {
+        Center(child: PressFx(child: TextButton(onPressed: () {
           o.optIdx++;
           _re();
-        }, child: Text('Not feeling it? Try another plan', style: TextStyle(color: dim)))),
+        }, child: Text('Not feeling it? Try another plan', style: TextStyle(color: dim))))),
       ]),
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: EdgeInsets.fromLTRB(16, 6, 16, 12),
-          child: GestureDetector(
+          child: PressFx(child: GestureDetector(
             onTap: busy ? null : _start,
             child: Container(
               width: double.infinity,
@@ -172,7 +172,7 @@ class _CoachPlanState extends State<CoachPlanScreen> {
               decoration: BoxDecoration(color: busy || plan.items.isEmpty ? panel3 : gold, borderRadius: BorderRadius.circular(18)),
               child: Text('START THIS PLAN', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Oswald', fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: 1.5, color: ink)),
             ),
-          ),
+          )),
         ),
       ),
     );
@@ -215,10 +215,10 @@ class _CoachPlanState extends State<CoachPlanScreen> {
           ]),
         ),
         Text('${it.sets} \u00d7 $reps${hold ? 's' : ''}', style: TextStyle(fontFamily: 'JBMono', fontSize: 13, fontWeight: FontWeight.w700, color: txt)),
-        IconButton(
+        PressFx(child: IconButton(
           icon: Icon(Icons.more_horiz, color: dim, size: 22),
           onPressed: () => setState(() => coachSwap(widget.data, plan, i, o)),
-        ),
+        )),
       ]),
     );
   }
@@ -418,7 +418,7 @@ class _CoachModeState extends State<CoachModeScreen> {
         backgroundColor: panel,
         title: Text('Finish workout?'),
         content: Text('${ss.setCount} sets across ${ss.exerciseCount} exercises. Exercises with no sets are left out.'),
-        actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Not yet')), TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Finish'))],
+        actions: [PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Not yet'))), PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Finish')))],
       ),
     );
     if (yes != true) return;
@@ -458,7 +458,7 @@ class _CoachModeState extends State<CoachModeScreen> {
     );
   }
 
-  Widget _primary(String t, VoidCallback? f) => GestureDetector(
+  Widget _primary(String t, VoidCallback? f) => PressFx(child: GestureDetector(
         onTap: busy ? null : f,
         child: Container(
           width: double.infinity,
@@ -467,12 +467,12 @@ class _CoachModeState extends State<CoachModeScreen> {
           decoration: BoxDecoration(color: busy || f == null ? panel3 : gold, borderRadius: BorderRadius.circular(18)),
           child: Text(t, style: TextStyle(fontFamily: 'Oswald', fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: 2, color: ink)),
         ),
-      );
+      ));
 
-  Widget _ghost(String t, VoidCallback f) => GestureDetector(
+  Widget _ghost(String t, VoidCallback f) => PressFx(child: GestureDetector(
         onTap: busy ? null : f,
         child: Container(width: double.infinity, padding: EdgeInsets.symmetric(vertical: 14), alignment: Alignment.center, child: Text(t, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: dim))),
-      );
+      ));
 
   Widget _field(TextEditingController c, String label, {bool decimal = false}) => Expanded(
         child: Container(
@@ -635,13 +635,13 @@ class _CoachModeState extends State<CoachModeScreen> {
         ], Column(children: [
           _primary('DONE SET', () => _logSet(ex)),
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            TextButton(onPressed: busy ? null : () => _go('move'), child: Text('How to', style: TextStyle(color: dim))),
-            if (ex.sets.isNotEmpty) TextButton(onPressed: busy ? null : () => _fix(ex), child: Text('Undo last set', style: TextStyle(color: dim))),
-            TextButton(onPressed: busy ? null : () async {
+            PressFx(child: TextButton(onPressed: busy ? null : () => _go('move'), child: Text('How to', style: TextStyle(color: dim)))),
+            if (ex.sets.isNotEmpty) PressFx(child: TextButton(onPressed: busy ? null : () => _fix(ex), child: Text('Undo last set', style: TextStyle(color: dim)))),
+            PressFx(child: TextButton(onPressed: busy ? null : () async {
               await _run(() => repo.coachPatch(ss.id, ex.id, {'skipped': true}));
               widget.timer.stop();
               _go(coachCurrent(s!) != null ? 'move' : 'finale');
-            }, child: Text('Skip', style: TextStyle(color: dim))),
+            }, child: Text('Skip', style: TextStyle(color: dim)))),
           ]),
         ]));
       case 'feel':
@@ -770,7 +770,7 @@ class _CoachModeState extends State<CoachModeScreen> {
         ),
       );
 
-  Widget _bigChoice(String t, String sub, VoidCallback f, {bool selected = false}) => GestureDetector(
+  Widget _bigChoice(String t, String sub, VoidCallback f, {bool selected = false}) => PressFx(child: GestureDetector(
         onTap: busy ? null : f,
         child: Container(
           width: double.infinity,
@@ -781,7 +781,7 @@ class _CoachModeState extends State<CoachModeScreen> {
             if (sub.isNotEmpty) Text(sub, style: TextStyle(fontFamily: 'JBMono', fontSize: 12, color: dim)),
           ]),
         ),
-      );
+      ));
 
   Widget _scroll(List<Widget> kids, Widget? foot) => Column(children: [
         Expanded(child: ListView(padding: EdgeInsets.fromLTRB(18, 8, 18, 18), children: kids)),
@@ -815,9 +815,9 @@ class _CoachModeState extends State<CoachModeScreen> {
       coachSay(['Sip some water and shake out your arms.', 'Breathe slowly, in through your nose and out through your mouth.', 'Walk around a little to stay loose.'][lx.sets.length % 3]),
     ], Column(children: [
       Row(children: [
-        Expanded(child: OutlinedButton(onPressed: () => t.add(-15), style: OutlinedButton.styleFrom(minimumSize: Size.fromHeight(48), side: BorderSide(color: line), foregroundColor: txt), child: Text('− 15s'))),
+        Expanded(child: PressFx(child: OutlinedButton(onPressed: () => t.add(-15), style: OutlinedButton.styleFrom(minimumSize: Size.fromHeight(48), side: BorderSide(color: line), foregroundColor: txt), child: Text('− 15s')))),
         SizedBox(width: 10),
-        Expanded(child: OutlinedButton(onPressed: () => t.add(15), style: OutlinedButton.styleFrom(minimumSize: Size.fromHeight(48), side: BorderSide(color: line), foregroundColor: txt), child: Text('+ 15s'))),
+        Expanded(child: PressFx(child: OutlinedButton(onPressed: () => t.add(15), style: OutlinedButton.styleFrom(minimumSize: Size.fromHeight(48), side: BorderSide(color: line), foregroundColor: txt), child: Text('+ 15s')))),
       ]),
       SizedBox(height: 10),
       _primary(confirmRest ? 'SKIP THE REST' : 'READY', () {
@@ -845,7 +845,7 @@ class _CoachModeState extends State<CoachModeScreen> {
           Padding(
             padding: EdgeInsets.fromLTRB(8, 6, 14, 6),
             child: Row(children: [
-              IconButton(icon: Icon(Icons.close, color: txt), onPressed: () => Navigator.pop(context)),
+              PressFx(child: IconButton(icon: Icon(Icons.close, color: txt), onPressed: () => Navigator.pop(context))),
               Expanded(child: _tiles(ss)),
             ]),
           ),

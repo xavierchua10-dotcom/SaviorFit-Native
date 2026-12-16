@@ -64,12 +64,12 @@ Future<void> offerTour(BuildContext context) async {
               Container(margin: EdgeInsets.symmetric(horizontal: 4), padding: EdgeInsets.symmetric(horizontal: 10, vertical: 4), decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(99)), child: Text(t, style: TextStyle(fontFamily: 'JBMono', fontSize: 10.5, letterSpacing: 1, color: faint, fontWeight: FontWeight.w700))),
           ]),
           SizedBox(height: 18),
-          GestureDetector(
+          PressFx(child: GestureDetector(
             onTap: () => Navigator.pop(ctx, true),
             child: Container(width: double.infinity, padding: EdgeInsets.symmetric(vertical: 14), decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(16)), child: Text('Start tour', textAlign: TextAlign.center, style: TextStyle(color: ink, fontWeight: FontWeight.w800, fontSize: 15))),
-          ),
+          )),
           SizedBox(height: 4),
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Skip for now', style: TextStyle(color: dim, fontWeight: FontWeight.w600))),
+          PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Skip for now', style: TextStyle(color: dim, fontWeight: FontWeight.w600)))),
         ]),
       ),
     ),
@@ -211,18 +211,18 @@ class _TourState extends State<TourScreen> {
                   Text('${step['text']}', style: TextStyle(fontSize: 14, height: 1.45, color: dim)),
                   SizedBox(height: 14),
                   Row(children: [
-                    GestureDetector(onTap: () => Navigator.pop(context), child: Padding(padding: EdgeInsets.symmetric(vertical: 8, horizontal: 2), child: Text('Skip tour', style: TextStyle(color: dim, fontWeight: FontWeight.w600)))),
+                    PressFx(child: GestureDetector(onTap: () => Navigator.pop(context), child: Padding(padding: EdgeInsets.symmetric(vertical: 8, horizontal: 2), child: Text('Skip tour', style: TextStyle(color: dim, fontWeight: FontWeight.w600))))),
                     Spacer(),
                     if (i > 0)
-                      GestureDetector(onTap: () => _show(i - 1, -1), child: Padding(padding: EdgeInsets.symmetric(vertical: 8, horizontal: 12), child: Text('Back', style: TextStyle(color: txt, fontWeight: FontWeight.w700)))),
-                    GestureDetector(
+                      PressFx(child: GestureDetector(onTap: () => _show(i - 1, -1), child: Padding(padding: EdgeInsets.symmetric(vertical: 8, horizontal: 12), child: Text('Back', style: TextStyle(color: txt, fontWeight: FontWeight.w700))))),
+                    PressFx(child: GestureDetector(
                       onTap: () => last ? Navigator.pop(context) : _show(i + 1, 1),
                       child: Container(
                         padding: EdgeInsets.symmetric(horizontal: 22, vertical: 10),
                         decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(14)),
                         child: Text(last ? 'Done' : 'Next', style: TextStyle(color: ink, fontWeight: FontWeight.w800)),
                       ),
-                    ),
+                    )),
                   ]),
                 ]),
               ),

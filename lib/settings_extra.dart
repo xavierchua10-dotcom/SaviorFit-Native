@@ -312,11 +312,11 @@ class _BackupScreenState extends State<BackupScreen> {
       SizedBox(height: 12),
       SizedBox(
         width: double.infinity,
-        child: OutlinedButton(
+        child: PressFx(child: OutlinedButton(
           onPressed: busy ? null : _now,
           style: OutlinedButton.styleFrom(minimumSize: Size.fromHeight(46), side: BorderSide(color: gold.withOpacity(.6)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
           child: Text(busy ? '…' : 'Make a safety copy now', style: TextStyle(color: gold, fontWeight: FontWeight.w700)),
-        ),
+        )),
       ),
       SizedBox(height: 12),
       if (c == null) Padding(padding: EdgeInsets.all(20), child: Center(child: Text('Loading…', style: TextStyle(color: faint))))
@@ -345,7 +345,7 @@ class _BackupScreenState extends State<BackupScreen> {
           for (final isFrom in [true, false]) ...[
             if (!isFrom) SizedBox(width: 10),
             Expanded(
-              child: GestureDetector(
+              child: PressFx(child: GestureDetector(
                 onTap: () => _pickDate(isFrom),
                 child: Container(
                   padding: EdgeInsets.fromLTRB(12, 9, 12, 9),
@@ -356,13 +356,13 @@ class _BackupScreenState extends State<BackupScreen> {
                     Text(_ymd(isFrom ? from : to), style: TextStyle(fontWeight: FontWeight.w600)),
                   ]),
                 ),
-              ),
+              )),
             ),
           ],
         ]),
         SectionTitle('Format', top: 16),
         for (final o in [('file', 'Backup file', 'Can be restored into the app later'), ('text', 'Readable text', 'To read, or paste into a chat')])
-          GestureDetector(
+          PressFx(child: GestureDetector(
             onTap: () => setState(() => fmt = o.$1),
             child: Container(
               margin: EdgeInsets.only(bottom: 8),
@@ -374,24 +374,24 @@ class _BackupScreenState extends State<BackupScreen> {
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(o.$2, style: TextStyle(fontWeight: FontWeight.w700)), Text(o.$3, style: TextStyle(fontSize: 12, color: faint))])),
               ]),
             ),
-          ),
+          )),
         SizedBox(height: 8),
         Row(children: [
           Expanded(
-            child: OutlinedButton(
+            child: PressFx(child: OutlinedButton(
               onPressed: busy ? null : () => _doExport(true),
               style: OutlinedButton.styleFrom(minimumSize: Size.fromHeight(46), side: BorderSide(color: line), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
               child: Text('Copy', style: TextStyle(color: txt, fontWeight: FontWeight.w700)),
-            ),
+            )),
           ),
           SizedBox(width: 10),
           Expanded(
             flex: 2,
-            child: FilledButton(
+            child: PressFx(child: FilledButton(
               onPressed: busy ? null : () => _doExport(false),
               style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Color(0xFF1A1300), minimumSize: Size.fromHeight(46), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
               child: Text(busy ? '…' : 'Save / Share', style: TextStyle(fontWeight: FontWeight.w800)),
-            ),
+            )),
           ),
         ]),
         SizedBox(height: 14),
@@ -401,13 +401,13 @@ class _BackupScreenState extends State<BackupScreen> {
             WidgetSpan(
               alignment: PlaceholderAlignment.baseline,
               baseline: TextBaseline.alphabetic,
-              child: GestureDetector(
+              child: PressFx(child: GestureDetector(
                 onTap: busy ? null : () async {
                   final okk = await exportCsv(widget.data);
                   if (!okk) _snack(context, 'No finished workouts to export.');
                 },
                 child: Text('Export as CSV', style: TextStyle(fontSize: 11.5, color: gold, fontWeight: FontWeight.w700)),
-              ),
+              )),
             ),
           ]), textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: faint)),
         ),
@@ -426,7 +426,7 @@ class _BackupScreenState extends State<BackupScreen> {
         appBar: AppBar(
           backgroundColor: bg,
           elevation: 0,
-          leading: view == 'hub' ? null : IconButton(icon: Icon(Icons.arrow_back), onPressed: () => setState(() => view = 'hub')),
+          leading: view == 'hub' ? null : PressFx(child: IconButton(icon: Icon(Icons.arrow_back), onPressed: () => setState(() => view = 'hub'))),
           title: Text(title, style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600)),
         ),
         body: ListView(padding: EdgeInsets.fromLTRB(16, 6, 16, 30), children: view == 'copies' ? _copies() : (view == 'export' ? _exportPage() : _hub())),
@@ -451,8 +451,8 @@ Future<void> eraseAllData(BuildContext context, String uid, VoidCallback onReloa
           TextField(controller: c, autofocus: true, onChanged: (_) => set(() {}), decoration: InputDecoration(labelText: 'Type ERASE to confirm')),
         ]),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Cancel')),
-          TextButton(onPressed: c.text.trim().toUpperCase() == 'ERASE' ? () => Navigator.pop(ctx, true) : null, child: Text('Erase', style: TextStyle(color: Color(0xFFE5686B)))),
+          PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Cancel'))),
+          PressFx(child: TextButton(onPressed: c.text.trim().toUpperCase() == 'ERASE' ? () => Navigator.pop(ctx, true) : null, child: Text('Erase', style: TextStyle(color: Color(0xFFE5686B))))),
         ],
       ),
     ),
@@ -487,11 +487,11 @@ Future<void> deleteAccountFlow(BuildContext context, String uid) async {
           if (hasPw) ...[SizedBox(height: 8), TextField(controller: pw, obscureText: true, onChanged: (_) => set(() {}), decoration: InputDecoration(labelText: 'Your password'))],
         ]),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Cancel')),
-          TextButton(
+          PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Cancel'))),
+          PressFx(child: TextButton(
             onPressed: conf.text.trim().toUpperCase() == 'DELETE' && (!hasPw || pw.text.isNotEmpty) ? () => Navigator.pop(ctx, true) : null,
             child: Text('Delete', style: TextStyle(color: Color(0xFFE5686B))),
-          ),
+          )),
         ],
       ),
     ),
@@ -543,7 +543,7 @@ Future<void> showRatingSheet(BuildContext context, UserData data, String uid, vo
             Text('RATE SAVIORFIT LOGGER', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600, color: txt)),
             SizedBox(height: 12),
             Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              for (int i = 1; i <= 5; i++) IconButton(iconSize: 38, onPressed: () => set(() => stars = i), icon: Icon(i <= stars ? Icons.star_rounded : Icons.star_outline_rounded, color: i <= stars ? gold : faint)),
+              for (int i = 1; i <= 5; i++) PressFx(child: IconButton(iconSize: 38, onPressed: () => set(() => stars = i), icon: Icon(i <= stars ? Icons.star_rounded : Icons.star_outline_rounded, color: i <= stars ? gold : faint))),
             ]),
             SizedBox(height: 6),
             Text(stars == 0 ? 'Let us know how it’s going' : (stars >= 4 ? 'Awesome, glad to hear it! Tap below to post your review on Google Play.' : 'Thanks for the honesty. What could we do better?'), style: TextStyle(fontSize: 13, color: dim)),
@@ -554,7 +554,7 @@ Future<void> showRatingSheet(BuildContext context, UserData data, String uid, vo
             SizedBox(height: 8),
             SizedBox(
               width: double.infinity,
-              child: FilledButton(
+              child: PressFx(child: FilledButton(
                 style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Color(0xFF1A1300), padding: EdgeInsets.symmetric(vertical: 14)),
                 onPressed: () async {
                   Navigator.pop(ctx);
@@ -570,7 +570,7 @@ Future<void> showRatingSheet(BuildContext context, UserData data, String uid, vo
                   await openPlayStore();
                 },
                 child: Text(stars == 0 ? 'Rate us on Google Play' : 'Submit & rate on Google Play'),
-              ),
+              )),
             ),
           ]),
         ),
@@ -652,7 +652,7 @@ class _SetupWizardState extends State<SetupWizard> {
     }
   }
 
-  Widget _card(String label, String desc, bool sel, VoidCallback tap, {String? chip}) => GestureDetector(
+  Widget _card(String label, String desc, bool sel, VoidCallback tap, {String? chip}) => PressFx(child: GestureDetector(
         onTap: tap,
         child: Container(
           margin: EdgeInsets.only(bottom: 12),
@@ -671,7 +671,7 @@ class _SetupWizardState extends State<SetupWizard> {
             Icon(sel ? Icons.check_circle : Icons.circle_outlined, color: sel ? gold : faint),
           ]),
         ),
-      );
+      ));
 
   Widget _body() {
     switch (step) {
@@ -726,7 +726,7 @@ class _SetupWizardState extends State<SetupWizard> {
           SizedBox(height: 28),
           Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
             for (final n in [2, 3, 4, 5, 6])
-              GestureDetector(
+              PressFx(child: GestureDetector(
                 onTap: () => setState(() => days = n),
                 child: Container(
                   width: 54,
@@ -735,7 +735,7 @@ class _SetupWizardState extends State<SetupWizard> {
                   decoration: BoxDecoration(shape: BoxShape.circle, color: days == n ? gold : panel, border: Border.all(color: days == n ? gold : line)),
                   child: Text('$n', style: TextStyle(fontFamily: 'Oswald', fontSize: 22, fontWeight: FontWeight.w700, color: days == n ? Color(0xFF1A1300) : txt)),
                 ),
-              ),
+              )),
           ]),
           SizedBox(height: 10),
           Center(child: Text('Days per week', style: TextStyle(fontSize: 12, color: faint))),
@@ -804,22 +804,22 @@ class _SetupWizardState extends State<SetupWizard> {
             Row(children: [
               Expanded(child: Row(children: [for (int i = 0; i < 5; i++) Expanded(child: Container(height: 4, margin: EdgeInsets.only(right: 6), decoration: BoxDecoration(color: i <= step ? gold : line, borderRadius: BorderRadius.circular(4))))])),
               SizedBox(width: 10),
-              TextButton(onPressed: busy ? null : () => Navigator.pop(context, false), child: Text('Skip', style: TextStyle(color: dim))),
+              PressFx(child: TextButton(onPressed: busy ? null : () => Navigator.pop(context, false), child: Text('Skip', style: TextStyle(color: dim)))),
             ]),
             SizedBox(height: 6),
             Text('Step ${step + 1} of 5', style: TextStyle(fontSize: 12, color: faint)),
             SizedBox(height: 22),
             Expanded(child: SingleChildScrollView(child: _body())),
             Row(children: [
-              if (step > 0) Expanded(child: OutlinedButton(onPressed: busy ? null : () => setState(() => step--), child: Text('Back'))),
+              if (step > 0) Expanded(child: PressFx(child: OutlinedButton(onPressed: busy ? null : () => setState(() => step--), child: Text('Back')))),
               if (step > 0) SizedBox(width: 12),
               Expanded(
                 flex: 2,
-                child: FilledButton(
+                child: PressFx(child: FilledButton(
                   style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Color(0xFF1A1300), padding: EdgeInsets.symmetric(vertical: 15)),
                   onPressed: busy ? null : (last ? _finish : () => setState(() => step++)),
                   child: Text(last ? (_canLoad ? 'Load this plan' : 'Save') : 'Next', style: TextStyle(fontFamily: 'Oswald', fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: 1)),
-                ),
+                )),
               ),
             ]),
           ]),

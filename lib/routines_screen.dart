@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'widgets.dart';
 
 import 'models.dart';
 import 'theme.dart';
@@ -23,8 +24,8 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
         title: Text('Delete routine?'),
         content: Text('"${r.name}" will be removed. Your past workouts stay.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Keep')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Delete')),
+          PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Keep'))),
+          PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Delete'))),
         ],
       ),
     );
@@ -43,7 +44,7 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
                 Container(
                   margin: EdgeInsets.only(bottom: 8),
                   decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(22)),
-                  child: InkWell(
+                  child: PressFx(child: InkWell(
                     borderRadius: BorderRadius.circular(16),
                     onTap: () => Navigator.of(context).pop(r),
                     child: Padding(
@@ -52,12 +53,12 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
                         Row(children: [
                           Expanded(child: Text(r.name.toUpperCase(), style: TextStyle(fontFamily: 'Oswald', fontWeight: FontWeight.w600, fontSize: 16))),
                           Text('${r.exercises.length} ex', style: TextStyle(color: gold, fontFamily: 'JBMono', fontSize: 12, fontWeight: FontWeight.w700)),
-                          IconButton(onPressed: () => _delete(r), icon: Icon(Icons.delete_outline, color: dim, size: 20)),
+                          PressFx(child: IconButton(onPressed: () => _delete(r), icon: Icon(Icons.delete_outline, color: dim, size: 20))),
                         ]),
                         for (final e in r.exercises) Padding(padding: EdgeInsets.only(top: 2, right: 10), child: Text(e.name, style: TextStyle(color: dim, fontSize: 12))),
                       ]),
                     ),
-                  ),
+                  )),
                 ),
             ]),
     );

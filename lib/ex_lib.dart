@@ -173,7 +173,7 @@ class _ExerciseSearchState extends State<ExerciseSearchScreen> {
 
   int _pickAt(LibEx e) => picks.indexWhere((x) => x.name == e.name);
 
-  Widget _item(LibEx e) => GestureDetector(
+  Widget _item(LibEx e) => PressFx(child: GestureDetector(
         onTap: () {
           if (!multiOn) return Navigator.pop(context, e);
           setState(() {
@@ -200,7 +200,7 @@ class _ExerciseSearchState extends State<ExerciseSearchScreen> {
             ),
           ]),
         ),
-      );
+      ));
 
   Widget _grid(List<LibEx> l) => GridView.count(
         shrinkWrap: true,
@@ -221,14 +221,14 @@ class _ExerciseSearchState extends State<ExerciseSearchScreen> {
         ]),
       );
 
-  Widget _chip(String t, bool on, VoidCallback f) => GestureDetector(
+  Widget _chip(String t, bool on, VoidCallback f) => PressFx(child: GestureDetector(
         onTap: f,
         child: Container(
           padding: EdgeInsets.symmetric(horizontal: 12, vertical: 7),
           decoration: BoxDecoration(color: on ? gold : panel, borderRadius: BorderRadius.circular(99), border: Border.all(color: on ? gold : line)),
           child: Text(t, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: on ? Color(0xFF1C1500) : dim)),
         ),
-      );
+      ));
 
   Widget _filterPanel() {
     final muscles = ExLib.all.map((e) => e.muscle).toSet().toList()..sort();
@@ -240,10 +240,10 @@ class _ExerciseSearchState extends State<ExerciseSearchScreen> {
               Text(t, style: TextStyle(fontFamily: 'JBMono', fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1.2, color: faint)),
               if (guide) ...[
                 SizedBox(width: 8),
-                GestureDetector(
+                PressFx(child: GestureDetector(
                   onTap: () => showEquipmentGuide(context),
                   child: Container(width: 20, height: 20, alignment: Alignment.center, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: gold.withOpacity(.6))), child: Text('?', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: gold, height: 1))),
-                ),
+                )),
               ],
             ]),
           ),
@@ -262,14 +262,14 @@ class _ExerciseSearchState extends State<ExerciseSearchScreen> {
         if (_filtered)
           Padding(
             padding: EdgeInsets.only(top: 10),
-            child: GestureDetector(
+            child: PressFx(child: GestureDetector(
               onTap: () => setState(() {
                 fTypes.clear();
                 fMuscles.clear();
                 fEquip.clear();
               }),
               child: Text('Clear filters', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: gold)),
-            ),
+            )),
           ),
       ]),
     );
@@ -284,7 +284,7 @@ class _ExerciseSearchState extends State<ExerciseSearchScreen> {
     final exact = ExLib.all.any((e) => e.name.toLowerCase() == ql) || cardioLibrary.any((e) => e.name.toLowerCase() == ql);
     final body = <Widget>[];
     if (ql.isNotEmpty && !exact) {
-      body.add(GestureDetector(
+      body.add(PressFx(child: GestureDetector(
         onTap: () {
           final c = LibEx(q.trim(), '', '');
           if (!multiOn) return Navigator.pop(context, c);
@@ -304,7 +304,7 @@ class _ExerciseSearchState extends State<ExerciseSearchScreen> {
             Expanded(child: Text('Use “${q.trim()}”', style: TextStyle(fontWeight: FontWeight.w600, color: txt))),
           ]),
         ),
-      ));
+      )));
     }
     final flat = ql.isNotEmpty || pill.isNotEmpty || _filtered;
     if (flat) {
@@ -337,7 +337,7 @@ class _ExerciseSearchState extends State<ExerciseSearchScreen> {
           Padding(
             padding: EdgeInsets.fromLTRB(6, 8, 12, 8),
             child: Row(children: [
-              IconButton(onPressed: () => Navigator.pop(context), icon: Icon(Icons.arrow_back, color: txt)),
+              PressFx(child: IconButton(onPressed: () => Navigator.pop(context), icon: Icon(Icons.arrow_back, color: txt))),
               Expanded(
                 child: SizedBox(
                   height: 46,
@@ -349,10 +349,10 @@ class _ExerciseSearchState extends State<ExerciseSearchScreen> {
                       hintText: 'Search exercises',
                       hintStyle: TextStyle(color: faint),
                       prefixIcon: Icon(Icons.search, color: dim),
-                      suffixIcon: q.isEmpty ? null : IconButton(icon: Icon(Icons.close, color: dim, size: 18), onPressed: () => setState(() {
+                      suffixIcon: q.isEmpty ? null : PressFx(child: IconButton(icon: Icon(Icons.close, color: dim, size: 18), onPressed: () => setState(() {
                             ctl.clear();
                             q = '';
-                          })),
+                          }))),
                       filled: true,
                       fillColor: panel2,
                       contentPadding: EdgeInsets.zero,
@@ -363,7 +363,7 @@ class _ExerciseSearchState extends State<ExerciseSearchScreen> {
               ),
               if (widget.multi) ...[
                 SizedBox(width: 8),
-                GestureDetector(
+                PressFx(child: GestureDetector(
                   onTap: () => setState(() {
                     multiOn = !multiOn;
                     if (!multiOn) picks.clear();
@@ -374,10 +374,10 @@ class _ExerciseSearchState extends State<ExerciseSearchScreen> {
                     decoration: BoxDecoration(color: multiOn ? gold.withOpacity(.18) : panel2, borderRadius: BorderRadius.circular(14), border: Border.all(color: multiOn ? gold : line)),
                     child: Icon(Icons.checklist, color: multiOn ? gold : dim, size: 21),
                   ),
-                ),
+                )),
               ],
               SizedBox(width: 8),
-              GestureDetector(
+              PressFx(child: GestureDetector(
                 onTap: () => setState(() => panelOpen = !panelOpen),
                 child: Container(
                   width: 46,
@@ -385,7 +385,7 @@ class _ExerciseSearchState extends State<ExerciseSearchScreen> {
                   decoration: BoxDecoration(color: panelOpen || _filtered ? gold.withOpacity(.18) : panel2, borderRadius: BorderRadius.circular(14), border: Border.all(color: panelOpen || _filtered ? gold : line)),
                   child: Icon(Icons.tune, color: panelOpen || _filtered ? gold : dim, size: 20),
                 ),
-              ),
+              )),
             ]),
           ),
           SizedBox(
@@ -415,11 +415,11 @@ class _ExerciseSearchState extends State<ExerciseSearchScreen> {
               child: SizedBox(
                 width: double.infinity,
                 height: 48,
-                child: FilledButton(
+                child: PressFx(child: FilledButton(
                   onPressed: () => Navigator.pop(context, List<LibEx>.from(picks)),
                   style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Color(0xFF1C1500), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
                   child: Text('ADD ${picks.length} EXERCISE${picks.length == 1 ? '' : 'S'}', style: TextStyle(fontFamily: 'Oswald', fontWeight: FontWeight.w700, letterSpacing: .8, fontSize: 15)),
-                ),
+                )),
               ),
             ),
         ]),
@@ -429,7 +429,7 @@ class _ExerciseSearchState extends State<ExerciseSearchScreen> {
 
   Widget _pillBtn(String t, int n, bool on) => Padding(
         padding: EdgeInsets.only(right: 8, bottom: 6, top: 2),
-        child: GestureDetector(
+        child: PressFx(child: GestureDetector(
           onTap: () => setState(() => pill = on ? '' : (t == 'All' ? '' : t)),
           child: Container(
             padding: EdgeInsets.symmetric(horizontal: 14),
@@ -441,7 +441,7 @@ class _ExerciseSearchState extends State<ExerciseSearchScreen> {
               Text('$n', style: TextStyle(fontSize: 11, color: (on ? Color(0xFF1C1500) : dim).withOpacity(.7))),
             ]),
           ),
-        ),
+        )),
       );
 }
 
@@ -458,7 +458,7 @@ Future<void> showEquipmentGuide(BuildContext context) => showDialog<void>(
             padding: EdgeInsets.fromLTRB(18, 14, 8, 6),
             child: Row(children: [
               Expanded(child: Text('EQUIPMENT GUIDE', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600, letterSpacing: .6, color: txt))),
-              IconButton(onPressed: () => Navigator.pop(ctx), icon: Icon(Icons.close, color: dim)),
+              PressFx(child: IconButton(onPressed: () => Navigator.pop(ctx), icon: Icon(Icons.close, color: dim))),
             ]),
           ),
           Flexible(

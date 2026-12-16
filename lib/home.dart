@@ -358,14 +358,14 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
             SizedBox(height: 16),
             SizedBox(
               width: double.infinity,
-              child: FilledButton(
+              child: PressFx(child: FilledButton(
                 style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Color(0xFF1A1300), padding: EdgeInsets.symmetric(vertical: 14)),
                 onPressed: () {
                   Navigator.pop(ctx);
                   _snoozeDeload(28);
                 },
                 child: Text('Got it'),
-              ),
+              )),
             ),
           ]),
         ),
@@ -378,8 +378,8 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
         decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(22)),
         child: Row(children: [
           Expanded(child: Text.rich(TextSpan(style: TextStyle(fontSize: 13, color: dim), children: [TextSpan(text: '$n weeks in a row. ', style: TextStyle(fontWeight: FontWeight.w700, color: txt)), TextSpan(text: 'A lighter week helps you recover.')]))),
-          TextButton(onPressed: _deloadSheet, child: Text('How', style: TextStyle(color: gold, fontWeight: FontWeight.w700))),
-          IconButton(visualDensity: VisualDensity.compact, onPressed: () => _snoozeDeload(21), icon: Icon(Icons.close, size: 18, color: dim)),
+          PressFx(child: TextButton(onPressed: _deloadSheet, child: Text('How', style: TextStyle(color: gold, fontWeight: FontWeight.w700)))),
+          PressFx(child: IconButton(visualDensity: VisualDensity.compact, onPressed: () => _snoozeDeload(21), icon: Icon(Icons.close, size: 18, color: dim))),
         ]),
       );
 
@@ -403,7 +403,7 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
     }
   }
 
-  Widget _chip(String t, {Color? fg, Color? bd, Color? bgc, VoidCallback? onTap}) => GestureDetector(
+  Widget _chip(String t, {Color? fg, Color? bd, Color? bgc, VoidCallback? onTap}) => PressFx(child: GestureDetector(
         onTap: onTap,
         child: Container(
           margin: EdgeInsets.only(right: 8),
@@ -411,7 +411,7 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
           decoration: BoxDecoration(color: bgc ?? panel2, borderRadius: BorderRadius.circular(99), border: Border.all(color: bd ?? line)),
           child: Text(t, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: fg ?? txt)),
         ),
-      );
+      ));
 
   bool chOpen = false;
 
@@ -455,7 +455,7 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
         small = 'Done for today ✓';
         title = 'Time to recharge';
         body = 'You trained ${c.buckets.map((x) => x.toLowerCase()).join(' and ')} today. Rest up, or play a quick round while it recovers.';
-        chipsR = [_tealTag('${c.buckets.first} · ready in 2d', true), if (c.tomorrow.isNotEmpty) _tealTag('Tomorrow: ${c.tomorrow}', false), GestureDetector(onTap: () => _openRest(false), child: _tealTag('🧘 Stretch', true))];
+        chipsR = [_tealTag('${c.buckets.first} · ready in 2d', true), if (c.tomorrow.isNotEmpty) _tealTag('Tomorrow: ${c.tomorrow}', false), PressFx(child: GestureDetector(onTap: () => _openRest(false), child: _tealTag('🧘 Stretch', true)))];
       case _Kind.repeat:
         title = c.session!.title;
         body = 'Same as last ${c.weekday}: ${c.info!.n} exercise${c.info!.n == 1 ? '' : 's'}, about ${c.info!.est} min.${c.info!.focus.isEmpty ? '' : ' Focus: ${c.info!.focus.join(', ')}.'}';
@@ -526,7 +526,7 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
             if (chipsR.isNotEmpty) ...[SizedBox(height: 10), Wrap(spacing: 6, runSpacing: 6, children: chipsR)],
             SizedBox(height: 16),
             Wrap(spacing: 12, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              GestureDetector(
+              PressFx(child: GestureDetector(
                 onTap: widget.busy ? null : () => _start(c),
                 child: Container(
                   padding: EdgeInsets.symmetric(horizontal: 28, vertical: 14),
@@ -535,12 +535,12 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
                       : BoxDecoration(color: txt, borderRadius: BorderRadius.circular(20)),
                   child: Text(c.kind == _Kind.picker ? 'CHOOSE' : (c.kind == _Kind.repeat ? 'REPEAT' : (c.kind == _Kind.rest ? 'PLAY A ROUND' : 'START')), style: TextStyle(fontFamily: 'Oswald', fontSize: c.kind == _Kind.rest ? 15 : 16, fontWeight: FontWeight.w700, letterSpacing: 1.6, color: c.kind == _Kind.rest ? Color(0xFF06302B) : bg)),
                 ),
-              ),
+              )),
               if (cands.length > 1)
-                GestureDetector(
+                PressFx(child: GestureDetector(
                   onTap: () => setState(() => pick = idx + 1),
                   child: Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('Not feeling it? Next →', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: dim))),
-                ),
+                )),
             ]),
           ]),
         ]);
@@ -557,7 +557,7 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
             Row(children: [
               KeyedSubtree(key: TourCtl.key('plates'), child: PlateButton(unit: data.unit)),
               SizedBox(width: 8),
-              GestureDetector(
+              PressFx(child: GestureDetector(
                 onTap: widget.busy ? null : widget.onToggleUnit,
                 child: Container(
                   width: 32,
@@ -566,7 +566,7 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
                   decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: line)),
                   child: Text(data.unit.toUpperCase(), style: TextStyle(fontFamily: 'JBMono', fontSize: 11, fontWeight: FontWeight.w700, color: dim)),
                 ),
-              ),
+              )),
             ]),
           ]),
         ),
@@ -597,7 +597,7 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
       IntrinsicHeight(
         child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Expanded(
-            child: GestureDetector(
+            child: PressFx(child: GestureDetector(
               onTap: widget.onCoach,
               child: CustomPaint(
                 painter: DashedBorderPainter(color: gold.withOpacity(.5), radius: 20),
@@ -619,11 +619,11 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
                   ]),
                 ),
               ),
-            ),
+            )),
           ),
           SizedBox(width: 10),
           Expanded(
-            child: GestureDetector(
+            child: PressFx(child: GestureDetector(
               onTap: widget.busy ? null : widget.onStartBlank,
               child: CustomPaint(
                painter: DashedBorderPainter(color: gold.withOpacity(.8), radius: 20, width: 1.6),
@@ -638,7 +638,7 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
                 ]),
               ),
               ),
-            ),
+            )),
           ),
         ]),
       ),
@@ -647,14 +647,14 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
           padding: EdgeInsets.fromLTRB(2, 24, 2, 10),
           child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
             KeyedSubtree(key: TourCtl.key('routines'), child: Text('YOUR ROUTINES', style: TextStyle(fontFamily: 'Oswald', fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: 1.8))),
-            if (routineCands.length > 2) GestureDetector(onTap: widget.onOpenRoutines, child: Text('See all (${routineCands.length})', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: gold))),
+            if (routineCands.length > 2) PressFx(child: GestureDetector(onTap: widget.onOpenRoutines, child: Text('See all (${routineCands.length})', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: gold)))),
           ]),
         ),
         Row(children: [
           for (int i = 0; i < routineCands.take(2).length; i++) ...[
             if (i > 0) SizedBox(width: 10),
             Expanded(
-              child: GestureDetector(
+              child: PressFx(child: GestureDetector(
                 onTap: () => setState(() => pick = cands.indexOf(routineCands[i])),
                 child: Container(
                   padding: EdgeInsets.all(14),
@@ -665,19 +665,19 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
                     Text('${routineCands[i].info!.n} exercise${routineCands[i].info!.n == 1 ? '' : 's'} · ${routineCands[i].gap >= 999 ? 'new' : (routineCands[i].gap == 0 ? 'today' : '${routineCands[i].gap}d ago')}', style: TextStyle(fontSize: 12, color: dim)),
                   ]),
                 ),
-              ),
+              )),
             ),
           ],
           if (routineCands.length == 1) Expanded(child: SizedBox()),
         ]),
       ],
-      GestureDetector(
+      PressFx(child: GestureDetector(
         onTap: widget.onOpenTemplates,
         child: Padding(
           padding: EdgeInsets.fromLTRB(0, 20, 0, 8),
           child: Center(child: Text.rich(TextSpan(children: [TextSpan(text: 'Browse templates', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: dim)), TextSpan(text: '  ›', style: TextStyle(color: gold, fontSize: 15))]))),
         ),
-      ),
+      )),
     ]);
   }
 

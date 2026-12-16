@@ -227,7 +227,7 @@ class _PricingState extends State<PricingScreen> {
   Widget _planCard(String key, String name, String price, String sub, {String? tag}) {
     final on = plan == key;
     return Expanded(
-      child: GestureDetector(
+      child: PressFx(child: GestureDetector(
         onTap: () => setState(() => plan = key),
         child: Container(
           padding: EdgeInsets.fromLTRB(12, 14, 12, 14),
@@ -241,11 +241,11 @@ class _PricingState extends State<PricingScreen> {
             Text(sub, style: TextStyle(fontSize: 11, color: dim)),
           ]),
         ),
-      ),
+      )),
     );
   }
 
-  Widget _cta(String t, VoidCallback? f, {String? small}) => GestureDetector(
+  Widget _cta(String t, VoidCallback? f, {String? small}) => PressFx(child: GestureDetector(
         onTap: busy ? null : f,
         child: Container(
           width: double.infinity,
@@ -256,7 +256,7 @@ class _PricingState extends State<PricingScreen> {
             if (small != null) Padding(padding: EdgeInsets.only(top: 2), child: Text(small, style: TextStyle(fontSize: 11, color: ink.withOpacity(.75)))),
           ]),
         ),
-      );
+      ));
 
   @override
   Widget build(BuildContext context) {
@@ -342,9 +342,9 @@ class _PricingState extends State<PricingScreen> {
               Text('30 days of full Pro starts now. Once per account.', style: TextStyle(color: dim, fontSize: 13)),
               SizedBox(height: 12),
               Row(children: [
-                Expanded(child: OutlinedButton(onPressed: busy ? null : () => setState(() => confirmTrial = false), child: Text('Cancel'))),
+                Expanded(child: PressFx(child: OutlinedButton(onPressed: busy ? null : () => setState(() => confirmTrial = false), child: Text('Cancel')))),
                 SizedBox(width: 10),
-                Expanded(child: FilledButton(onPressed: busy ? null : _startTrial, style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: ink), child: Text(busy ? 'Starting…' : 'Yes, start'))),
+                Expanded(child: PressFx(child: FilledButton(onPressed: busy ? null : _startTrial, style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: ink), child: Text(busy ? 'Starting…' : 'Yes, start')))),
               ]),
             ]),
           ),
@@ -357,16 +357,16 @@ class _PricingState extends State<PricingScreen> {
         if (!billing) Padding(padding: EdgeInsets.only(top: 10), child: Text('Subscriptions use Google Play Billing. Not available on this phone or build yet.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: dim))),
         if (msg != null) Padding(padding: EdgeInsets.only(top: 8), child: Text(msg!, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: dim))),
         SizedBox(height: 6),
-        if (billing) Center(child: TextButton(onPressed: _restore, child: Text('Restore purchases', style: TextStyle(color: dim)))),
+        if (billing) Center(child: PressFx(child: TextButton(onPressed: _restore, child: Text('Restore purchases', style: TextStyle(color: dim))))),
         Text('Secure checkout via Google Play. Manage or cancel anytime.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: faint)),
       ]);
     }
     return Scaffold(
       backgroundColor: bg,
-      appBar: AppBar(backgroundColor: bg, elevation: 0, leading: IconButton(icon: Icon(Icons.close, color: txt), onPressed: () => Navigator.pop(context)), title: Text('SaviorFit Pro', style: TextStyle(fontFamily: 'Oswald', fontWeight: FontWeight.w600, color: txt))),
+      appBar: AppBar(backgroundColor: bg, elevation: 0, leading: PressFx(child: IconButton(icon: Icon(Icons.close, color: txt), onPressed: () => Navigator.pop(context))), title: Text('SaviorFit Pro', style: TextStyle(fontFamily: 'Oswald', fontWeight: FontWeight.w600, color: txt))),
       body: ListView(padding: EdgeInsets.fromLTRB(18, 4, 18, 40), children: [body]),
     );
   }
 
-  Widget _ghost(String t, VoidCallback f) => GestureDetector(onTap: busy ? null : f, child: Container(width: double.infinity, padding: EdgeInsets.symmetric(vertical: 12), alignment: Alignment.center, child: Text(t, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: dim))));
+  Widget _ghost(String t, VoidCallback f) => PressFx(child: GestureDetector(onTap: busy ? null : f, child: Container(width: double.infinity, padding: EdgeInsets.symmetric(vertical: 12), alignment: Alignment.center, child: Text(t, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: dim)))));
 }

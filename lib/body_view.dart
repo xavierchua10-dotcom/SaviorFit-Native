@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'widgets.dart';
 import 'package:flutter/scheduler.dart';
 
 import 'body_model.dart';
@@ -284,7 +285,7 @@ class _BodyViewState extends State<BodyView> with SingleTickerProviderStateMixin
                             child: AnimatedOpacity(
                               opacity: zoomed ? 1 : 0,
                               duration: Duration(milliseconds: 200),
-                              child: GestureDetector(
+                              child: PressFx(child: GestureDetector(
                                 onTap: _reset,
                                 child: Container(
                                   width: 36,
@@ -292,7 +293,7 @@ class _BodyViewState extends State<BodyView> with SingleTickerProviderStateMixin
                                   decoration: BoxDecoration(color: Color(0xD1141A1E), shape: BoxShape.circle, border: Border.all(color: line)),
                                   child: Icon(Icons.refresh_rounded, size: 18, color: gold),
                                 ),
-                              ),
+                              )),
                             ),
                           );
                         },
@@ -338,7 +339,7 @@ class _Banner extends StatelessWidget {
       bold = 'Balanced week';
       rest = ' \u00b7 every muscle in range';
     }
-    return GestureDetector(
+    return PressFx(child: GestureDetector(
       onTap: onTap,
       child: Container(
         padding: EdgeInsets.symmetric(horizontal: 12, vertical: 7),
@@ -358,7 +359,7 @@ class _Banner extends StatelessWidget {
           Text('\u203a', style: TextStyle(fontSize: 16, color: c, height: 1)),
         ]),
       ),
-    );
+    ));
   }
 }
 

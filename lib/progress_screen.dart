@@ -203,7 +203,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
           cardioMode = k == 'Cardio';
         });
     Widget seg(String label, bool on, bool cardioSide, VoidCallback tap) => Expanded(
-          child: GestureDetector(
+          child: PressFx(child: GestureDetector(
             onTap: tap,
             child: Container(
               padding: EdgeInsets.symmetric(vertical: 9),
@@ -214,7 +214,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
                 Text(label, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: on ? (label == 'Steps' ? Color(0xFF5FD0A3) : (cardioSide ? Color(0xFF4FC3D9) : txt)) : dim)),
               ]),
             ),
-          ),
+          )),
         );
     Widget kindSwitch() => !showSwitch
         ? SizedBox.shrink()
@@ -300,7 +300,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
     return ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, 130), children: [
       kindSwitch(),
       if (muscle.isNotEmpty) Padding(padding: EdgeInsets.only(bottom: 4), child: Text(muscle.toUpperCase(), style: TextStyle(fontSize: 11, color: faint, letterSpacing: 1.6, fontWeight: FontWeight.w700))),
-      GestureDetector(
+      PressFx(child: GestureDetector(
         onTap: () => _choose(names),
         child: Container(
           padding: EdgeInsets.fromLTRB(10, 10, 14, 10),
@@ -312,7 +312,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
             Icon(Icons.keyboard_arrow_down_rounded, color: gold),
           ]),
         ),
-      ),
+      )),
       SizedBox(height: 12),
       Row(children: [
         block('EST. BEST 1RM', Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -332,7 +332,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
       Row(children: [
         Expanded(child: Text(page == 0 ? 'Est. 1RM trend' : 'Weight & 1RM bars', style: TextStyle(fontSize: 12, color: dim, fontWeight: FontWeight.w600))),
         if (last != null)
-          GestureDetector(
+          PressFx(child: GestureDetector(
             onTap: () {
               if (!hold && all.length >= 2 && all.any((p) => p.top > 0)) {
                 shareProgressCard(context,
@@ -353,8 +353,8 @@ class _ProgressScreenState extends State<ProgressScreen> {
               decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(16)),
               child: Icon(Icons.ios_share, size: 15, color: gold),
             ),
-          ),
-        GestureDetector(
+          )),
+        PressFx(child: GestureDetector(
           onTap: () {
             if (!_pro) {
               widget.onPro?.call();
@@ -371,7 +371,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
               Text(_views[vw], style: TextStyle(fontSize: 12, color: gold, fontWeight: FontWeight.w700)),
             ]),
           ),
-        ),
+        )),
       ]),
       SizedBox(height: 8),
       Container(
@@ -416,7 +416,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
       final locked = !_pro && (k == '6m' || k == 'all');
       final on = cur == k;
       return Expanded(
-        child: GestureDetector(
+        child: PressFx(child: GestureDetector(
           onTap: () {
             if (locked) {
               widget.onPro?.call();
@@ -434,7 +434,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
               Text(t, style: TextStyle(fontFamily: 'JBMono', fontSize: 11, fontWeight: FontWeight.w700, color: on ? gold : (locked ? faint : dim))),
             ]),
           ),
-        ),
+        )),
       );
     }
 
@@ -465,7 +465,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
                 Container(padding: EdgeInsets.symmetric(horizontal: 10, vertical: 5), decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(12)), child: Text(t, style: TextStyle(fontSize: 11.5, color: dim))),
             ]),
             SizedBox(height: 12),
-            GestureDetector(
+            PressFx(child: GestureDetector(
               onTap: widget.onPro,
               child: Container(
                 height: 44,
@@ -473,7 +473,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
                 decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(12)),
                 child: Text(data.trialAvailable ? 'TRY PRO FREE' : 'GO PRO', style: TextStyle(fontFamily: 'Oswald', fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 1, color: ink)),
               ),
-            ),
+            )),
           ]),
         ),
       ];
@@ -535,7 +535,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
     final total = shown.length;
     if (can && !open) shown = shown.take(1).toList();
     return [
-      GestureDetector(
+      PressFx(child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: can ? () => setState(() => prOpen = !prOpen) : null,
         child: Padding(
@@ -550,7 +550,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
             ],
           ]),
         ),
-      ),
+      )),
       if (asc.isEmpty)
         Text('No PRs yet. Your next heavier or stronger set will be your first.', style: TextStyle(color: faint, fontSize: 12))
       else
@@ -578,10 +578,10 @@ class _ProgressScreenState extends State<ProgressScreen> {
           ]),
         ),
       if (can && !open)
-        GestureDetector(
+        PressFx(child: GestureDetector(
           onTap: () => setState(() => prOpen = true),
           child: Padding(padding: EdgeInsets.only(top: 10), child: Center(child: Text('Show all $total ⌄', style: TextStyle(fontSize: 12.5, color: gold, fontWeight: FontWeight.w700)))),
-        ),
+        )),
     ];
   }
 
@@ -607,14 +607,14 @@ class _ProgressScreenState extends State<ProgressScreen> {
           Text('$shown of 3 sessions', style: TextStyle(fontSize: 12, color: dim)),
           SizedBox(height: 18),
           if (widget.onStart != null)
-            GestureDetector(
+            PressFx(child: GestureDetector(
               onTap: widget.onStart,
               child: Container(
                 padding: EdgeInsets.symmetric(horizontal: 26, vertical: 12),
                 decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(14)),
                 child: Text('Start session ${shown + 1}', style: TextStyle(fontFamily: 'Oswald', fontSize: 15, letterSpacing: 2, fontWeight: FontWeight.w600, color: ink)),
               ),
-            ),
+            )),
         ]),
       ),
     ]);

@@ -85,7 +85,7 @@ class CardioStrip extends StatelessWidget {
     final pct = (w.totalSec / 60 / goal).clamp(0, 1).toDouble();
     final dayMax = math.max(30 * 60, w.days.reduce(math.max));
     final today = DateTime.now().weekday - 1;
-    return GestureDetector(
+    return PressFx(child: GestureDetector(
       onTap: onTap,
       child: Container(
         padding: EdgeInsets.fromLTRB(14, 9, 14, 9),
@@ -114,7 +114,7 @@ class CardioStrip extends StatelessWidget {
           Text('\u203a', style: TextStyle(fontSize: 22, color: cardioBlue)),
         ]),
       ),
-    );
+    ));
   }
 }
 
@@ -162,10 +162,10 @@ class _CardioOverviewState extends State<CardioOverview> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         Expanded(child: Text('CARDIO OVERVIEW', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600, letterSpacing: .8, color: txt))),
-        GestureDetector(
+        PressFx(child: GestureDetector(
           onTap: () => setState(() => goalOpen = !goalOpen),
           child: Container(width: 36, height: 36, decoration: BoxDecoration(color: panel, shape: BoxShape.circle), child: Icon(Icons.tune, size: 18, color: dim)),
-        ),
+        )),
       ]),
       SizedBox(height: 4),
       Text('This week · Goal $goal min', style: TextStyle(fontSize: 12, color: dim)),

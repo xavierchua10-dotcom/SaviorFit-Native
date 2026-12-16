@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'widgets.dart';
 import 'package:flutter/services.dart';
 
 import 'achievements.dart';
@@ -186,7 +187,7 @@ class Celebrate {
             ),
           ],
         ]),
-        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Got it', style: TextStyle(color: gold, fontWeight: FontWeight.w700)))],
+        actions: [PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Got it', style: TextStyle(color: gold, fontWeight: FontWeight.w700))))],
       ),
     );
   }
@@ -198,14 +199,14 @@ class InfoDot extends StatelessWidget {
   final UserData data;
   final String term;
   @override
-  Widget build(BuildContext context) => GestureDetector(
+  Widget build(BuildContext context) => PressFx(child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () => Celebrate.showInfo(context, data, term),
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: 4, vertical: 3),
           child: Container(width: 15, height: 15, alignment: Alignment.center, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: dim)), child: Text('i', style: TextStyle(fontSize: 9.5, color: dim, fontWeight: FontWeight.w700, height: 1))),
         ),
-      );
+      ));
 }
 
 /// The gold PR tag. When it is the set you just logged, gold dots burst out of it once.
@@ -236,14 +237,14 @@ class _PrTagState extends State<PrTag> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final tag = GestureDetector(
+    final tag = PressFx(child: GestureDetector(
       onTap: widget.onTap,
       child: Container(
         padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
         decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(6)),
         child: Text('PR', style: TextStyle(color: Color(0xFF1A1300), fontSize: 10, fontWeight: FontWeight.w800)),
       ),
-    );
+    ));
     final c = _c;
     if (c == null) return tag;
     return AnimatedBuilder(
@@ -328,7 +329,7 @@ class _TrophyCardState extends State<_TrophyCard> with SingleTickerProviderState
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Align(
                 alignment: Alignment.centerRight,
-                child: GestureDetector(onTap: () => Navigator.of(context).maybePop(), child: Padding(padding: EdgeInsets.all(4), child: Icon(Icons.close, size: 22, color: dim))),
+                child: PressFx(child: GestureDetector(onTap: () => Navigator.of(context).maybePop(), child: Padding(padding: EdgeInsets.all(4), child: Icon(Icons.close, size: 22, color: dim)))),
               ),
               SizedBox(
                 height: 150,
@@ -442,7 +443,7 @@ class _AchBannerState extends State<_AchBanner> {
         curve: Curves.easeOutBack,
         child: Material(
           color: Colors.transparent,
-          child: GestureDetector(
+          child: PressFx(child: GestureDetector(
             onTap: () {
               widget.onClose();
               widget.onView?.call();
@@ -470,7 +471,7 @@ class _AchBannerState extends State<_AchBanner> {
                 Text('VIEW', style: TextStyle(fontFamily: 'JBMono', fontSize: 11, fontWeight: FontWeight.w700, color: col, letterSpacing: 1)),
               ]),
             ),
-          ),
+          )),
         ),
       ),
     );

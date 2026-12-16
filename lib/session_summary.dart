@@ -325,9 +325,9 @@ class _SummarySheetState extends State<_SummarySheet> {
             ),
             SizedBox(height: 8),
             Row(children: [
-              Expanded(child: OutlinedButton(onPressed: () => shareWorkout(d, s), child: Text('Share'))),
+              Expanded(child: PressFx(child: OutlinedButton(onPressed: () => shareWorkout(d, s), child: Text('Share')))),
               SizedBox(width: 10),
-              Expanded(child: FilledButton(style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Color(0xFF1A1300)), onPressed: () => Navigator.pop(context), child: Text('Done'))),
+              Expanded(child: PressFx(child: FilledButton(style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Color(0xFF1A1300)), onPressed: () => Navigator.pop(context), child: Text('Done')))),
             ]),
           ]),
         ),

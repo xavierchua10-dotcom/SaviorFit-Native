@@ -101,8 +101,8 @@ Future<void> showSessionMenu(
           title: Text('Save as routine'),
           content: TextField(controller: c, autofocus: true, decoration: InputDecoration(hintText: 'Routine name')),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Cancel')),
-            TextButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: Text('Save')),
+            PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Cancel'))),
+            PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: Text('Save'))),
           ],
         ),
       );
@@ -126,8 +126,8 @@ Future<void> showSessionMenu(
           title: Text('Delete ${s.title}?'),
           content: Text('This removes the whole session and everything logged in it. This can’t be undone.'),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Cancel')),
-            TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Delete', style: TextStyle(color: _red))),
+            PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Cancel'))),
+            PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Delete', style: TextStyle(color: _red)))),
           ],
         ),
       );
@@ -236,8 +236,8 @@ class _SessionEditState extends State<SessionEditScreen> {
         backgroundColor: panel,
         title: Text('Discard your changes?'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Keep editing')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Discard', style: TextStyle(color: _red))),
+          PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Keep editing'))),
+          PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Discard', style: TextStyle(color: _red)))),
         ],
       ),
     );
@@ -293,8 +293,8 @@ class _SessionEditState extends State<SessionEditScreen> {
             if (msg != null) Padding(padding: EdgeInsets.only(top: 8), child: Text(msg!, style: TextStyle(color: _red, fontSize: 12.5))),
           ]),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Cancel')),
-            TextButton(
+            PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Cancel'))),
+            PressFx(child: TextButton(
               onPressed: () {
                 final w = double.tryParse(kgC.text.trim().replaceAll(',', '.'));
                 final r = int.tryParse(repsC.text.trim());
@@ -303,7 +303,7 @@ class _SessionEditState extends State<SessionEditScreen> {
                 Navigator.pop(ctx, true);
               },
               child: Text('Save'),
-            ),
+            )),
           ],
         ),
       ),
@@ -364,8 +364,8 @@ class _SessionEditState extends State<SessionEditScreen> {
           TextField(controller: inc, keyboardType: TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: 'Incline % (optional)')),
         ]),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Save')),
+          PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Cancel'))),
+          PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Save'))),
         ],
       ),
     );
@@ -398,11 +398,11 @@ class _SessionEditState extends State<SessionEditScreen> {
           backgroundColor: bg,
           elevation: 0,
           leadingWidth: 84,
-          leading: TextButton(onPressed: () async { if (await _leave() && mounted) Navigator.of(context).pop(); }, child: Text('Cancel', style: TextStyle(color: dim, fontWeight: FontWeight.w600))),
+          leading: PressFx(child: TextButton(onPressed: () async { if (await _leave() && mounted) Navigator.of(context).pop(); }, child: Text('Cancel', style: TextStyle(color: dim, fontWeight: FontWeight.w600)))),
           centerTitle: true,
           title: Text('EDIT SESSION', style: TextStyle(fontFamily: 'Oswald', fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: .6)),
           actions: [
-            TextButton(onPressed: draft == null || saving ? null : _save, child: Text(saving ? 'Saving…' : 'Save', style: TextStyle(color: gold, fontWeight: FontWeight.w800))),
+            PressFx(child: TextButton(onPressed: draft == null || saving ? null : _save, child: Text(saving ? 'Saving…' : 'Save', style: TextStyle(color: gold, fontWeight: FontWeight.w800)))),
           ],
         ),
         body: err != null
@@ -443,7 +443,7 @@ class _SessionEditState extends State<SessionEditScreen> {
       margin: EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: isOpen ? gold.withOpacity(.4) : line)),
       child: Column(children: [
-        InkWell(
+        PressFx(child: InkWell(
           borderRadius: BorderRadius.circular(16),
           onTap: () => setState(() => isOpen ? open.remove(id) : open.add(id)),
           child: Padding(
@@ -458,7 +458,7 @@ class _SessionEditState extends State<SessionEditScreen> {
                 ]),
               ),
               if (isOpen)
-                IconButton(
+                PressFx(child: IconButton(
                   icon: Icon(Icons.delete_outline, color: _red, size: 21),
                   onPressed: () async {
                     final yes = await showDialog<bool>(
@@ -468,18 +468,18 @@ class _SessionEditState extends State<SessionEditScreen> {
                         title: Text('Remove $nm?'),
                         content: Text('It is removed from this session when you tap Save.'),
                         actions: [
-                          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Cancel')),
-                          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Remove', style: TextStyle(color: _red))),
+                          PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Cancel'))),
+                          PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Remove', style: TextStyle(color: _red)))),
                         ],
                       ),
                     );
                     if (yes == true) _touch(() => (draft!['exercises'] as List).removeWhere((x) => x is Map && '${x['id']}' == id));
                   },
-                ),
+                )),
               Icon(isOpen ? Icons.expand_less : Icons.expand_more, color: dim),
             ]),
           ),
-        ),
+        )),
         if (isOpen)
           Padding(
             padding: EdgeInsets.fromLTRB(12, 0, 12, 12),
@@ -490,7 +490,7 @@ class _SessionEditState extends State<SessionEditScreen> {
                     dense: true,
                     contentPadding: EdgeInsets.zero,
                     title: Text(_cardioText(c), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                    trailing: IconButton(icon: Icon(Icons.close, color: dim, size: 19), onPressed: () => _touch(() => (e['cardio'] as List).removeWhere((x) => x is Map && '${x['id']}' == '${c['id']}'))),
+                    trailing: PressFx(child: IconButton(icon: Icon(Icons.close, color: dim, size: 19), onPressed: () => _touch(() => (e['cardio'] as List).removeWhere((x) => x is Map && '${x['id']}' == '${c['id']}')))),
                   )
               else
                 for (int i = 0; i < sets.length; i++)
@@ -500,7 +500,7 @@ class _SessionEditState extends State<SessionEditScreen> {
                     leading: CircleAvatar(radius: 12, backgroundColor: panel2, child: Text('${i + 1}', style: TextStyle(fontSize: 11, color: dim, fontWeight: FontWeight.w700))),
                     title: Text('${_fmt(_kg(sets[i]['weightKg']))} ${d.unit.toUpperCase()}  ×  ${sets[i]['reps']} reps', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                     onTap: () => _editSet(e, sets[i]),
-                    trailing: IconButton(icon: Icon(Icons.close, color: dim, size: 19), onPressed: () => _touch(() => (e['sets'] as List).removeWhere((x) => x is Map && '${x['id']}' == '${sets[i]['id']}'))),
+                    trailing: PressFx(child: IconButton(icon: Icon(Icons.close, color: dim, size: 19), onPressed: () => _touch(() => (e['sets'] as List).removeWhere((x) => x is Map && '${x['id']}' == '${sets[i]['id']}')))),
                   ),
               Align(
                 alignment: Alignment.centerLeft,

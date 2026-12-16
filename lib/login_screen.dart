@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'widgets.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import 'pro.dart';
@@ -165,7 +166,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final title = forgot ? 'Reset password' : (signup ? 'Create account' : 'Log in');
     return Scaffold(
       backgroundColor: bg,
-      appBar: widget.linking ? AppBar(backgroundColor: bg, elevation: 0, leading: IconButton(icon: Icon(Icons.close, color: txt), onPressed: () => Navigator.pop(context))) : null,
+      appBar: widget.linking ? AppBar(backgroundColor: bg, elevation: 0, leading: PressFx(child: IconButton(icon: Icon(Icons.close, color: txt), onPressed: () => Navigator.pop(context)))) : null,
       body: Container(
         decoration: BoxDecoration(gradient: RadialGradient(center: Alignment(0, -0.6), radius: 1.1, colors: [Color(0x40F2B134), Color(0x00F2B134)])),
         child: SafeArea(
@@ -195,11 +196,11 @@ class _LoginScreenState extends State<LoginScreen> {
                 SizedBox(height: 16),
                 SizedBox(
                   height: 48,
-                  child: FilledButton(
+                  child: PressFx(child: FilledButton(
                     onPressed: busy ? null : _submit,
                     style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Colors.black, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
                     child: busy ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black)) : Text(forgot ? 'Send reset email' : (signup ? 'Sign up' : 'Log in'), style: TextStyle(fontWeight: FontWeight.w700)),
-                  ),
+                  )),
                 ),
                 if (!forgot) ...[
                   SizedBox(height: 10),
@@ -215,12 +216,12 @@ class _LoginScreenState extends State<LoginScreen> {
                 ],
                 SizedBox(height: 8),
                 Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                  TextButton(onPressed: busy ? null : () => setState(() { forgot = false; signup = !signup; error = null; info = null; }), child: Text(signup ? 'Have an account? Log in' : 'New here? Sign up', style: TextStyle(color: gold))),
-                  if (!signup) TextButton(onPressed: busy ? null : () => setState(() { forgot = !forgot; error = null; info = null; }), child: Text(forgot ? 'Back' : 'Forgot password?', style: TextStyle(color: dim))),
+                  PressFx(child: TextButton(onPressed: busy ? null : () => setState(() { forgot = false; signup = !signup; error = null; info = null; }), child: Text(signup ? 'Have an account? Log in' : 'New here? Sign up', style: TextStyle(color: gold)))),
+                  if (!signup) PressFx(child: TextButton(onPressed: busy ? null : () => setState(() { forgot = !forgot; error = null; info = null; }), child: Text(forgot ? 'Back' : 'Forgot password?', style: TextStyle(color: dim)))),
                 ]),
                 if (!widget.linking) ...[
                   SizedBox(height: 6),
-                  Center(child: TextButton(onPressed: busy ? null : _guest, child: Text('Continue as guest', style: TextStyle(color: dim, fontWeight: FontWeight.w600)))),
+                  Center(child: PressFx(child: TextButton(onPressed: busy ? null : _guest, child: Text('Continue as guest', style: TextStyle(color: dim, fontWeight: FontWeight.w600))))),
                   Text('Guest: try the app without an account. Sign up later and keep your data.', textAlign: TextAlign.center, style: TextStyle(color: faint, fontSize: 11.5)),
                 ],
               ]),

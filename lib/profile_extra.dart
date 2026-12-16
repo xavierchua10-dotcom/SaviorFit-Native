@@ -51,14 +51,14 @@ Future<void> pickAvatar(BuildContext context, UserData data, String uid, void Fu
           SizedBox(height: 16),
           Wrap(spacing: 16, runSpacing: 16, children: [
             for (final k in avatarOrder)
-              GestureDetector(
+              PressFx(child: GestureDetector(
                 onTap: () => Navigator.pop(ctx, k),
                 child: Container(
                   padding: EdgeInsets.all(3),
                   decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: k == cur ? gold : Colors.transparent, width: 2)),
                   child: AvatarBadge(k, size: 56),
                 ),
-              ),
+              )),
           ]),
         ]),
       ),
@@ -107,7 +107,7 @@ Future<void> editProfileSheet(BuildContext context, UserData data, String uid, v
               Text('TRAINING GOAL', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.2, color: faint)),
               SizedBox(height: 8),
               for (final g in goals)
-                GestureDetector(
+                PressFx(child: GestureDetector(
                   onTap: () => set(() => goal = g.$1),
                   child: Container(
                     margin: EdgeInsets.only(bottom: 8),
@@ -118,11 +118,11 @@ Future<void> editProfileSheet(BuildContext context, UserData data, String uid, v
                       Text(g.$4, style: TextStyle(fontFamily: 'JBMono', fontSize: 11, color: gold)),
                     ]),
                   ),
-                ),
+                )),
               SizedBox(height: 8),
               SizedBox(
                 width: double.infinity,
-                child: FilledButton(style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Color(0xFF1A1300), padding: EdgeInsets.symmetric(vertical: 14)), onPressed: () => Navigator.pop(ctx, true), child: Text('Confirm')),
+                child: PressFx(child: FilledButton(style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Color(0xFF1A1300), padding: EdgeInsets.symmetric(vertical: 14)), onPressed: () => Navigator.pop(ctx, true), child: Text('Confirm'))),
               ),
             ]),
           ),

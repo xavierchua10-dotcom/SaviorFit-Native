@@ -212,8 +212,8 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                     SizedBox(height: 8),
                     Text('$error', style: TextStyle(color: dim, fontSize: 12), textAlign: TextAlign.center),
                     SizedBox(height: 16),
-                    FilledButton(onPressed: reload, child: Text('Try again')),
-                    TextButton(onPressed: () => FirebaseAuth.instance.signOut(), child: Text('Sign out')),
+                    PressFx(child: FilledButton(onPressed: reload, child: Text('Try again'))),
+                    PressFx(child: TextButton(onPressed: () => FirebaseAuth.instance.signOut(), child: Text('Sign out'))),
                   ]),
                 ),
               ),
@@ -226,7 +226,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
             ValueListenableBuilder<bool>(valueListenable: fullPage, builder: (c, full, _) => full ? SizedBox(height: MediaQuery.of(c).padding.top) : _topBar(c, cur)),
             if (SeasonCtl.active && !Pal.light && tab == 0) Garland(),
             if (cur.isGuest)
-              GestureDetector(
+              PressFx(child: GestureDetector(
                 onTap: _linkGuest,
                 child: Container(
                   width: double.infinity,
@@ -237,7 +237,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                     Text('SIGN UP', style: TextStyle(fontFamily: 'Oswald', fontSize: 12.5, fontWeight: FontWeight.w700, letterSpacing: 1, color: gold)),
                   ]),
                 ),
-              ),
+              )),
             if (tab == 1 || tab == 3)
               Padding(
                 padding: EdgeInsets.fromLTRB(20, 14, 20, 0),
@@ -310,7 +310,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                 ])
               : Image.asset(Pal.light ? 'assets/logo-mark-light.png' : 'assets/logo-mark.png', height: 46, errorBuilder: (_, __, ___) => SizedBox(height: 46)),
           SizedBox(width: 12),
-          GestureDetector(
+          PressFx(child: GestureDetector(
             onTap: () => _openPricing(cur),
             child: Container(
               height: 24,
@@ -320,7 +320,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
               decoration: BoxDecoration(color: isPro ? gold : panel2, borderRadius: BorderRadius.circular(12), border: Border.all(color: isPro ? gold : line)),
               child: Text('PRO', style: TextStyle(fontFamily: 'Oswald', fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: .6, color: isPro ? ink : faint)),
             ),
-          ),
+          )),
         ]),
         Row(children: [
           HeaderBtn(key: TourCtl.key('bellBtn'), svg: svgBell, onTap: () => showBell(context, cur, () => _openPricing(cur))),
@@ -343,7 +343,7 @@ class HeaderBtn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fg = accent ? ink : dim;
-    return GestureDetector(
+    return PressFx(child: GestureDetector(
       onTap: onTap,
       child: Container(
         width: 32,
@@ -354,7 +354,7 @@ class HeaderBtn extends StatelessWidget {
           if (spark) Positioned(top: 2, right: 2, child: Svg(svgSpark, size: 9, color: ink)),
         ]),
       ),
-    );
+    ));
   }
 }
 
@@ -448,17 +448,17 @@ class RestPill extends StatelessWidget {
           padding: EdgeInsets.fromLTRB(16, 6, 6, 6),
           decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(26), border: Border.all(color: gold.withOpacity(.6))),
           child: Row(children: [
-            GestureDetector(
+            PressFx(child: GestureDetector(
               onTap: () => showHourglass(context, timer),
               child: Row(children: [
                 Icon(Icons.hourglass_bottom, color: gold, size: 20),
                 SizedBox(width: 10),
                 Text('${r ~/ 60}:${(r % 60).toString().padLeft(2, '0')}', style: TextStyle(fontFamily: 'JBMono', fontWeight: FontWeight.w700, fontSize: 20, color: gold)),
               ]),
-            ),
+            )),
             Spacer(),
-            TextButton(onPressed: () => timer.add(15), child: Text('+15s', style: TextStyle(color: txt, fontWeight: FontWeight.w700))),
-            TextButton(onPressed: timer.stop, child: Text('Skip', style: TextStyle(color: dim, fontWeight: FontWeight.w700))),
+            PressFx(child: TextButton(onPressed: () => timer.add(15), child: Text('+15s', style: TextStyle(color: txt, fontWeight: FontWeight.w700)))),
+            PressFx(child: TextButton(onPressed: timer.stop, child: Text('Skip', style: TextStyle(color: dim, fontWeight: FontWeight.w700)))),
           ]),
         );
       },

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'widgets.dart';
 
 import 'challenge.dart';
 import 'models.dart';
@@ -88,7 +89,7 @@ class TodayFab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final st = todayStatus(data);
-    return GestureDetector(
+    return PressFx(child: GestureDetector(
       onTap: onTap,
       child: SizedBox(
         width: 46,
@@ -107,7 +108,7 @@ class TodayFab extends StatelessWidget {
           ),
         ]),
       ),
-    );
+    ));
   }
 }
 
@@ -210,7 +211,7 @@ class _TodaySheetState extends State<_TodaySheet> {
     await _write(water: !st.water, perfect: e is Map && e['perfect'] == true);
   }
 
-  Widget _row(bool done, String title, String sub, {String? tag, Widget? bar, VoidCallback? onTap}) => GestureDetector(
+  Widget _row(bool done, String title, String sub, {String? tag, Widget? bar, VoidCallback? onTap}) => PressFx(child: GestureDetector(
         onTap: onTap,
         behavior: HitTestBehavior.opaque,
         child: Container(
@@ -237,7 +238,7 @@ class _TodaySheetState extends State<_TodaySheet> {
             if (tag != null) Text(tag, style: TextStyle(fontFamily: 'JBMono', fontSize: 9.5, letterSpacing: 1, color: faint, fontWeight: FontWeight.w700)),
           ]),
         ),
-      );
+      ));
 
   @override
   Widget build(BuildContext context) {
@@ -271,7 +272,7 @@ class _TodaySheetState extends State<_TodaySheet> {
               Text('${wd[now.weekday - 1]}, ${now.day} ${mo[now.month - 1]}${streak > 0 ? ' · $streak DAY STREAK' : ''}', style: TextStyle(fontFamily: 'JBMono', fontSize: 11, letterSpacing: .8, color: dim)),
             ]),
           ),
-          IconButton(onPressed: () => Navigator.pop(context), icon: Icon(Icons.close, color: dim)),
+          PressFx(child: IconButton(onPressed: () => Navigator.pop(context), icon: Icon(Icons.close, color: dim))),
         ]),
         SizedBox(height: 14),
         Container(
@@ -334,12 +335,12 @@ class _TodaySheetState extends State<_TodaySheet> {
     );
   }
 
-  Widget _go(String t, VoidCallback f) => GestureDetector(
+  Widget _go(String t, VoidCallback f) => PressFx(child: GestureDetector(
         onTap: f,
         child: Container(
           padding: EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(12)),
           child: Text(t, style: TextStyle(fontFamily: 'Oswald', fontWeight: FontWeight.w700, fontSize: 13, letterSpacing: .8, color: Color(0xFF1C1500))),
         ),
-      );
+      ));
 }

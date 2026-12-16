@@ -55,7 +55,7 @@ class StepsChip extends StatelessWidget {
         final c = StepsCtl.I;
         if (!c.supported) return SizedBox.shrink();
         final on = c.enabled && c.granted;
-        return GestureDetector(
+        return PressFx(child: GestureDetector(
           onTap: onTap,
           child: Container(
             margin: EdgeInsets.only(right: 8),
@@ -72,7 +72,7 @@ class StepsChip extends StatelessWidget {
               Text(on ? '${fmtSteps(c.today)} steps' : 'Count steps', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: txt)),
             ]),
           ),
-        );
+        ));
       },
     );
   }
@@ -164,7 +164,7 @@ class _StepsViewState extends State<StepsView> {
             ),
             SizedBox(width: 22),
             Expanded(
-              child: GestureDetector(
+              child: PressFx(child: GestureDetector(
                 onTap: () => _goalSheet(context),
                 behavior: HitTestBehavior.opaque,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -174,7 +174,7 @@ class _StepsViewState extends State<StepsView> {
                   SizedBox(height: 6),
                   Text(left > 0 ? '${fmtSteps(left)} to go · tap to change' : 'Goal reached · tap to change', style: TextStyle(fontSize: 12, color: _stepCol, fontWeight: FontWeight.w600)),
                 ]),
-              ),
+              )),
             ),
           ]),
           SizedBox(height: 20),
@@ -229,10 +229,10 @@ class _StepsViewState extends State<StepsView> {
           ]),
           SizedBox(height: 14),
           Center(
-            child: TextButton(
+            child: PressFx(child: TextButton(
               onPressed: () => StepsCtl.I.turnOff(),
               child: Text('Turn off step counting', style: TextStyle(color: dim, fontSize: 12.5)),
-            ),
+            )),
           ),
         ]);
       },
@@ -261,7 +261,7 @@ class _StepsViewState extends State<StepsView> {
           SizedBox(height: 6),
           Text('Uses your phone’s step sensor, so it counts with the app closed. Needs the Physical activity permission.', style: TextStyle(fontSize: 13.5, height: 1.45, color: dim)),
           SizedBox(height: 18),
-          GestureDetector(
+          PressFx(child: GestureDetector(
             onTap: () async {
               final ok = await c.turnOn();
               if (!ok && context.mounted) {
@@ -274,7 +274,7 @@ class _StepsViewState extends State<StepsView> {
               decoration: BoxDecoration(color: _stepCol, borderRadius: BorderRadius.circular(16)),
               child: Text('Turn on', textAlign: TextAlign.center, style: TextStyle(color: ink, fontWeight: FontWeight.w800, fontSize: 15)),
             ),
-          ),
+          )),
         ]),
       );
 }

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'widgets.dart';
 import 'package:flutter/services.dart';
 
 import 'theme.dart';
@@ -86,7 +87,7 @@ class _CategoryScreen extends StatelessWidget {
           Container(
             margin: EdgeInsets.only(bottom: 8),
             decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(22)),
-            child: InkWell(
+            child: PressFx(child: InkWell(
               borderRadius: BorderRadius.circular(16),
               onTap: () => Navigator.of(context).pop(t),
               child: Padding(
@@ -101,7 +102,7 @@ class _CategoryScreen extends StatelessWidget {
                   for (final e in t.exercises) Padding(padding: EdgeInsets.only(top: 2), child: Text('${e.name}${e.sets != null ? '  ·  ${e.sets} sets' : ''}', style: TextStyle(color: dim, fontSize: 12))),
                 ]),
               ),
-            ),
+            )),
           ),
       ]),
     );

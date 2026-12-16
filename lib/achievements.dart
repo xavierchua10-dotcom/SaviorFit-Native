@@ -76,10 +76,10 @@ Future<void> showBell(BuildContext context, UserData d, VoidCallback onUpgrade) 
                 Text(n.title, style: TextStyle(fontWeight: FontWeight.w800, color: txt)),
                 SizedBox(height: 4),
                 Text(n.message, style: TextStyle(color: dim, height: 1.4, fontSize: 13.5)),
-                if (n.action != null) Padding(padding: EdgeInsets.only(top: 10), child: GestureDetector(onTap: () {
+                if (n.action != null) Padding(padding: EdgeInsets.only(top: 10), child: PressFx(child: GestureDetector(onTap: () {
                   Navigator.pop(ctx);
                   onUpgrade();
-                }, child: Text(n.action!.toUpperCase(), style: TextStyle(fontFamily: 'Oswald', fontSize: 13, letterSpacing: 1, color: gold, fontWeight: FontWeight.w700)))),
+                }, child: Text(n.action!.toUpperCase(), style: TextStyle(fontFamily: 'Oswald', fontSize: 13, letterSpacing: 1, color: gold, fontWeight: FontWeight.w700))))),
               ]),
             ),
         ]),

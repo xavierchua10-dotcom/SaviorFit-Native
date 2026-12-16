@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'widgets.dart';
 
 import 'models.dart';
 import 'repo.dart';
@@ -112,8 +113,8 @@ class _ChallengeCardState extends State<ChallengeCard> {
           child: Padding(
             padding: EdgeInsets.only(right: 6),
             child: go
-                ? FilledButton(onPressed: f, style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Colors.black), child: Text(t, style: TextStyle(fontWeight: FontWeight.w800)))
-                : OutlinedButton(onPressed: f, style: OutlinedButton.styleFrom(foregroundColor: txt, side: BorderSide(color: line)), child: Text(t)),
+                ? PressFx(child: FilledButton(onPressed: f, style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Colors.black), child: Text(t, style: TextStyle(fontWeight: FontWeight.w800))))
+                : PressFx(child: OutlinedButton(onPressed: f, style: OutlinedButton.styleFrom(foregroundColor: txt, side: BorderSide(color: line)), child: Text(t))),
           ),
         );
 
@@ -137,10 +138,10 @@ class _ChallengeCardState extends State<ChallengeCard> {
         Text(done ? 'Done for today. Best streak $best.' : (ch.reps ? 'Chip away at it any time today.' : 'Do it in rounds. Tap when you have hit the time.'), style: TextStyle(color: dim, fontSize: 12)),
         SizedBox(height: 12),
         if (done)
-          TextButton(
+          PressFx(child: TextButton(
             onPressed: busy ? null : () => _write({'n': (e['prev'] is num && (e['prev'] as num) > 0) ? e['prev'] : 0, 'done': false}),
             child: Text('Undo', style: TextStyle(color: dim)),
-          )
+          ))
         else ...[
           if (ch.reps) ...[
             ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: (n / ch.target).clamp(0, 1).toDouble(), minHeight: 10, backgroundColor: panel2, color: gold)),

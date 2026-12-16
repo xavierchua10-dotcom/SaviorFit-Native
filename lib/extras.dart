@@ -166,14 +166,14 @@ class _PlateCalcState extends State<_PlateCalc> {
             _round(Icons.add, () => _set(() => target += step)),
           ]),
           SizedBox(height: 12),
-          GestureDetector(
+          PressFx(child: GestureDetector(
             onTap: () => _set(() {
               final i = bars.indexOf(bar);
               bar = bars[(i + 1) % bars.length];
               if (target < bar) target = bar;
             }),
             child: Text('PER SIDE · BAR ${_n(bar)} $u ↻', style: TextStyle(fontFamily: 'JBMono', fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: dim)),
-          ),
+          )),
           SizedBox(height: 8),
           if (per.isEmpty)
             Text('Just the bar', style: TextStyle(color: dim))
@@ -189,7 +189,7 @@ class _PlateCalcState extends State<_PlateCalc> {
           if (left > .001) Padding(padding: EdgeInsets.only(top: 6), child: Text('Closest load — ${_n(left)} ${widget.unit} short with these plates', style: TextStyle(fontSize: 12, color: dim))),
           if (widget.canUse) ...[
             SizedBox(height: 12),
-            GestureDetector(
+            PressFx(child: GestureDetector(
               onTap: () {
                 PlateBus.pick.value = target;
                 Navigator.pop(context);
@@ -201,17 +201,17 @@ class _PlateCalcState extends State<_PlateCalc> {
                 decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(14)),
                 child: Text('USE THIS WEIGHT', style: TextStyle(fontFamily: 'Oswald', fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 1.4, color: ink)),
               ),
-            ),
+            )),
           ],
         ]),
       ),
     );
   }
 
-  Widget _round(IconData i, VoidCallback f) => GestureDetector(
+  Widget _round(IconData i, VoidCallback f) => PressFx(child: GestureDetector(
         onTap: f,
         child: Container(width: 46, height: 46, decoration: BoxDecoration(color: panel2, shape: BoxShape.circle), child: Icon(i, color: txt)),
-      );
+      ));
 }
 
 /// Full-screen 3D hourglass for the rest timer.
@@ -270,11 +270,11 @@ class _HourglassState extends State<_Hourglass> {
           Text(fmtMMSS(t.remaining), style: TextStyle(fontFamily: 'JBMono', fontSize: 40, fontWeight: FontWeight.w700, color: txt)),
           SizedBox(height: 12),
           Row(children: [
-            Expanded(child: OutlinedButton(onPressed: () => t.add(-15), style: OutlinedButton.styleFrom(minimumSize: Size.fromHeight(48), side: BorderSide(color: line), foregroundColor: txt), child: Text('− 15s'))),
+            Expanded(child: PressFx(child: OutlinedButton(onPressed: () => t.add(-15), style: OutlinedButton.styleFrom(minimumSize: Size.fromHeight(48), side: BorderSide(color: line), foregroundColor: txt), child: Text('− 15s')))),
             SizedBox(width: 8),
-            Expanded(child: OutlinedButton(onPressed: () => t.add(15), style: OutlinedButton.styleFrom(minimumSize: Size.fromHeight(48), side: BorderSide(color: line), foregroundColor: txt), child: Text('+ 15s'))),
+            Expanded(child: PressFx(child: OutlinedButton(onPressed: () => t.add(15), style: OutlinedButton.styleFrom(minimumSize: Size.fromHeight(48), side: BorderSide(color: line), foregroundColor: txt), child: Text('+ 15s')))),
             SizedBox(width: 8),
-            Expanded(child: FilledButton(onPressed: t.stop, style: FilledButton.styleFrom(minimumSize: Size.fromHeight(48), backgroundColor: gold, foregroundColor: ink), child: Text('Skip', style: TextStyle(fontWeight: FontWeight.w800)))),
+            Expanded(child: PressFx(child: FilledButton(onPressed: t.stop, style: FilledButton.styleFrom(minimumSize: Size.fromHeight(48), backgroundColor: gold, foregroundColor: ink), child: Text('Skip', style: TextStyle(fontWeight: FontWeight.w800))))),
           ]),
         ]),
       ),
@@ -319,7 +319,7 @@ class PlateButton extends StatelessWidget {
   final double? start;
   final bool canUse;
   @override
-  Widget build(BuildContext context) => GestureDetector(
+  Widget build(BuildContext context) => PressFx(child: GestureDetector(
         onTap: () => showPlateCalc(context, unit: unit, startWeight: start, canUse: canUse),
         child: Container(
           width: 32,
@@ -328,7 +328,7 @@ class PlateButton extends StatelessWidget {
           decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: line)),
           child: CustomPaint(size: Size(18, 14), painter: _BarbellIcon(dim)),
         ),
-      );
+      ));
 }
 
 class _BarbellIcon extends CustomPainter {

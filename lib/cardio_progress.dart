@@ -191,7 +191,7 @@ class _CardioProgressState extends State<CardioProgress> {
     }
 
     Widget tab(String k, String t) => Expanded(
-          child: GestureDetector(
+          child: PressFx(child: GestureDetector(
             onTap: () => setState(() => metric = k),
             child: Container(
               padding: EdgeInsets.symmetric(vertical: 9),
@@ -199,10 +199,10 @@ class _CardioProgressState extends State<CardioProgress> {
               alignment: Alignment.center,
               child: Text(t.toUpperCase(), style: TextStyle(fontFamily: 'Oswald', fontSize: 13, fontWeight: FontWeight.w600, letterSpacing: 1, color: mt == k ? ink : dim)),
             ),
-          ),
+          )),
         );
 
-    Widget chip(String label, bool on, VoidCallback f) => GestureDetector(
+    Widget chip(String label, bool on, VoidCallback f) => PressFx(child: GestureDetector(
           onTap: f,
           child: Container(
             margin: EdgeInsets.only(right: 8),
@@ -210,7 +210,7 @@ class _CardioProgressState extends State<CardioProgress> {
             decoration: BoxDecoration(color: on ? _cpColor.withOpacity(.16) : panel, borderRadius: BorderRadius.circular(20), border: Border.all(color: on ? _cpColor : line)),
             child: Text(label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: on ? _cpColor : dim)),
           ),
-        );
+        ));
 
     double tSec = 0, tKm = 0;
     for (final p in all) {
@@ -284,7 +284,7 @@ class _CardioProgressState extends State<CardioProgress> {
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(padding: EdgeInsets.only(bottom: 4), child: Text('CARDIO', style: TextStyle(fontSize: 11, color: faint, letterSpacing: 1.6, fontWeight: FontWeight.w700))),
-      GestureDetector(
+      PressFx(child: GestureDetector(
         onTap: widget.onPick,
         child: Container(
           padding: EdgeInsets.fromLTRB(14, 12, 14, 12),
@@ -296,7 +296,7 @@ class _CardioProgressState extends State<CardioProgress> {
             Icon(Icons.keyboard_arrow_down_rounded, color: gold),
           ]),
         ),
-      ),
+      )),
       SizedBox(height: 12),
       _CpWeek(data: widget.data, uid: widget.uid, onData: widget.onData),
       if (acts.length > 1)
@@ -337,7 +337,7 @@ class _CardioProgressState extends State<CardioProgress> {
           if (pro)
             Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               for (final r in ['session', 'week', 'month'])
-                GestureDetector(
+                PressFx(child: GestureDetector(
                   onTap: () => setState(() => range = r),
                   child: Container(
                     margin: EdgeInsets.symmetric(horizontal: 4),
@@ -345,17 +345,17 @@ class _CardioProgressState extends State<CardioProgress> {
                     decoration: BoxDecoration(color: rg == r ? gold.withOpacity(.16) : Colors.transparent, borderRadius: BorderRadius.circular(12), border: Border.all(color: rg == r ? gold : line)),
                     child: Text(r == 'session' ? 'Session' : r == 'week' ? 'Week' : 'Month', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: rg == r ? gold : dim)),
                   ),
-                ),
+                )),
             ])
           else
-            GestureDetector(
+            PressFx(child: GestureDetector(
               onTap: widget.onPro,
               child: Container(
                 padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: line)),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.lock_outline, size: 12, color: gold), SizedBox(width: 6), Text('Pro views', style: TextStyle(fontSize: 12, color: gold, fontWeight: FontWeight.w700))]),
               ),
-            ),
+            )),
           if (!pro && win.length < all.length) Padding(padding: EdgeInsets.only(top: 8), child: Text('Showing your last 3 months · Pro shows your full history', style: TextStyle(fontSize: 11, color: faint))),
         ]),
       ),
@@ -490,10 +490,10 @@ class _CpWeekState extends State<_CpWeek> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Expanded(child: Text('THIS WEEK', style: TextStyle(fontFamily: 'JBMono', fontSize: 10, letterSpacing: 1.6, color: _cpColor, fontWeight: FontWeight.w700))),
-          GestureDetector(
+          PressFx(child: GestureDetector(
             onTap: () => setState(() => open = !open),
             child: Padding(padding: EdgeInsets.fromLTRB(8, 4, 0, 4), child: Text('GOAL $goal MIN', style: TextStyle(fontFamily: 'JBMono', fontSize: 10.5, letterSpacing: 1, color: _cpColor, fontWeight: FontWeight.w700))),
-          ),
+          )),
         ]),
         if (open) ...[
           SizedBox(height: 8),

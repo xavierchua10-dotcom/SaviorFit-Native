@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'extras.dart';
@@ -134,7 +135,7 @@ class _RestBubbleState extends State<RestBubble> {
     );
   }
 
-  Widget _b(String l, VoidCallback f, {bool accent = false}) => GestureDetector(
+  Widget _b(String l, VoidCallback f, {bool accent = false}) => PressFx(child: GestureDetector(
         onTap: f,
         child: Container(
           height: 40,
@@ -144,12 +145,12 @@ class _RestBubbleState extends State<RestBubble> {
           decoration: BoxDecoration(color: accent ? gold : Colors.white.withOpacity(.08), borderRadius: BorderRadius.circular(20)),
           child: Text(l, style: TextStyle(fontFamily: 'JBMono', fontWeight: FontWeight.w700, fontSize: 13, color: accent ? Color(0xFF1C1500) : Colors.white)),
         ),
-      );
+      ));
 
-  Widget _ib(IconData i, VoidCallback f) => GestureDetector(
+  Widget _ib(IconData i, VoidCallback f) => PressFx(child: GestureDetector(
         onTap: f,
         child: Container(width: 40, height: 40, margin: EdgeInsets.symmetric(horizontal: 2), decoration: BoxDecoration(color: Colors.white.withOpacity(.08), shape: BoxShape.circle), child: Icon(i, size: 18, color: gold)),
-      );
+      ));
 }
 
 class _Ring extends CustomPainter {

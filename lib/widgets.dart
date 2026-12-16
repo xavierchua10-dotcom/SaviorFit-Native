@@ -118,14 +118,14 @@ class SrAction extends StatelessWidget {
   final VoidCallback? onTap;
   final bool danger;
   @override
-  Widget build(BuildContext context) => GestureDetector(
+  Widget build(BuildContext context) => PressFx(child: GestureDetector(
         onTap: onTap,
         child: Container(
           padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(12), border: Border.all(color: danger ? Color(0xFF4A2321) : line)),
           child: Text(text, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: danger ? Color(0xFFC1443C) : gold)),
         ),
-      );
+      ));
 }
 
 /// Pill switch with a gold thumb that slides (web app: .seg).
@@ -151,11 +151,72 @@ class Seg extends StatelessWidget {
             decoration: BoxDecoration(color: on ? gold : Colors.transparent, borderRadius: BorderRadius.circular(999)),
             child: Text(options[i], maxLines: 1, style: TextStyle(fontFamily: 'JBMono', fontSize: 12, fontWeight: FontWeight.w700, color: on ? ink : faint)),
           );
-          final g = GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => onChanged(i), child: t);
+          final g = PressFx(child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => onChanged(i), child: t));
           return fill ? Expanded(child: g) : g;
         }
         return Row(mainAxisSize: fill ? MainAxisSize.max : MainAxisSize.min, children: [for (int i = 0; i < options.length; i++) item(i)]);
       }),
+    );
+  }
+}
+
+/// Press feedback for every tappable thing: sinks a little while pressed, then bounces back.
+/// Only watches pointers (never takes the tap), so the wrapped button keeps working as before.
+class PressFx extends StatefulWidget {
+  PressFx({super.key, required this.child});
+  final Widget child;
+  @override
+  State<PressFx> createState() => _PressFxState();
+}
+
+class _PressFxState extends State<PressFx> {
+  bool _down = false;
+  int _t0 = 0;
+  Offset _p0 = Offset.zero;
+  int _gen = 0;
+  double _to = .94;
+
+  void _press(PointerDownEvent e) {
+    _gen++;
+    _t0 = DateTime.now().millisecondsSinceEpoch;
+    _p0 = e.position;
+    final sz = context.size;
+    _to = sz == null ? .94 : (sz.width > 260 ? .975 : (sz.width > 120 ? .955 : .93));
+    if (!_down) setState(() => _down = true);
+  }
+
+  void _release() {
+    if (!_down) return;
+    final g = ++_gen;
+    final held = DateTime.now().millisecondsSinceEpoch - _t0;
+    final wait = held >= 90 ? 0 : 90 - held;
+    Future.delayed(Duration(milliseconds: wait), () {
+      if (mounted && g == _gen) setState(() => _down = false);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: _press,
+      onPointerMove: (e) {
+        if (_down && (e.position - _p0).distance > 12) {
+          _gen++;
+          setState(() => _down = false);
+        }
+      },
+      onPointerUp: (_) => _release(),
+      onPointerCancel: (_) {
+        _gen++;
+        if (_down) setState(() => _down = false);
+      },
+      child: AnimatedScale(
+        scale: _down ? _to : 1.0,
+        duration: Duration(milliseconds: _down ? 90 : 240),
+        curve: _down ? Curves.easeOut : Curves.easeOutBack,
+        child: widget.child,
+      ),
     );
   }
 }

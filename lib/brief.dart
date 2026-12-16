@@ -148,14 +148,14 @@ class _BriefScreenState extends State<BriefScreen> {
                 Container(padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2), decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(99)), child: Text(e.tag, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: gold))),
               ]),
             ),
-            IconButton(
+            PressFx(child: IconButton(
               visualDensity: VisualDensity.compact,
               icon: Icon(Icons.close, size: 16, color: faint),
               onPressed: () async {
                 await Brief.remove(e.id);
                 _load();
               },
-            ),
+            )),
           ]),
         ));
       }
@@ -187,16 +187,16 @@ class _BriefScreenState extends State<BriefScreen> {
                 Padding(
                   padding: EdgeInsets.only(top: 16),
                   child: Row(children: [
-                    Expanded(child: OutlinedButton(onPressed: _export, child: Text('Export'))),
+                    Expanded(child: PressFx(child: OutlinedButton(onPressed: _export, child: Text('Export')))),
                     SizedBox(width: 10),
                     Expanded(
-                      child: OutlinedButton(
+                      child: PressFx(child: OutlinedButton(
                         onPressed: () async {
                           await Brief.clear();
                           _load();
                         },
                         child: Text('Clear all'),
-                      ),
+                      )),
                     ),
                   ]),
                 ),

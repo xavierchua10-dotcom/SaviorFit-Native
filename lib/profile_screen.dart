@@ -62,7 +62,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           SizedBox(height: 8),
           TextField(controller: nw, obscureText: true, decoration: InputDecoration(hintText: 'New password (6+ characters)')),
         ]),
-        actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Cancel')), TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Change'))],
+        actions: [PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Cancel'))), PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Change')))],
       ),
     );
     if (go != true) return;
@@ -164,7 +164,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             SizedBox(height: 14),
             Wrap(spacing: 10, runSpacing: 10, children: [
               for (final e in cardColorOptions.entries)
-                GestureDetector(
+                PressFx(child: GestureDetector(
                   onTap: () => Navigator.pop(ctx, e.key),
                   child: Container(
                     padding: EdgeInsets.symmetric(horizontal: 12, vertical: 9),
@@ -175,7 +175,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       Text(e.key[0].toUpperCase() + e.key.substring(1), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                     ]),
                   ),
-                ),
+                )),
             ]),
           ]),
         ),
@@ -192,8 +192,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         title: Text('Delete routine?'),
         content: Text('"${r.name}" will be removed. Your past workouts stay.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Keep')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Delete')),
+          PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Keep'))),
+          PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Delete'))),
         ],
       ),
     );
@@ -250,7 +250,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Widget _navCard(IconData icon, String title, String sub, VoidCallback onTap, {Color? iconColor, bool plan = false, double top = 12}) {
     final c = iconColor ?? gold;
-    return GestureDetector(
+    return PressFx(child: GestureDetector(
       onTap: onTap,
       child: Container(
         margin: EdgeInsets.only(top: top),
@@ -273,7 +273,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           Text('\u203a', style: TextStyle(fontSize: 26, color: c, height: 1)),
         ]),
       ),
-    );
+    ));
   }
 
   Widget _trainMix() {
@@ -334,10 +334,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     ]);
   }
 
-  Widget _headBtn(IconData icon, VoidCallback onTap) => GestureDetector(
+  Widget _headBtn(IconData icon, VoidCallback onTap) => PressFx(child: GestureDetector(
         onTap: onTap,
         child: Container(width: 38, height: 38, decoration: BoxDecoration(borderRadius: BorderRadius.circular(11), border: Border.all(color: Color(0x2EFFFFFF))), child: Icon(icon, size: 18, color: txt)),
-      );
+      ));
 
   Widget _settingsView() {
     final sub = _sub;
@@ -515,7 +515,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           }),
         ),
           ]),
-      GestureDetector(
+      PressFx(child: GestureDetector(
         onTap: () => setState(() => _dangerOpen = !_dangerOpen),
         child: Padding(
           padding: EdgeInsets.only(top: 4, bottom: 10),
@@ -525,7 +525,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             Icon(_dangerOpen ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down, size: 18, color: Color(0xFFC1443C)),
           ]),
         ),
-      ),
+      )),
       if (_dangerOpen) SettingsGroup(rows: [
         SettingsRow(label: 'Erase all data', sub: 'Erases every workout and routine in this account', trailing: SrAction('Erase', danger: true, onTap: () => eraseAllData(context, widget.uid, widget.onReload))),
         if (!data.isGuest) SettingsRow(label: 'Delete account', sub: 'Permanently erases this account and its log', trailing: SrAction('Delete', danger: true, onTap: () => deleteAccountFlow(context, widget.uid))),

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
+import 'widgets.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
@@ -735,7 +736,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
               child: Text(m.text, style: TextStyle(color: m.pending ? dim : txt, fontSize: 14.5, height: 1.4, fontStyle: m.pending ? FontStyle.italic : FontStyle.normal)),
             ),
             if (m.undo != null)
-              GestureDetector(
+              PressFx(child: GestureDetector(
                 onTap: () => _undo(m),
                 child: Container(
                   margin: EdgeInsets.only(top: 6),
@@ -743,7 +744,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
                   decoration: BoxDecoration(color: gold.withOpacity(.10), borderRadius: BorderRadius.circular(18), border: Border.all(color: gold.withOpacity(.4))),
                   child: Text('Undo', style: TextStyle(color: gold, fontWeight: FontWeight.w700, fontSize: 13)),
                 ),
-              ),
+              )),
           ]),
         ),
       ]),
@@ -757,7 +758,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
       height: 58,
       child: ListView(scrollDirection: Axis.horizontal, padding: EdgeInsets.fromLTRB(16, 8, 16, 8), children: [
         for (final c in chips)
-          GestureDetector(
+          PressFx(child: GestureDetector(
             onTap: () {
               if (c.value == 'report a bug') {
                 _bugTap();
@@ -786,7 +787,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
                 Text(c.label, style: TextStyle(color: Pal.light ? txt : Color(0xFFF5C566), fontWeight: FontWeight.w700, fontSize: 13.5)),
               ]),
             ),
-          ),
+          )),
       ]),
     );
   }
@@ -819,10 +820,10 @@ class _AssistantScreenState extends State<AssistantScreen> {
                 child: Text('$_left/$_dailyLimit AI', style: TextStyle(fontFamily: 'JBMono', fontSize: 11.5, fontWeight: FontWeight.w700, color: low ? Color(0xFFE0645C) : gold, letterSpacing: 1)),
               ),
               SizedBox(width: 10),
-              GestureDetector(
+              PressFx(child: GestureDetector(
                 onTap: () => Navigator.of(context).pop(),
                 child: Container(width: 52, height: 52, decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: line)), child: Icon(Icons.close, size: 26)),
-              ),
+              )),
             ]),
           ),
           Divider(height: 1, color: line.withOpacity(.6)),
@@ -846,16 +847,16 @@ class _AssistantScreenState extends State<AssistantScreen> {
                 ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.memory(_staged!, width: 54, height: 54, fit: BoxFit.cover)),
                 SizedBox(width: 12),
                 Expanded(child: Text('Add a message if you like, then send', style: TextStyle(color: dim, fontSize: 13))),
-                GestureDetector(onTap: () => setState(() => _staged = null), child: Padding(padding: EdgeInsets.all(8), child: Icon(Icons.close, size: 20, color: dim))),
+                PressFx(child: GestureDetector(onTap: () => setState(() => _staged = null), child: Padding(padding: EdgeInsets.all(8), child: Icon(Icons.close, size: 20, color: dim)))),
               ]),
             ),
           Padding(
             padding: EdgeInsets.fromLTRB(12, 10, 12, 12),
             child: Row(children: [
-              GestureDetector(
+              PressFx(child: GestureDetector(
                 onTap: busy ? null : _plus,
                 child: Container(width: 46, height: 46, decoration: BoxDecoration(shape: BoxShape.circle, color: Pal.light ? panel2 : Color(0xFF262A36), border: Border.all(color: line)), child: Icon(Icons.add, size: 24, color: dim)),
-              ),
+              )),
               SizedBox(width: 8),
               Expanded(
                 child: TextField(
@@ -879,7 +880,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
                 ),
               ),
               SizedBox(width: 8),
-              GestureDetector(
+              PressFx(child: GestureDetector(
                 onTap: _mic,
                 child: Container(
                   width: 46,
@@ -887,9 +888,9 @@ class _AssistantScreenState extends State<AssistantScreen> {
                   decoration: BoxDecoration(shape: BoxShape.circle, color: _listening ? gold : (Pal.light ? panel2 : Color(0xFF262A36)), border: Border.all(color: _listening ? gold : line), boxShadow: _listening ? [BoxShadow(color: gold.withOpacity(.45), blurRadius: 14, spreadRadius: 2)] : null),
                   child: Icon(_listening ? Icons.stop_rounded : Icons.mic_none_rounded, size: 24, color: _listening ? Colors.black : dim),
                 ),
-              ),
+              )),
               SizedBox(width: 8),
-              GestureDetector(
+              PressFx(child: GestureDetector(
                 onTap: busy ? null : _send,
                 child: Container(
                   width: 46,
@@ -897,7 +898,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
                   decoration: BoxDecoration(shape: BoxShape.circle, color: Pal.light ? panel2 : Color(0xFF262A36), border: Border.all(color: line)),
                   child: Icon(Icons.send_outlined, size: 22, color: busy ? faint : gold),
                 ),
-              ),
+              )),
             ]),
           ),
         ]),

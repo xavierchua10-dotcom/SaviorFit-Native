@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -157,8 +158,8 @@ Future<void> askNotificationsOnce(BuildContext context, {required String uid, re
         title: Text('Turn on notifications?', style: TextStyle(fontFamily: 'Oswald', fontSize: 20, fontWeight: FontWeight.w600)),
         content: Text('Get a ping the moment your rest timer ends, even with the app closed. You can change this any time in Settings.', style: TextStyle(color: dim, height: 1.4)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Not now', style: TextStyle(color: dim))),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Turn on', style: TextStyle(color: gold, fontWeight: FontWeight.w700))),
+          PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Not now', style: TextStyle(color: dim)))),
+          PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Turn on', style: TextStyle(color: gold, fontWeight: FontWeight.w700)))),
         ],
       ),
     );

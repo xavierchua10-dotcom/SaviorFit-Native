@@ -77,7 +77,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         ),
       ),
       SizedBox(width: 8),
-      GestureDetector(
+      PressFx(child: GestureDetector(
         onTap: () => setState(() => cal = !cal),
         child: Container(
           width: 46,
@@ -86,7 +86,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: cal ? gold : line)),
           child: Svg(svgCalendar, size: 19, color: cal ? gold : dim),
         ),
-      ),
+      )),
     ]);
     final children = <Widget>[searchRow, SizedBox(height: 14)];
     if (range != null && !cal) {
@@ -95,7 +95,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         padding: EdgeInsets.only(bottom: 12),
         child: Row(children: [
           Expanded(child: Text('Showing ${f(range!.start)} – ${f(range!.end)}', style: TextStyle(color: dim, fontSize: 12.5, fontWeight: FontWeight.w600))),
-          TextButton(onPressed: () => setState(() => range = null), child: Text('Clear filter', style: TextStyle(color: gold, fontWeight: FontWeight.w700))),
+          PressFx(child: TextButton(onPressed: () => setState(() => range = null), child: Text('Clear filter', style: TextStyle(color: gold, fontWeight: FontWeight.w700)))),
         ]),
       ));
     }
@@ -135,7 +135,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         final range = '${_short(mon)} – ${_short(sun)}';
         final isOpen = q.isNotEmpty || (open[k] ?? i == 0);
         children.add(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          InkWell(
+          PressFx(child: InkWell(
             onTap: q.isNotEmpty ? null : () => setState(() => open[k] = !isOpen),
             child: Padding(
               padding: EdgeInsets.fromLTRB(2, 14, 2, 10),
@@ -151,7 +151,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 AnimatedRotation(turns: isOpen ? .5 : 0, duration: Duration(milliseconds: 200), child: Svg(svgCaret, size: 20, color: gold)),
               ]),
             ),
-          ),
+          )),
           if (isOpen)
             for (final s in weeks[k]!) Padding(padding: EdgeInsets.only(bottom: 10), child: SessionTile(data: data, s: s, flat: true, uid: widget.uid, onReload: widget.onReload, onGoLog: widget.onGoLog)),
         ]));
@@ -188,7 +188,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
       final has = map.containsKey(k);
       final sel = k == selDay;
       final today = k == todayK;
-      cells.add(GestureDetector(
+      cells.add(PressFx(child: GestureDetector(
         onTap: () => setState(() => selDay = k),
         child: Container(
           margin: EdgeInsets.all(3),
@@ -200,14 +200,14 @@ class _HistoryScreenState extends State<HistoryScreen> {
           alignment: Alignment.center,
           child: Text('$d', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: has ? Colors.black : (dt.isAfter(DateTime.now()) ? line : dim))),
         ),
-      ));
+      )));
     }
     final shown = map[selDay] ?? [];
     return [
       Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        IconButton(onPressed: () => setState(() => month = DateTime(month.year, month.month - 1, 1)), icon: Icon(Icons.chevron_left, color: dim)),
+        PressFx(child: IconButton(onPressed: () => setState(() => month = DateTime(month.year, month.month - 1, 1)), icon: Icon(Icons.chevron_left, color: dim))),
         Text(monthLabel(month).toUpperCase(), style: TextStyle(fontFamily: _oswald, fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: .8)),
-        IconButton(onPressed: () => setState(() => month = DateTime(month.year, month.month + 1, 1)), icon: Icon(Icons.chevron_right, color: dim)),
+        PressFx(child: IconButton(onPressed: () => setState(() => month = DateTime(month.year, month.month + 1, 1)), icon: Icon(Icons.chevron_right, color: dim))),
       ]),
       Row(children: [
         for (final d in ['M', 'T', 'W', 'T', 'F', 'S', 'S']) Expanded(child: Center(child: Text(d, style: TextStyle(color: dim, fontSize: 11, fontWeight: FontWeight.w700)))),
@@ -259,7 +259,7 @@ class SessionTile extends StatelessWidget {
     return Container(
       margin: EdgeInsets.only(bottom: flat ? 0 : 10),
       decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(20)),
-      child: InkWell(
+      child: PressFx(child: InkWell(
         borderRadius: BorderRadius.circular(20),
         onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SessionDetail(data: data, s: s, uid: uid, onReload: onReload, onGoLog: onGoLog))),
         child: Padding(
@@ -292,14 +292,14 @@ class SessionTile extends StatelessWidget {
               SizedBox(height: 4),
               Text('${s.exercises.length} ex · ${s.setCount} sets', style: TextStyle(fontSize: 11, color: faint)),
             ]),
-            GestureDetector(
+            PressFx(child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () => showSessionMenu(context, data: data, s: s, uid: uid, onReload: onReload, onGoLog: onGoLog),
               child: Padding(padding: EdgeInsets.fromLTRB(8, 6, 0, 6), child: Icon(Icons.more_vert, size: 20, color: dim)),
-            ),
+            )),
           ]),
         ),
-      ),
+      )),
     );
   }
 }
@@ -319,8 +319,8 @@ class SessionDetail extends StatelessWidget {
         elevation: 0,
         title: Text(s.title.toUpperCase(), style: TextStyle(fontFamily: _oswald, fontSize: 18, fontWeight: FontWeight.w600, letterSpacing: .5)),
         actions: [
-          IconButton(onPressed: () => shareWorkout(data, s), icon: Icon(Icons.ios_share, size: 20), tooltip: 'Share'),
-          IconButton(onPressed: () => showSessionMenu(context, data: data, s: s, uid: uid, onReload: onReload, onGoLog: onGoLog, popAfter: true), icon: Icon(Icons.more_vert, size: 21), tooltip: 'Session options'),
+          PressFx(child: IconButton(onPressed: () => shareWorkout(data, s), icon: Icon(Icons.ios_share, size: 20), tooltip: 'Share')),
+          PressFx(child: IconButton(onPressed: () => showSessionMenu(context, data: data, s: s, uid: uid, onReload: onReload, onGoLog: onGoLog, popAfter: true), icon: Icon(Icons.more_vert, size: 21), tooltip: 'Session options')),
         ],
       ),
       body: ListView(padding: EdgeInsets.fromLTRB(14, 4, 14, 40), children: [

@@ -134,8 +134,8 @@ class _LogScreenState extends State<LogScreen> {
         title: Text('Reset log?'),
         content: Text('This clears every exercise, set and the title from today’s workout. The workout stays, just empty. Your History is not touched.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Reset log', style: TextStyle(color: Color(0xFFE5686B)))),
+          PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Cancel'))),
+          PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Reset log', style: TextStyle(color: Color(0xFFE5686B))))),
         ],
       ),
     );
@@ -196,8 +196,8 @@ class _LogScreenState extends State<LogScreen> {
         title: Text('Save as routine'),
         content: TextField(controller: c, autofocus: true, decoration: InputDecoration(hintText: 'Routine name')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: Text('Save')),
+          PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Cancel'))),
+          PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: Text('Save'))),
         ],
       ),
     );
@@ -441,8 +441,8 @@ class _LogScreenState extends State<LogScreen> {
         title: Text('Workout name'),
         content: TextField(controller: c, autofocus: true, decoration: InputDecoration(hintText: 'e.g. Push Day')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: Text('Save')),
+          PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Cancel'))),
+          PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: Text('Save'))),
         ],
       ),
     );
@@ -459,8 +459,8 @@ class _LogScreenState extends State<LogScreen> {
         title: Text('Finish workout?'),
         content: Text('${s.setCount} sets across ${s.exerciseCount} exercises. Exercises with no sets are left out.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Not yet')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Finish')),
+          PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Not yet'))),
+          PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Finish'))),
         ],
       ),
     );
@@ -493,7 +493,7 @@ class _LogScreenState extends State<LogScreen> {
     }
   }
 
-  Widget _tile(IconData icon, String title, String sub, VoidCallback onTap) => InkWell(
+  Widget _tile(IconData icon, String title, String sub, VoidCallback onTap) => PressFx(child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: busy ? null : onTap,
         child: Container(
@@ -507,7 +507,7 @@ class _LogScreenState extends State<LogScreen> {
             Text(sub, style: TextStyle(color: dim, fontSize: 12)),
           ]),
         ),
-      );
+      ));
 
   Future<bool> _needPro() async {
     if (data.isPro) return false;
@@ -565,7 +565,7 @@ class _LogScreenState extends State<LogScreen> {
       }
       btn = (cur != null || added > 0) ? 'RESUME' : 'FINISH';
     }
-    return GestureDetector(
+    return PressFx(child: GestureDetector(
       onTap: busy ? null : () => _guideMe(s),
       child: Container(
         margin: EdgeInsets.only(top: 16, bottom: 14),
@@ -589,7 +589,7 @@ class _LogScreenState extends State<LogScreen> {
           ),
         ]),
       ),
-    );
+    ));
   }
 
   @override
@@ -654,7 +654,7 @@ class _LogScreenState extends State<LogScreen> {
               Spacer(),
               KeyedSubtree(key: TourCtl.key('plates2'), child: PlateButton(unit: data.unit, canUse: true)),
               SizedBox(width: short ? 5 : 8),
-              GestureDetector(
+              PressFx(child: GestureDetector(
                 onTap: busy ? null : _toggleUnit,
                 child: Container(
                   width: 32,
@@ -663,10 +663,10 @@ class _LogScreenState extends State<LogScreen> {
                   decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: line)),
                   child: Text(data.unit.toUpperCase(), style: TextStyle(fontFamily: 'JBMono', fontSize: 11, fontWeight: FontWeight.w700, color: dim)),
                 ),
-              ),
+              )),
               if (s.exercises.isNotEmpty) ...[
                 SizedBox(width: short ? 5 : 8),
-                GestureDetector(
+                PressFx(child: GestureDetector(
                   onTap: busy ? null : () => resetLog(s),
                   child: Container(
                     width: 32,
@@ -675,7 +675,7 @@ class _LogScreenState extends State<LogScreen> {
                     decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: Color(0x55FFB347))),
                     child: Text('\u21bb', style: TextStyle(fontSize: 16, color: Color(0xFFFFB347), height: 1)),
                   ),
-                ),
+                )),
               ],
             ]),
           );
@@ -756,7 +756,7 @@ class _LogScreenState extends State<LogScreen> {
       final canFinish = !busy && s.exerciseCount > 0;
       children.addAll([
         SizedBox(height: 6),
-        KeyedSubtree(key: TourCtl.key('addEx'), child: GestureDetector(
+        KeyedSubtree(key: TourCtl.key('addEx'), child: PressFx(child: GestureDetector(
           onTap: busy ? null : () => addExercise(s),
           child: Container(
             height: 46,
@@ -764,10 +764,10 @@ class _LogScreenState extends State<LogScreen> {
             decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: goldDim, width: 1.5)),
             child: Text('+  ADD EXERCISE', style: TextStyle(fontFamily: 'Oswald', fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: .7, color: gold)),
           ),
-        )),
-        if (s.exercises.isEmpty) Center(child: TextButton(onPressed: () => setState(() => _building = false), child: Text('Cancel', style: TextStyle(color: dim)))),
+        ))),
+        if (s.exercises.isEmpty) Center(child: PressFx(child: TextButton(onPressed: () => setState(() => _building = false), child: Text('Cancel', style: TextStyle(color: dim))))),
         if (s.exercises.isNotEmpty) SizedBox(height: 12),
-        if (s.exercises.isNotEmpty) GestureDetector(
+        if (s.exercises.isNotEmpty) PressFx(child: GestureDetector(
           onTap: busy ? null : () => saveAsRoutine(s),
           child: CustomPaint(
             painter: DashedBorderPainter(color: line, radius: 16),
@@ -777,9 +777,9 @@ class _LogScreenState extends State<LogScreen> {
               child: Text('SAVE AS ROUTINE', style: TextStyle(fontFamily: 'Oswald', fontSize: 13, fontWeight: FontWeight.w600, letterSpacing: .8, color: dim)),
             ),
           ),
-        ),
+        )),
         if (s.exercises.isNotEmpty) SizedBox(height: 22),
-        if (s.exercises.isNotEmpty) GestureDetector(
+        if (s.exercises.isNotEmpty) PressFx(child: GestureDetector(
           onTap: canFinish ? () => finish(s) : null,
           child: Container(
             padding: EdgeInsets.symmetric(vertical: 17),
@@ -787,7 +787,7 @@ class _LogScreenState extends State<LogScreen> {
             decoration: BoxDecoration(color: canFinish ? gold : panel3, borderRadius: BorderRadius.circular(18)),
             child: Text('FINISH SESSION', style: TextStyle(fontFamily: 'Oswald', fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: 2.1, color: canFinish ? ink : faint)),
           ),
-        ),
+        )),
       ]);
     }
     return Stack(children: [
@@ -951,9 +951,9 @@ class _ExerciseCardState extends State<ExerciseCard> {
           TextField(controller: n, maxLength: 240, decoration: InputDecoration(labelText: 'Note (optional)')),
         ]),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, 'del'), child: Text('Delete', style: TextStyle(color: Color(0xFFE5686B)))),
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(ctx, 'save'), child: Text('Save')),
+          PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, 'del'), child: Text('Delete', style: TextStyle(color: Color(0xFFE5686B))))),
+          PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Cancel'))),
+          PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, 'save'), child: Text('Save'))),
         ],
       ),
     );
@@ -1104,7 +1104,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
                   if (_pace(ex.cardioList[i].sec, ex.cardioList[i].km) != null) TextSpan(text: '   ${_clock(_pace(ex.cardioList[i].sec, ex.cardioList[i].km)!.round())} /${widget.distUnit}', style: TextStyle(fontSize: 12, color: faint, fontStyle: FontStyle.italic)),
                 ])),
               ),
-              IconButton(onPressed: widget.busy ? null : () => widget.onDeleteCardio(ex.cardioList[i]), icon: Icon(Icons.close, size: 18, color: dim)),
+              PressFx(child: IconButton(onPressed: widget.busy ? null : () => widget.onDeleteCardio(ex.cardioList[i]), icon: Icon(Icons.close, size: 18, color: dim))),
             ]),
           ),
         SizedBox(height: 8),
@@ -1122,19 +1122,19 @@ class _ExerciseCardState extends State<ExerciseCard> {
           SizedBox(height: 8),
           Row(children: [
             Expanded(
-              child: OutlinedButton(
+              child: PressFx(child: OutlinedButton(
                 onPressed: () async {
                   await CardioTimerStore.clear();
                   if (mounted) setState(() {});
                 },
                 style: OutlinedButton.styleFrom(minimumSize: Size.fromHeight(44), side: BorderSide(color: line), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
                 child: Text('Cancel', style: TextStyle(color: dim, fontWeight: FontWeight.w700)),
-              ),
+              )),
             ),
             SizedBox(width: 8),
             Expanded(
               flex: 2,
-              child: FilledButton(
+              child: PressFx(child: FilledButton(
                 onPressed: () async {
                   final e = CardioTimerStore.elapsed;
                   await CardioTimerStore.clear();
@@ -1146,7 +1146,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
                 },
                 style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Colors.black, minimumSize: Size.fromHeight(44), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
                 child: Text('\u25A0 Stop & use', style: TextStyle(fontWeight: FontWeight.w800)),
-              ),
+              )),
             ),
             PopupMenuButton<String>(color: panel2, onSelected: _menu, icon: Icon(Icons.more_horiz, color: dim), itemBuilder: (_) => _menuItems()),
           ]),
@@ -1160,15 +1160,15 @@ class _ExerciseCardState extends State<ExerciseCard> {
         SizedBox(height: 8),
         Row(children: [
           Expanded(
-            child: FilledButton(
+            child: PressFx(child: FilledButton(
               onPressed: widget.busy ? null : _addCardio,
               style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Colors.black, minimumSize: Size.fromHeight(44), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
               child: Text('Add entry', style: TextStyle(fontWeight: FontWeight.w800)),
-            ),
+            )),
           ),
           SizedBox(width: 8),
           Expanded(
-            child: OutlinedButton(
+            child: PressFx(child: OutlinedButton(
               onPressed: widget.busy
                   ? null
                   : () async {
@@ -1177,7 +1177,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
                     },
               style: OutlinedButton.styleFrom(minimumSize: Size.fromHeight(44), side: BorderSide(color: gold.withOpacity(.6)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
               child: Text('\u25B6 Start timer', style: TextStyle(color: gold, fontWeight: FontWeight.w800)),
-            ),
+            )),
           ),
           PopupMenuButton<String>(
             color: panel2,
@@ -1210,8 +1210,8 @@ class _ExerciseCardState extends State<ExerciseCard> {
         title: Text('Remove exercise?'),
         content: Text(widget.ex.sets.isEmpty ? widget.ex.name : '${widget.ex.name} and its ${widget.ex.sets.length} sets will be removed from this workout.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Remove', style: TextStyle(color: Color(0xFFE5686B)))),
+          PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Cancel'))),
+          PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Remove', style: TextStyle(color: Color(0xFFE5686B))))),
         ],
       ),
     );
@@ -1266,7 +1266,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
       );
 
   Widget _tile(String label, Widget value, {VoidCallback? onTap}) => Expanded(
-        child: GestureDetector(
+        child: PressFx(child: GestureDetector(
           onTap: onTap,
           child: Container(
             padding: EdgeInsets.fromLTRB(12, 10, 12, 10),
@@ -1277,7 +1277,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
               value,
             ]),
           ),
-        ),
+        )),
       );
 
   void _info(String title, String msg, {String? how}) => showDialog<void>(
@@ -1289,7 +1289,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
             Text(msg, style: TextStyle(color: dim, height: 1.4)),
             if (how != null) ...[SizedBox(height: 10), Text(how, style: TextStyle(fontFamily: 'JBMono', fontSize: 12, color: gold))],
           ]),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Got it'))],
+          actions: [PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Got it')))],
         ),
       );
 
@@ -1350,7 +1350,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
     final p = ss.partner;
     final done = ex.sets.length < p.sets.length ? ex.sets.length : p.sets.length;
     final left = ss.role == 1 ? 'NEXT \u2193 ${ss.letter}2 \u00b7 ${p.name}' : 'THEN REST \u2191 back to ${ss.letter}1';
-    return GestureDetector(
+    return PressFx(child: GestureDetector(
       onTap: widget.onJump,
       child: Container(
         margin: EdgeInsets.fromLTRB(12, 0, 12, 8),
@@ -1367,18 +1367,18 @@ class _ExerciseCardState extends State<ExerciseCard> {
           Text('ROUNDS $done', style: TextStyle(fontFamily: 'JBMono', fontSize: 11, color: dim)),
         ]),
       ),
-    );
+    ));
   }
 
   Widget _tiles(Exercise ex) {
     final lb = widget.lastBest;
     final mono = TextStyle(fontFamily: 'JBMono', fontSize: 13.5, fontWeight: FontWeight.w600, color: txt);
     final lab = TextStyle(fontSize: 11, color: dim);
-    Widget stat(String label, Widget value, {VoidCallback? onTap}) => GestureDetector(
+    Widget stat(String label, Widget value, {VoidCallback? onTap}) => PressFx(child: GestureDetector(
           onTap: onTap,
           behavior: HitTestBehavior.opaque,
           child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [Text(label, style: lab), SizedBox(width: 6), value]),
-        );
+        ));
     final items = <Widget>[];
     if (ex.target != null) {
       items.add(stat('Suggested', Text('${ex.target} \u00d7 ${widget.range.$1}\u2013${widget.range.$2}', style: mono)));
@@ -1423,7 +1423,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
             Flexible(
               flex: 0,
               fit: FlexFit.loose,
-              child: GestureDetector(
+              child: PressFx(child: GestureDetector(
                 onTap: widget.busy ? null : () => setState(() {
                   adding = true;
                   warm = true;
@@ -1433,11 +1433,11 @@ class _ExerciseCardState extends State<ExerciseCard> {
                   alignment: Alignment.center,
                   child: Text('+ Warm-up', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: dim)),
                 ),
-              ),
+              )),
             ),
             SizedBox(width: 6),
             Expanded(
-              child: GestureDetector(
+              child: PressFx(child: GestureDetector(
                 onTap: widget.busy ? null : () => setState(() {
                   adding = true;
                   warm = false;
@@ -1448,7 +1448,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
                   decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: gold, width: 1.5)),
                   child: Text('+ ADD SET $nextN', style: TextStyle(fontFamily: 'Oswald', fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: .7, color: gold)),
                 ),
-              ),
+              )),
             ),
           ])
         else
@@ -1461,7 +1461,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
                 SizedBox(width: 8),
                 Expanded(child: _field(rCtl, 'reps')),
                 SizedBox(width: 8),
-                GestureDetector(
+                PressFx(child: GestureDetector(
                   onTap: widget.busy ? null : () async {
                     final w = warm;
                     final p = _parse(wCtl.text, rCtl.text);
@@ -1476,9 +1476,9 @@ class _ExerciseCardState extends State<ExerciseCard> {
                     decoration: BoxDecoration(color: Color(0xFF5AB7E8), borderRadius: BorderRadius.circular(12)),
                     child: Icon(Icons.check, color: Color(0xFF06131C), size: 22),
                   ),
-                ),
+                )),
                 SizedBox(width: 6),
-                GestureDetector(
+                PressFx(child: GestureDetector(
                   onTap: () => setState(() => adding = false),
                   child: Container(
                     width: 40,
@@ -1487,7 +1487,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
                     decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: line)),
                     child: Icon(Icons.close, color: dim, size: 18),
                   ),
-                ),
+                )),
               ]),
               if (warm) Padding(padding: EdgeInsets.only(top: 8), child: Text('Warm-up set · not counted in volume or PRs', style: TextStyle(fontSize: 11.5, color: dim))),
             ]),
@@ -1503,7 +1503,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
     final hasPic = ExPic.has(ex.name);
     if (!open) {
       final trained = ex.cardio ? ex.cardioCount > 0 : ex.sets.isNotEmpty;
-      return GestureDetector(
+      return PressFx(child: GestureDetector(
         onTap: widget.onToggle,
         child: Container(
           margin: EdgeInsets.only(bottom: 8),
@@ -1535,7 +1535,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
             Icon(trained ? Icons.keyboard_arrow_down : Icons.chevron_right, color: dim),
           ]),
         ),
-      );
+      ));
     }
     final cc = widget.cardColor;
     return Container(
@@ -1562,7 +1562,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
           padding: EdgeInsets.fromLTRB(14, 14, 8, 8),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (hasPic) ...[
-              GestureDetector(
+              PressFx(child: GestureDetector(
                 onTap: _zoomPic,
                 child: Stack(children: [
                   ExPic(name: ex.name, size: 56),
@@ -1572,19 +1572,19 @@ class _ExerciseCardState extends State<ExerciseCard> {
                     child: Container(width: 16, height: 16, decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(5)), child: Icon(Icons.open_in_full, size: 9, color: Colors.white)),
                   ),
                 ]),
-              ),
+              )),
               SizedBox(width: 12),
             ],
             Expanded(
               child: Padding(
                 padding: EdgeInsets.only(top: 2),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  GestureDetector(behavior: HitTestBehavior.opaque, onTap: widget.onToggle, child: Text(ex.name.toUpperCase(), style: TextStyle(fontFamily: 'Oswald', fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: .3, color: txt, height: 1.15))),
+                  PressFx(child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: widget.onToggle, child: Text(ex.name.toUpperCase(), style: TextStyle(fontFamily: 'Oswald', fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: .3, color: txt, height: 1.15)))),
                   SizedBox(height: 3),
                   Row(children: [
                     if (ex.muscle.isNotEmpty) Text(ex.muscle, style: TextStyle(fontSize: 12, color: dim)),
                     if (ex.muscle.isNotEmpty && _howto(ex.name) != null) Text('  \u00b7  ', style: TextStyle(fontSize: 12, color: dim)),
-                    if (_howto(ex.name) != null) GestureDetector(onTap: () => _showHowto(ex), child: Text('How to', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: gold))),
+                    if (_howto(ex.name) != null) PressFx(child: GestureDetector(onTap: () => _showHowto(ex), child: Text('How to', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: gold)))),
                   ]),
                 ]),
               ),
@@ -1592,7 +1592,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
             SizedBox(
               width: 30,
               height: 30,
-              child: IconButton(padding: EdgeInsets.zero, onPressed: widget.onToggle, icon: Icon(Icons.keyboard_arrow_up, color: dim, size: 22)),
+              child: PressFx(child: IconButton(padding: EdgeInsets.zero, onPressed: widget.onToggle, icon: Icon(Icons.keyboard_arrow_up, color: dim, size: 22))),
             ),
             SizedBox(
               width: 30,
@@ -1621,14 +1621,14 @@ class _ExerciseCardState extends State<ExerciseCard> {
       builder: (ctx) => Dialog(
         backgroundColor: Colors.transparent,
         insetPadding: EdgeInsets.all(20),
-        child: GestureDetector(
+        child: PressFx(child: GestureDetector(
           onTap: () => Navigator.pop(ctx),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             ClipRRect(borderRadius: BorderRadius.circular(18), child: ExPic(name: widget.ex.name, size: MediaQuery.of(ctx).size.width - 40)),
             SizedBox(height: 10),
             Text(widget.ex.name.toUpperCase(), style: TextStyle(fontFamily: 'Oswald', fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white)),
           ]),
-        ),
+        )),
       ),
     );
   }
@@ -1727,9 +1727,9 @@ class _ExerciseCardState extends State<ExerciseCard> {
           title: Text('Set note'),
           content: TextField(controller: c, autofocus: true, maxLength: 240, maxLines: 3, decoration: InputDecoration(hintText: 'e.g. felt easy, belt on')),
           actions: [
-            if (st.note != null && st.note!.isNotEmpty) TextButton(onPressed: () => Navigator.pop(ctx, ''), child: Text('Remove', style: TextStyle(color: Color(0xFFE5686B)))),
-            TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Cancel')),
-            TextButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: Text('Save')),
+            if (st.note != null && st.note!.isNotEmpty) PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, ''), child: Text('Remove', style: TextStyle(color: Color(0xFFE5686B))))),
+            PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Cancel'))),
+            PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: Text('Save'))),
           ],
         ),
       );
@@ -1747,7 +1747,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
         return false;
       },
       background: Container(alignment: Alignment.centerRight, padding: EdgeInsets.only(right: 16), color: Color(0xFFE5686B).withOpacity(.25), child: Icon(Icons.delete_outline, color: Color(0xFFE5686B))),
-      child: InkWell(
+      child: PressFx(child: InkWell(
         onTap: widget.busy ? null : () => _setMenu(st, isWarm),
         child: Container(
           padding: EdgeInsets.symmetric(vertical: 9),
@@ -1757,7 +1757,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
               CircleAvatar(radius: 12, backgroundColor: panel2, child: Text(label, style: TextStyle(fontSize: 11, color: isWarm ? gold : dim, fontWeight: FontWeight.w700))),
               SizedBox(width: 12),
               Text('${_fmt(st.kg)} ${widget.unit.toUpperCase()}  ×  ${st.reps}', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: isWarm ? dim : txt)),
-              if (up) ...[SizedBox(width: 6), GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => _upInfo(int.tryParse(label) == null ? 0 : int.parse(label) - 1, st, prev), child: Padding(padding: EdgeInsets.all(4), child: Icon(Icons.arrow_upward, size: 14, color: ok)))],
+              if (up) ...[SizedBox(width: 6), PressFx(child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => _upInfo(int.tryParse(label) == null ? 0 : int.parse(label) - 1, st, prev), child: Padding(padding: EdgeInsets.all(4), child: Icon(Icons.arrow_upward, size: 14, color: ok))))],
               if (st.isPR) ...[
                 SizedBox(width: 8),
                 PrTag(setId: st.id, onTap: () => _prInfo(st)),
@@ -1778,7 +1778,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
               ),
           ]),
         ),
-      ),
+      )),
     );
   }
 

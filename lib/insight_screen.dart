@@ -128,7 +128,7 @@ class _InsightState extends State<InsightScreen> {
                 ],
                 if (err != null) Padding(padding: EdgeInsets.only(top: 8), child: Text(err!, style: TextStyle(color: Color(0xFFE5686B), fontSize: 12.5))),
                 SizedBox(height: 14),
-                FilledButton(
+                PressFx(child: FilledButton(
                   onPressed: () {
                     if (mode == 'custom') {
                       for (final k in mgOrder) {
@@ -141,7 +141,7 @@ class _InsightState extends State<InsightScreen> {
                   },
                   style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Color(0xFF1C1500), minimumSize: Size.fromHeight(46), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
                   child: Text(mode == 'custom' ? 'Save' : 'Apply', style: TextStyle(fontWeight: FontWeight.w800)),
-                ),
+                )),
               ]),
             ),
           ),
@@ -204,7 +204,7 @@ class _InsightState extends State<InsightScreen> {
           backgroundColor: panel,
           title: Text('Muscle volume'),
           content: Text('Counts the sets you\u2019ve done for each muscle group this week against a target. Muscles with few sets are the ones to train more; tap a muscle to focus it on the 3D body.', style: TextStyle(color: dim, height: 1.4)),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Got it'))],
+          actions: [PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Got it')))],
         ),
       );
 
@@ -225,10 +225,10 @@ class _InsightState extends State<InsightScreen> {
               Row(children: [
                 Flexible(child: Text('MUSCLE VOLUME OVERVIEW', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600, letterSpacing: .8))),
                 SizedBox(width: 6),
-                GestureDetector(
+                PressFx(child: GestureDetector(
                   onTap: _infoDialog,
                   child: Container(width: 15, height: 15, alignment: Alignment.center, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: dim)), child: Text('i', style: TextStyle(fontFamily: 'JBMono', fontSize: 9, fontWeight: FontWeight.w700, color: dim, height: 1))),
-                ),
+                )),
               ]),
               SizedBox(height: 5),
               Text.rich(TextSpan(style: TextStyle(fontSize: 12, color: dim), children: [
@@ -239,7 +239,7 @@ class _InsightState extends State<InsightScreen> {
             ]),
           ),
           SizedBox(width: 8),
-          GestureDetector(
+          PressFx(child: GestureDetector(
             onTap: () {
               _markReview();
               _review(context);
@@ -254,9 +254,9 @@ class _InsightState extends State<InsightScreen> {
               ),
               if (_reviewNew) Positioned(top: -2, right: -2, child: Container(width: 8, height: 8, decoration: BoxDecoration(color: Color(0xFF2FD4B4), shape: BoxShape.circle, border: Border.all(color: bg, width: 2)))),
             ]),
-          ),
+          )),
           SizedBox(width: 8),
-          GestureDetector(
+          PressFx(child: GestureDetector(
             onTap: _mgSettings,
             child: Container(
               width: 28,
@@ -264,7 +264,7 @@ class _InsightState extends State<InsightScreen> {
               decoration: BoxDecoration(color: Color(0x14FFFFFF), borderRadius: BorderRadius.circular(10), border: Border.all(color: line)),
               child: Icon(Icons.tune, size: 15, color: dim),
             ),
-          ),
+          )),
         ]),
         SizedBox(height: 10),
         Expanded(child: BodyView(data: data, expand: true, onDotTap: () async {
