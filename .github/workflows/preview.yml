@@ -1,0 +1,40 @@
+name: Preview screens
+on:
+  push:
+    branches: [less-on-screen]
+permissions:
+  contents: write
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter pub get
+      - name: Analyze
+        run: |
+          mkdir -p out
+          set -o pipefail
+          flutter analyze --no-fatal-infos --no-fatal-warnings 2>&1 | tee out/analyze.log
+      - name: Screens with sample data (no real account)
+        if: always()
+        run: |
+          set -o pipefail
+          python3 tool_preview/patch.py
+          flutter pub add --dev 'flutter_test:{"sdk":"flutter"}'
+          mkdir -p test/out
+          cp tool_preview/preview_test.dart test/
+          timeout 600 flutter test --update-goldens test/preview_test.dart 2>&1 | tail -300 | tee out/test.log
+      - name: Publish pictures and logs
+        if: always()
+        run: |
+          cp test/out/*.png out/ 2>/dev/null || true
+          cd out
+          git init -q -b less-preview
+          git config user.email ci@example.com
+          git config user.name ci
+          git add -A
+          git commit -q -m "preview"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" less-preview
