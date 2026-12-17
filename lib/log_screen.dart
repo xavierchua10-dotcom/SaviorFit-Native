@@ -39,10 +39,10 @@ class LogScreen extends StatefulWidget {
   final void Function(UserData) onData;
   final Future<void> Function() onReload;
   @override
-  State<LogScreen> createState() => _LogScreenState();
+  State<LogScreen> createState() => LogScreenState();
 }
 
-class _LogScreenState extends State<LogScreen> {
+class LogScreenState extends State<LogScreen> {
   String? openId; // '' = all closed. null = pick the default one.
   final Set<String> closedIds = {}; // used when the workout has fewer than 3 exercises
   bool busy = false;
@@ -519,6 +519,53 @@ class _LogScreenState extends State<LogScreen> {
     return true;
   }
 
+  // ---------- what the + button calls ----------
+
+  bool get _workoutOpen => data.active != null && data.active!.exercises.isNotEmpty;
+
+  /// Only one workout can be open at a time.
+  bool _blocked() {
+    if (!_workoutOpen) return false;
+    _toast('A workout is already open. Finish or reset it first.');
+    return true;
+  }
+
+  Future<void> menuBuild() async {
+    if (_workoutOpen) return;
+    if (data.active == null) {
+      final ok = await run(() => repo.startSession());
+      if (!ok) return;
+    }
+    if (mounted) setState(() => _building = true);
+  }
+
+  Future<void> menuCoach() async {
+    if (!_blocked()) await _openCoach();
+  }
+
+  Future<void> menuRoutines() async {
+    if (!_blocked()) await openRoutines();
+  }
+
+  Future<void> menuTemplates() async {
+    if (!_blocked()) await openTemplates();
+  }
+
+  /// Cardio joins the open workout, or starts one.
+  Future<void> menuCardio() async {
+    final pick = await pickExercise(context, type: 'cardio');
+    if (pick == null || !mounted) return;
+    final s = data.active;
+    final bool ok;
+    if (s == null || s.exercises.isEmpty) {
+      ok = await run(() => repo.startWith(pick.name, [{'name': pick.name, 'muscle': pick.muscle, 'kind': pick.cardio ? 'cardio' : null}], reuseId: _emptyId));
+    } else {
+      final id = newId();
+      ok = await run(() => repo.addExercise(s.id, id, pick.name, pick.muscle, cardio: pick.cardio));
+    }
+    if (ok) Brief.log('Added "${pick.name}"');
+  }
+
   Future<void> _openCoach() async {
     if (await _needPro() || !mounted) return;
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => CoachPlanScreen(data: data, uid: widget.uid, onData: widget.onData, timer: widget.timer)));
@@ -607,18 +654,8 @@ class _LogScreenState extends State<LogScreen> {
         onStartRoutine: startRoutine,
         onStartTemplate: startTemplate,
         onStartRepeat: startRepeat,
-        onStartBlank: () async {
-          if (data.active == null) {
-            final ok = await run(() => repo.startSession());
-            if (!ok) return;
-          }
-          if (mounted) setState(() => _building = true);
-        },
         onOpenRoutines: openRoutines,
         onOpenTemplates: openTemplates,
-        onOpenAssistant: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AssistantScreen(data: widget.data, uid: widget.uid, onData: widget.onData, onReload: widget.onReload))),
-        onToggleUnit: _toggleUnit,
-        onCoach: _openCoach,
       ));
     } else {
       children.addAll([

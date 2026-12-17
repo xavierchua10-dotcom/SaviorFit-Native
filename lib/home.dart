@@ -100,12 +100,8 @@ class LogHome extends StatefulWidget {
     required this.onStartRoutine,
     required this.onStartTemplate,
     required this.onStartRepeat,
-    required this.onStartBlank,
     required this.onOpenRoutines,
     required this.onOpenTemplates,
-    required this.onOpenAssistant,
-    required this.onCoach,
-    required this.onToggleUnit,
   });
   final UserData data;
   final String uid;
@@ -114,12 +110,8 @@ class LogHome extends StatefulWidget {
   final void Function(Routine) onStartRoutine;
   final void Function(Tpl) onStartTemplate;
   final void Function(WorkoutSession) onStartRepeat;
-  final VoidCallback onStartBlank;
   final VoidCallback onOpenRoutines;
   final VoidCallback onOpenTemplates;
-  final VoidCallback onOpenAssistant;
-  final VoidCallback onCoach;
-  final VoidCallback onToggleUnit;
   @override
   State<LogHome> createState() => _LogHomeState();
 }
@@ -549,27 +541,8 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(
-        padding: EdgeInsets.only(top: 18, bottom: 28),
-        child: SizedBox(
-          height: 44,
-          child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            Flexible(child: Text(hi, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: dim))),
-            Row(children: [
-              KeyedSubtree(key: TourCtl.key('plates'), child: PlateButton(unit: data.unit)),
-              SizedBox(width: 8),
-              PressFx(child: GestureDetector(
-                onTap: widget.busy ? null : widget.onToggleUnit,
-                child: Container(
-                  width: 32,
-                  height: 32,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: line)),
-                  child: Text(data.unit.toUpperCase(), style: TextStyle(fontFamily: 'JBMono', fontSize: 11, fontWeight: FontWeight.w700, color: dim)),
-                ),
-              )),
-            ]),
-          ]),
-        ),
+        padding: EdgeInsets.only(top: 8, bottom: 14),
+        child: Text(hi, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: dim)),
       ),
       Text.rich(TextSpan(style: bigStyle, children: [big])),
       Padding(
@@ -593,55 +566,6 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
       ),
       if (_deloadN() > 0) ...[_deloadCard(_deloadN()), SizedBox(height: 12)],
       hero,
-      SizedBox(height: 12),
-      IntrinsicHeight(
-        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Expanded(
-            child: PressFx(child: GestureDetector(
-              onTap: widget.onCoach,
-              child: CustomPaint(
-                painter: DashedBorderPainter(color: gold.withOpacity(.5), radius: 20),
-                child: Container(
-                  constraints: BoxConstraints(minHeight: 96),
-                  padding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(20)),
-                  child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(shape: BoxShape.circle, gradient: SweepGradient(startAngle: 3.49, colors: [Color(0xFFFFD45C), Color(0xFFF2B134), Color(0xFFFF9D2E), Color(0xFFFFD45C)])),
-                      child: Text('✦', style: TextStyle(fontSize: 20, color: Color(0xFF1A1300))),
-                    ),
-                    SizedBox(height: 8),
-                    Text('Coach plan', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                    Text('Tell it how you feel', style: TextStyle(fontSize: 12, color: dim)),
-                  ]),
-                ),
-              ),
-            )),
-          ),
-          SizedBox(width: 10),
-          Expanded(
-            child: PressFx(child: GestureDetector(
-              onTap: widget.busy ? null : widget.onStartBlank,
-              child: CustomPaint(
-               painter: DashedBorderPainter(color: gold.withOpacity(.8), radius: 20, width: 1.6),
-               child: Container(
-                constraints: BoxConstraints(minHeight: 96),
-                padding: EdgeInsets.all(10),
-                decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(20)),
-                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Text('+', style: TextStyle(fontSize: 22, color: gold, height: 1)),
-                  SizedBox(height: 6),
-                  Text('BUILD WORKOUT', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Oswald', fontSize: 15, fontWeight: FontWeight.w600, letterSpacing: 1.5, height: 1.15)),
-                ]),
-              ),
-              ),
-            )),
-          ),
-        ]),
-      ),
       if (routineCands.isNotEmpty) ...[
         Padding(
           padding: EdgeInsets.fromLTRB(2, 24, 2, 10),
@@ -671,13 +595,6 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
           if (routineCands.length == 1) Expanded(child: SizedBox()),
         ]),
       ],
-      PressFx(child: GestureDetector(
-        onTap: widget.onOpenTemplates,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(0, 20, 0, 8),
-          child: Center(child: Text.rich(TextSpan(children: [TextSpan(text: 'Browse templates', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: dim)), TextSpan(text: '  ›', style: TextStyle(color: gold, fontSize: 15))]))),
-        ),
-      )),
     ]);
   }
 

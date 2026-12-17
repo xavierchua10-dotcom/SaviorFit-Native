@@ -73,8 +73,8 @@ class Eff {
 }
 
 /// Full-screen Add Exercise, like the web app: search, muscle pills, filters and a picture grid.
-Future<LibEx?> pickExercise(BuildContext context) {
-  return Navigator.of(context).push<LibEx>(MaterialPageRoute(builder: (_) => ExerciseSearchScreen()));
+Future<LibEx?> pickExercise(BuildContext context, {String? type}) {
+  return Navigator.of(context).push<LibEx>(MaterialPageRoute(builder: (_) => ExerciseSearchScreen(type: type)));
 }
 
 /// Same screen with "Select several": returns every exercise ticked (or the one tapped).
@@ -100,8 +100,9 @@ const _muscleImg = {
 };
 
 class ExerciseSearchScreen extends StatefulWidget {
-  ExerciseSearchScreen({super.key, this.multi = false});
+  ExerciseSearchScreen({super.key, this.multi = false, this.type});
   final bool multi;
+  final String? type; // open already filtered, e.g. 'cardio'
   @override
   State<ExerciseSearchScreen> createState() => _ExerciseSearchState();
 }
@@ -114,6 +115,12 @@ class _ExerciseSearchState extends State<ExerciseSearchScreen> {
   bool multiOn = false;
   final List<LibEx> picks = [];
   final Set<String> fTypes = {}, fMuscles = {}, fEquip = {};
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.type != null) fTypes.add(widget.type!);
+  }
 
   @override
   void dispose() {

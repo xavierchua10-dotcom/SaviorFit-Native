@@ -4,11 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'content.dart';
+import 'insights_tab.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
 const _tabIcon = {'log': '🏋️', 'history': '📅', 'insight': '📊', 'progress': '📈', 'profile': '👤'};
-const _tabName = {'log': 'LOG', 'history': 'HISTORY', 'insight': 'INSIGHT', 'progress': 'PROGRESS', 'profile': 'PROFILE'};
+const _tabName = {'log': 'LOG', 'history': 'HISTORY', 'insight': 'INSIGHTS', 'progress': 'INSIGHTS', 'profile': 'PROFILE'};
 
 Future<bool> tourSeen() async => (await SharedPreferences.getInstance()).getBool('tour_done_v1') ?? false;
 Future<void> tourMarkSeen() async => (await SharedPreferences.getInstance()).setBool('tour_done_v1', true);
@@ -23,22 +24,22 @@ class TourCtl {
 
 // PWA tour step title -> where it points in the native app: [keys to try, tab, settings page ('' = none, null = settings hub)]
 const _where = <String, List<Object?>>{
-  'Pick a template': [['routines'], 0, ''],
+  'Pick a template': [['addBtn'], 0, ''],
   'Add an exercise': [['addEx'], 0, ''],
-  'Plate calculator': [['plates', 'plates2'], 0, ''],
-  'Rest timer': [['restBtn'], 0, ''],
+  'Plate calculator': [['plates2'], 0, ''],
+  'Rest timer': [['addBtn'], 0, ''],
   'Today': [['challenge'], 0, ''],
-  'Log Assistant': [['assistantBtn'], 0, ''],
-  'Notifications': [['bellBtn'], 0, ''],
+  'Log Assistant': [['addBtn'], 0, ''],
+  'Notifications': [['bellRow'], 3, null],
   'History': [['tab1'], 1, ''],
   'Insight': [['tab2'], 2, ''],
-  'Progress': [['tab3'], 3, ''],
-  'Achievements': [['achCard'], 4, null],
-  'Rest Day Mode': [['restDayCard'], 4, null],
-  'Bodyweight & goal': [['bwRow'], 4, 'work'],
-  'Units': [['unitsRow'], 4, 'work'],
-  'Card colour': [['cardColorRow'], 4, 'look'],
-  'Backup & restore': [['backupRow'], 4, 'data'],
+  'Progress': [['tab2'], 2, ''],
+  'Achievements': [['achCard'], 3, null],
+  'Rest Day Mode': [['restDayCard'], 3, null],
+  'Bodyweight & goal': [['bwRow'], 3, 'work'],
+  'Units': [['unitsRow'], 3, 'work'],
+  'Card colour': [['cardColorRow'], 3, 'look'],
+  'Backup & restore': [['backupRow'], 3, 'data'],
 };
 
 /// New accounts get a choice first: start the tour or skip it.
@@ -57,7 +58,7 @@ Future<void> offerTour(BuildContext context) async {
           SizedBox(height: 14),
           Text('Take a quick tour?', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w700, color: txt)),
           SizedBox(height: 8),
-          Text('A one-minute walkthrough of Log, History, Insight and Progress. You can replay it any time from Settings \u203a Help & about.', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, height: 1.45, color: dim)),
+          Text('A one-minute walkthrough of Log, History, Insights and Profile. You can replay it any time from Settings \u203a Help & about.', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, height: 1.45, color: dim)),
           SizedBox(height: 12),
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             for (final t in ['~1 MIN', 'SKIP ANYTIME'])
@@ -102,8 +103,15 @@ class TourScreen extends StatefulWidget {
 class _TourState extends State<TourScreen> {
   late final steps = [
     for (final s in Content.list('TOUR_STEPS'))
-      if (_where.containsKey('${s['title']}')) s
+      if (_where.containsKey('${s['title']}') && _onScreen('${s['title']}')) s
   ];
+
+  /// Steps for buttons inside a workout are left out when none is open, so the count does not jump.
+  static bool _onScreen(String title) {
+    if (title != 'Add an exercise' && title != 'Plate calculator') return true;
+    final keys = _where[title]![0] as List;
+    return keys.any((k) => TourCtl.key('$k').currentContext != null);
+  }
   int i = 0;
   int total = 0;
   Rect? hole;
@@ -136,8 +144,10 @@ class _TourState extends State<TourScreen> {
       final tab = w[1] as int;
       final sp = w[2] as String?;
       if (mounted) setState(() => ready = false);
-      if (tab == 4) {
-        TourCtl.goTab?.call(4);
+      if (steps[n]['title'] == 'Insight') InsightsCtl.seg.value = 'Body';
+      if (steps[n]['title'] == 'Progress') InsightsCtl.seg.value = 'Strength';
+      if (tab == 3) {
+        TourCtl.goTab?.call(3);
         await Future.delayed(const Duration(milliseconds: 380));
         TourCtl.settings?.call(sp != null, sp);
       } else {

@@ -678,7 +678,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
       Navigator.of(context).pop();
       widget.onGoTab!(tab);
     } else {
-      _add(_Msg(false, 'Open the ${const ['Log', 'History', 'Insight', 'Progress', 'Profile'][tab]} tab at the bottom.'));
+      _add(_Msg(false, 'Open the ${const ['Log', 'History', 'Insights', 'Insights', 'Profile'][tab]} tab at the bottom.'));
     }
   }
 
