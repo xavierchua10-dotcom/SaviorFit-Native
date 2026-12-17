@@ -15,6 +15,7 @@ import 'package:saviorfit_native/shell.dart';
 import 'package:saviorfit_native/steps.dart';
 import 'package:saviorfit_native/templates_screen.dart';
 import 'package:saviorfit_native/theme.dart';
+import 'package:saviorfit_native/tour.dart';
 
 class FakeUser implements User {
   @override
@@ -133,8 +134,26 @@ void main() {
     await shot('12_workout');
     await add();
     await shot('13_add_while_open');
-    await tap('Templates');
-    await shot('14_blocked');
+    await tester.tap(find.text('Templates').last);
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('A workout is already open. Finish or reset it first.'), findsOneWidget);
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('out/14_blocked.png'));
+
+    demoOpenWorkout = false;
+    await start();
+    await add();
+    await tap('Rest timer');
+    await shot('15_rest');
+    await start();
+    showTour(tester.element(find.byType(HomeShell)));
+    for (var n = 1; n <= 14; n++) {
+      await settle();
+      await shot('t${n.toString().padLeft(2, '0')}');
+      if (find.text('Next').evaluate().isEmpty) break;
+      await tap('Next');
+    }
     FlutterError.onError = old;
   });
 }
