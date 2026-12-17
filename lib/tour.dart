@@ -103,8 +103,15 @@ class TourScreen extends StatefulWidget {
 class _TourState extends State<TourScreen> {
   late final steps = [
     for (final s in Content.list('TOUR_STEPS'))
-      if (_where.containsKey('${s['title']}')) s
+      if (_where.containsKey('${s['title']}') && _onScreen('${s['title']}')) s
   ];
+
+  /// Steps for buttons inside a workout are left out when none is open, so the count does not jump.
+  static bool _onScreen(String title) {
+    if (title != 'Add an exercise' && title != 'Plate calculator') return true;
+    final keys = _where[title]![0] as List;
+    return keys.any((k) => TourCtl.key('$k').currentContext != null);
+  }
   int i = 0;
   int total = 0;
   Rect? hole;
