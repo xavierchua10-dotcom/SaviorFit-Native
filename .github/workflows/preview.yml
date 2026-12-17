@@ -23,7 +23,7 @@ jobs:
         run: |
           set -o pipefail
           python3 tool_preview/patch.py
-          flutter pub add --dev 'flutter_test:{"sdk":"flutter"}'
+          flutter pub add 'dev:flutter_test:{"sdk":"flutter"}'
           mkdir -p test/out
           cp tool_preview/preview_test.dart test/
           timeout 600 flutter test --update-goldens test/preview_test.dart 2>&1 | tail -300 | tee out/test.log
