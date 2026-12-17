@@ -143,9 +143,11 @@ void main() {
 
     demoOpenWorkout = false;
     await start();
-    await add();
-    await tap('Rest timer');
+    await tester.tap(find.byType(HeaderBtn).first);
     await shot('15_rest');
+    await back();
+    await tester.tap(find.byType(HeaderBtn).last);
+    await shot('16_assistant');
     await start();
     showTour(tester.element(find.byType(HomeShell)));
     for (var n = 1; n <= 14; n++) {
