@@ -15,6 +15,8 @@ s = s[:a] + '  Future<void> reload() async {\n    setState(() {\n      data = de
 open('lib/shell.dart', 'w').write(s)
 sub('lib/profile_hero.dart', 'FirebaseAuth.instance.currentUser?.email ?? d.email', 'd.email')
 
+sub('lib/pro.dart', 'FirebaseAuth.instance.currentUser?.isAnonymous ?? false', 'false')
+
 open('lib/demo_data.dart', 'w').write(r"""
 import 'models.dart';
 
