@@ -539,6 +539,10 @@ class LogScreenState extends State<LogScreen> {
     if (mounted) setState(() => _building = true);
   }
 
+  Future<void> menuStartRoutine(Routine r) async {
+    if (!_blocked()) await startRoutine(r);
+  }
+
   Future<void> menuCoach() async {
     if (!_blocked()) await _openCoach();
   }
@@ -654,6 +658,8 @@ class LogScreenState extends State<LogScreen> {
         onStartRoutine: startRoutine,
         onStartTemplate: startTemplate,
         onStartRepeat: startRepeat,
+        onStartBlank: menuBuild,
+        onCoach: menuCoach,
         onOpenRoutines: openRoutines,
         onOpenTemplates: openTemplates,
       ));

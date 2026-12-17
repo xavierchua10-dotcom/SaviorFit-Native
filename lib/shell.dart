@@ -85,12 +85,10 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
       context,
       data: cur,
       onBuild: () => onLog((l) => l.menuBuild()),
-      onCoach: () => onLog((l) => l.menuCoach()),
+      onRoutine: (r) => onLog((l) => l.menuStartRoutine(r)),
       onRoutines: () => onLog((l) => l.menuRoutines()),
       onTemplates: () => onLog((l) => l.menuTemplates()),
       onCardio: () => onLog((l) => l.menuCardio()),
-      onAssistant: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AssistantScreen(data: data ?? cur, uid: widget.user.uid, onData: setData, onReload: reload, onGoTab: _goFromAssistant))),
-      onRest: () => showRestPicker(context, cur.restSeconds, timer),
     );
   }
 
@@ -329,10 +327,40 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
           title == null
               ? Image.asset(Pal.light ? 'assets/logo-mark-light.png' : 'assets/logo-mark.png', height: 46, errorBuilder: (_, __, ___) => SizedBox(height: 46))
               : Text(title, style: TextStyle(fontFamily: 'Oswald', fontSize: 30, fontWeight: FontWeight.w600, height: 1.1)),
-          StreakPill(weeks: profileStats(cur).streak, onTap: () => go(3)),
+          Row(children: [
+            StreakPill(weeks: profileStats(cur).streak, onTap: () => go(3)),
+            SizedBox(width: 8),
+            HeaderBtn(key: TourCtl.key('restBtn'), svg: svgClock, onTap: () => showRestPicker(context, cur.restSeconds, timer)),
+            SizedBox(width: 8),
+            HeaderBtn(key: TourCtl.key('assistantBtn'), svg: svgChat, accent: true, spark: true, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AssistantScreen(data: cur, uid: widget.user.uid, onData: setData, onReload: reload, onGoTab: _goFromAssistant)))),
+          ]),
         ]),
       ),
     );
+  }
+}
+
+class HeaderBtn extends StatelessWidget {
+  HeaderBtn({super.key, required this.svg, required this.onTap, this.accent = false, this.spark = false});
+  final String svg;
+  final VoidCallback onTap;
+  final bool accent;
+  final bool spark;
+  @override
+  Widget build(BuildContext context) {
+    final fg = accent ? ink : dim;
+    return PressFx(child: GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 34,
+        height: 34,
+        decoration: BoxDecoration(color: accent ? gold : panel2, borderRadius: BorderRadius.circular(12), border: Border.all(color: accent ? gold : line)),
+        child: Stack(alignment: Alignment.center, children: [
+          Svg(svg, size: 18, color: fg),
+          if (spark) Positioned(top: 2, right: 2, child: Svg(svgSpark, size: 9, color: ink)),
+        ]),
+      ),
+    ));
   }
 }
 
