@@ -48,49 +48,76 @@ class StreakPill extends StatelessWidget {
   }
 }
 
-/// What the + opens: every way to start something.
+/// What the + opens: an empty workout, your routines, templates and cardio.
 Future<void> showAddSheet(
   BuildContext context, {
   required UserData data,
   required VoidCallback onBuild,
-  required VoidCallback onCoach,
+  required void Function(Routine) onRoutine,
   required VoidCallback onRoutines,
   required VoidCallback onTemplates,
   required VoidCallback onCardio,
-  required VoidCallback onAssistant,
-  required VoidCallback onRest,
 }) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: bg,
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
-    builder: (ctx) => AddSheet(
-      data: data,
-      onBuild: onBuild,
-      onCoach: onCoach,
-      onRoutines: onRoutines,
-      onTemplates: onTemplates,
-      onCardio: onCardio,
-      onAssistant: onAssistant,
-      onRest: onRest,
-    ),
+    builder: (ctx) => AddSheet(data: data, onBuild: onBuild, onRoutine: onRoutine, onRoutines: onRoutines, onTemplates: onTemplates, onCardio: onCardio),
   );
 }
 
 class AddSheet extends StatelessWidget {
-  AddSheet({super.key, required this.data, required this.onBuild, required this.onCoach, required this.onRoutines, required this.onTemplates, required this.onCardio, required this.onAssistant, required this.onRest});
+  AddSheet({super.key, required this.data, required this.onBuild, required this.onRoutine, required this.onRoutines, required this.onTemplates, required this.onCardio});
   final UserData data;
-  final VoidCallback onBuild, onCoach, onRoutines, onTemplates, onCardio, onAssistant, onRest;
+  final VoidCallback onBuild, onRoutines, onTemplates, onCardio;
+  final void Function(Routine) onRoutine;
 
   @override
   Widget build(BuildContext context) {
     final open = data.active != null && data.active!.exercises.isNotEmpty;
-    final n = data.routines.length;
-    final rest = data.restSeconds;
     void pick(VoidCallback act) {
       Navigator.of(context).pop();
       act();
+    }
+
+    // Routines you have not done today first, then the longest break first (same order as before on Log).
+    DateTime day(DateTime d) => DateTime(d.year, d.month, d.day);
+    final today = day(DateTime.now());
+    final last = <String, DateTime>{};
+    for (final s in data.done) {
+      final k = s.title.toLowerCase().trim();
+      if (s.when != null && (last[k] == null || s.when!.isAfter(last[k]!))) last[k] = s.when!;
+    }
+    int gapOf(Routine r) {
+      final t = last[r.name.toLowerCase().trim()];
+      return t == null ? 999 : today.difference(day(t)).inDays;
+    }
+
+    final routines = [...data.routines]..sort((a, b) {
+        final fa = gapOf(a) == 0, fb = gapOf(b) == 0;
+        if (fa != fb) return fa ? 1 : -1;
+        return gapOf(b).compareTo(gapOf(a));
+      });
+
+    Widget routineTile(Routine r, bool first) {
+      final g = gapOf(r);
+      final n = r.exercises.length;
+      return Expanded(
+        child: PressFx(child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: open ? null : () => pick(() => onRoutine(r)),
+          child: Container(
+            padding: EdgeInsets.all(14),
+            decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(20), border: Border.all(color: first ? gold : line)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(r.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: txt)),
+              SizedBox(height: 3),
+              Text('$n exercise${n == 1 ? '' : 's'} · ${g >= 999 ? 'new' : (g == 0 ? 'today' : '${g}d ago')}', style: TextStyle(fontSize: 12, color: dim)),
+            ]),
+          ),
+        )),
+      );
     }
 
     Widget tile(IconData icon, String title, String sub, VoidCallback act) => Expanded(
@@ -110,7 +137,6 @@ class AddSheet extends StatelessWidget {
             ),
           )),
         );
-    Widget pair(Widget a, Widget b) => Padding(padding: EdgeInsets.only(top: 10), child: Row(children: [a, SizedBox(width: 10), b]));
 
     return SafeArea(
       child: SingleChildScrollView(
@@ -130,9 +156,30 @@ class AddSheet extends StatelessWidget {
               child: Text(open ? 'BACK TO YOUR WORKOUT' : '+  EMPTY WORKOUT', style: TextStyle(fontFamily: 'Oswald', fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: 1.5, color: ink)),
             ),
           )),
-          pair(tile(Icons.auto_awesome, 'Coach plan', 'Tell it how you feel', onCoach), tile(Icons.grid_view_rounded, 'My routines', '$n saved', onRoutines)),
-          pair(tile(Icons.event_note_outlined, 'Templates', 'Ready-made splits', onTemplates), tile(Icons.directions_run_rounded, 'Cardio', 'Run, walk, cycle', onCardio)),
-          pair(tile(Icons.chat_bubble_outline_rounded, 'Assistant', 'Ask or tell it your sets', onAssistant), tile(Icons.timer_outlined, 'Rest timer', '${rest ~/ 60}:${(rest % 60).toString().padLeft(2, '0')}', onRest)),
+          if (routines.isNotEmpty) ...[
+            Padding(
+              padding: EdgeInsets.fromLTRB(2, 18, 2, 10),
+              child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                Text('YOUR ROUTINES', style: TextStyle(fontFamily: 'Oswald', fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: 1.8, color: txt)),
+                if (routines.length > 2) PressFx(child: GestureDetector(onTap: () => pick(onRoutines), child: Text('See all (${routines.length})', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: gold)))),
+              ]),
+            ),
+            Row(children: [
+              for (int i = 0; i < routines.take(2).length; i++) ...[
+                if (i > 0) SizedBox(width: 10),
+                routineTile(routines[i], i == 0),
+              ],
+              if (routines.length == 1) ...[SizedBox(width: 10), Expanded(child: SizedBox())],
+            ]),
+          ],
+          Padding(
+            padding: EdgeInsets.only(top: 14),
+            child: Row(children: [
+              tile(Icons.event_note_outlined, 'Templates', 'Ready-made splits', onTemplates),
+              SizedBox(width: 10),
+              tile(Icons.directions_run_rounded, 'Cardio', 'Run, walk, cycle', onCardio),
+            ]),
+          ),
         ]),
       ),
     );
