@@ -38,7 +38,9 @@ const _mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oc
 const _views = ['Session', 'Week', 'Month'];
 
 class ProgressScreen extends StatefulWidget {
-  ProgressScreen({super.key, required this.data, this.uid, this.onData, this.onStart, this.onPro});
+  ProgressScreen({super.key, required this.data, this.uid, this.onData, this.onStart, this.onPro, this.kind, this.onKind});
+  final String? kind; // set by the Insights tab, which then draws the switch itself
+  final void Function(String)? onKind;
   final UserData data;
   final String? uid;
   final void Function(UserData)? onData;
@@ -184,12 +186,17 @@ class _ProgressScreenState extends State<ProgressScreen> {
         picked = v;
       }
     });
+    widget.onKind?.call(v.startsWith('cardio:') ? 'Cardio' : 'Strength');
   }
 
   String _fmtDate(DateTime d) => '${d.day} ${_mon[d.month - 1]} ${d.year}';
 
   @override
   Widget build(BuildContext context) {
+    if (widget.kind != null) {
+      cardioMode = widget.kind == 'Cardio';
+      stepsMode = widget.kind == 'Steps';
+    }
     final names = _names();
     final nDone = data.done.length;
     final hasCardio = hasCardioHistory(data);
@@ -216,7 +223,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
             ),
           )),
         );
-    Widget kindSwitch() => !showSwitch
+    Widget kindSwitch() => !showSwitch || widget.kind != null
         ? SizedBox.shrink()
         : Container(
             margin: EdgeInsets.only(bottom: 14),
@@ -231,6 +238,9 @@ class _ProgressScreenState extends State<ProgressScreen> {
     }
     if (names.isEmpty && !hasCardio) {
       return ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, 130), children: [kindSwitch(), SizedBox(height: 40), Center(child: Text('Log a workout to see strength progress.', style: TextStyle(color: dim)))]);
+    }
+    if (!cardioMode && names.isEmpty && widget.kind != null) {
+      return ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, 130), children: [SizedBox(height: 40), Center(child: Text('Log a workout to see strength progress.', style: TextStyle(color: dim)))]);
     }
     if (cardioMode || names.isEmpty) {
       return ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, 130), children: [

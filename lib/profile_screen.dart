@@ -24,7 +24,9 @@ import 'widgets.dart';
 
 /// Profile tab = the web app's Settings page, in the same order and wording.
 class ProfileScreen extends StatefulWidget {
-  ProfileScreen({super.key, required this.data, required this.uid, required this.onData, required this.onReload});
+  ProfileScreen({super.key, required this.data, required this.uid, required this.onData, required this.onReload, this.onPro, this.onBell});
+  final VoidCallback? onPro;
+  final VoidCallback? onBell;
   final UserData data;
   final String uid;
   final void Function(UserData) onData;
@@ -327,6 +329,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       KeyedSubtree(key: TourCtl.key('achCard'), child: _navCard(Icons.workspace_premium_outlined, 'Achievements', '${ach.$1} / ${ach.$2} medals \u00b7 your trophy shelf', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AchievementsScreen(data: data))))),
       KeyedSubtree(key: TourCtl.key('restDayCard'), child: _navCard(Icons.nightlight_round, 'Rest Day Mode', '10 mini games \u00b7 Recovery \u00b7 Stretch', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => RestDayScreen(data: data, uid: widget.uid, onData: widget.onData))), iconColor: Color(0xFF5EEAD4))),
       if (data.isDev) _navCard(Icons.groups_outlined, 'Trainer', 'Your clients and invites', () => _toast('Trainer mode is not in the native app yet.')),
+      if (widget.onPro != null) _navCard(Icons.star_outline_rounded, 'SaviorFit Pro', data.isPro ? data.planLabel : 'Free trial and plans', widget.onPro!),
+      if (widget.onBell != null) KeyedSubtree(key: TourCtl.key('bellRow'), child: _navCard(Icons.notifications_none_rounded, 'Notifications', 'Trial, reminders and updates', widget.onBell!)),
       _navCard(Icons.settings_outlined, 'Settings', 'Account, plan, units, rest timer, data', () => setState(() {
             _settingsOpen = true;
             _sub = null;

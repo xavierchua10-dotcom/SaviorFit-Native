@@ -4,11 +4,12 @@ import 'package:flutter/material.dart';
 import 'assistant_screen.dart';
 import 'steps.dart';
 import 'history_screen.dart';
-import 'insight_screen.dart';
+import 'add_sheet.dart';
+import 'insights_tab.dart';
+import 'profile_hero.dart';
 import 'log_screen.dart';
 import 'models.dart';
 import 'profile_screen.dart';
-import 'progress_screen.dart';
 import 'extras.dart';
 import 'achievements.dart';
 import 'login_screen.dart';
@@ -64,6 +65,34 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
     slide.forward(from: 0);
   }
   final RestTimer timer = RestTimer();
+  final logKey = GlobalKey<LogScreenState>();
+
+  /// The assistant still talks about five pages; Insight and Progress now share the Insights tab.
+  void _goFromAssistant(int page) {
+    if (page == 2) InsightsCtl.seg.value = 'Body';
+    if (page == 3) InsightsCtl.seg.value = 'Strength';
+    go(const [0, 1, 2, 2, 3][page.clamp(0, 4).toInt()]);
+  }
+
+  void _openAdd(UserData cur) {
+    void onLog(void Function(LogScreenState log) act) {
+      go(0);
+      final log = logKey.currentState;
+      if (log != null) act(log);
+    }
+
+    showAddSheet(
+      context,
+      data: cur,
+      onBuild: () => onLog((l) => l.menuBuild()),
+      onCoach: () => onLog((l) => l.menuCoach()),
+      onRoutines: () => onLog((l) => l.menuRoutines()),
+      onTemplates: () => onLog((l) => l.menuTemplates()),
+      onCardio: () => onLog((l) => l.menuCardio()),
+      onAssistant: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AssistantScreen(data: data ?? cur, uid: widget.user.uid, onData: setData, onReload: reload, onGoTab: _goFromAssistant))),
+      onRest: () => showRestPicker(context, cur.restSeconds, timer),
+    );
+  }
 
   @override
   void initState() {
@@ -189,8 +218,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
   static const _tabs = [
     ['LOG', svgTabLog],
     ['HISTORY', svgTabHistory],
-    ['INSIGHT', svgTabInsight],
-    ['PROGRESS', svgTabProgress],
+    ['INSIGHTS', svgTabProgress],
     ['PROFILE', svgTabProfile],
   ];
 
@@ -237,11 +265,6 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                   ]),
                 ),
               )),
-            if (tab == 1 || tab == 3)
-              Padding(
-                padding: EdgeInsets.fromLTRB(20, 14, 20, 0),
-                child: Align(alignment: Alignment.centerLeft, child: Text(tab == 1 ? 'History' : 'Progress', style: TextStyle(fontFamily: 'Oswald', fontSize: 32, fontWeight: FontWeight.w600, height: 1.1))),
-              ),
             Expanded(
               child: Stack(children: [
                 ClipRect(
@@ -250,11 +273,10 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                       animation: slide,
                       builder: (context, child) => Transform.translate(offset: Offset(_dx(box.maxWidth), 0), child: child),
                       child: IndexedStack(index: shown, children: [
-                        LogScreen(data: cur, uid: widget.user.uid, onData: setData, onReload: reload, timer: timer),
+                        LogScreen(key: logKey, data: cur, uid: widget.user.uid, onData: setData, onReload: reload, timer: timer),
                         HistoryScreen(data: cur, uid: widget.user.uid, onReload: reload, onGoLog: () => go(0)),
-                        InsightScreen(data: cur, uid: widget.user.uid, onData: setData),
-                        ProgressScreen(data: cur, uid: widget.user.uid, onData: setData, onStart: () => go(0), onPro: () => _openPricing(cur)),
-                        ProfileScreen(data: cur, uid: widget.user.uid, onData: setData, onReload: reload),
+                        InsightsTab(data: cur, uid: widget.user.uid, onData: setData, onStart: () => go(0), onPro: () => _openPricing(cur)),
+                        ProfileScreen(data: cur, uid: widget.user.uid, onData: setData, onReload: reload, onPro: () => _openPricing(cur), onBell: () => showBell(context, data ?? cur, () => _openPricing(data ?? cur))),
                       ]),
                     ),
                   ),
@@ -276,7 +298,10 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                       child: ConstrainedBox(
                         constraints: BoxConstraints(maxWidth: 480),
                         child: Row(children: [
-                          for (int i = 0; i < _tabs.length; i++) Expanded(child: TabItem(key: TourCtl.key('tab$i'), label: _tabs[i][0], svg: _tabs[i][1], active: tab == i, onTap: () => go(i))),
+                          for (int i = 0; i < _tabs.length; i++) ...[
+                            if (i == 2) Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: AddButton(key: TourCtl.key('addBtn'), onTap: () => _openAdd(cur))),
+                            Expanded(child: TabItem(key: TourCtl.key('tab$i'), label: _tabs[i][0], svg: _tabs[i][1], active: tab == i, onTap: () => go(i))),
+                          ],
                         ]),
                       ),
                     ),
@@ -292,65 +317,22 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
     );
   }
 
+  /// Logo (or the page title) on the left, week streak on the right. Everything else moved into the + button and Profile.
   Widget _topBar(BuildContext context, UserData cur) {
-    final isPro = cur.isPro;
-    void note(String m) {
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
-    }
-
+    final title = tab == 1 ? 'History' : (tab == 2 ? 'Insights' : null);
     return Container(
       padding: EdgeInsets.fromLTRB(18, MediaQuery.of(context).padding.top + 6, 18, 4),
       decoration: BoxDecoration(color: bg),
-      child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        Row(children: [
-          Image.asset(Pal.light ? 'assets/logo-mark-light.png' : 'assets/logo-mark.png', height: 46, errorBuilder: (_, __, ___) => SizedBox(height: 46)),
-          SizedBox(width: 12),
-          PressFx(child: GestureDetector(
-            onTap: () => _openPricing(cur),
-            child: Container(
-              height: 24,
-              constraints: BoxConstraints(minWidth: 36),
-              padding: EdgeInsets.symmetric(horizontal: 7),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: isPro ? gold : panel2, borderRadius: BorderRadius.circular(12), border: Border.all(color: isPro ? gold : line)),
-              child: Text('PRO', style: TextStyle(fontFamily: 'Oswald', fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: .6, color: isPro ? ink : faint)),
-            ),
-          )),
-        ]),
-        Row(children: [
-          HeaderBtn(key: TourCtl.key('bellBtn'), svg: svgBell, onTap: () => showBell(context, cur, () => _openPricing(cur))),
-          SizedBox(width: 8),
-          HeaderBtn(key: TourCtl.key('restBtn'), svg: svgClock, onTap: () => showRestPicker(context, cur.restSeconds, timer)),
-          SizedBox(width: 8),
-          HeaderBtn(key: TourCtl.key('assistantBtn'), svg: svgChat, accent: true, spark: true, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AssistantScreen(data: cur, uid: widget.user.uid, onData: setData, onReload: reload, onGoTab: go)))),
-        ]),
-      ]),
-    );
-  }
-}
-
-class HeaderBtn extends StatelessWidget {
-  HeaderBtn({super.key, required this.svg, required this.onTap, this.accent = false, this.spark = false});
-  final String svg;
-  final VoidCallback onTap;
-  final bool accent;
-  final bool spark;
-  @override
-  Widget build(BuildContext context) {
-    final fg = accent ? ink : dim;
-    return PressFx(child: GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 32,
-        height: 32,
-        decoration: BoxDecoration(color: accent ? gold : panel2, borderRadius: BorderRadius.circular(12), border: Border.all(color: accent ? gold : line)),
-        child: Stack(alignment: Alignment.center, children: [
-          Svg(svg, size: 17, color: fg),
-          if (spark) Positioned(top: 2, right: 2, child: Svg(svgSpark, size: 9, color: ink)),
+      child: SizedBox(
+        height: 48,
+        child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          title == null
+              ? Image.asset(Pal.light ? 'assets/logo-mark-light.png' : 'assets/logo-mark.png', height: 46, errorBuilder: (_, __, ___) => SizedBox(height: 46))
+              : Text(title, style: TextStyle(fontFamily: 'Oswald', fontSize: 30, fontWeight: FontWeight.w600, height: 1.1)),
+          StreakPill(weeks: profileStats(cur).streak, onTap: () => go(3)),
         ]),
       ),
-    ));
+    );
   }
 }
 
