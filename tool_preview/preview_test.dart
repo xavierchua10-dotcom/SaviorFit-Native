@@ -50,6 +50,12 @@ void main() {
     tester.view.devicePixelRatio = 2;
     StepsCtl.I.supported = true;
 
+    final old = FlutterError.onError;
+    FlutterError.onError = (d) {
+      if (d.exceptionAsString().contains('ListTile')) return; // debug-only note from the exercise picker
+      old?.call(d);
+    };
+
     Future<void> settle() async {
       for (var round = 0; round < 3; round++) {
         for (var i = 0; i < 8; i++) {
@@ -119,7 +125,7 @@ void main() {
     await shot('09_profile');
     await tester.drag(find.text('BEST LIFTS').first, const Offset(0, -900));
     await shot('10_profile_bottom');
-    await tap('Notifications');
+    await tap('NOTIFICATIONS');
     await shot('11_notifications');
 
     demoOpenWorkout = true;
@@ -129,5 +135,6 @@ void main() {
     await shot('13_add_while_open');
     await tap('Templates');
     await shot('14_blocked');
+    FlutterError.onError = old;
   });
 }

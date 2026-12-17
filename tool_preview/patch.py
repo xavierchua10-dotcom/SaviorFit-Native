@@ -24,7 +24,7 @@ bool demoOpenWorkout = false;
 
 Map<String, dynamic> _ex(String id, String name, String muscle, double kg, int reps) => {
       'id': id, 'name': name, 'muscle': muscle,
-      'sets': [for (var i = 0; i < 3; i++) {'id': '$id-$i', 'kg': kg, 'reps': reps}],
+      'sets': [for (var i = 0; i < 3; i++) {'id': '$id-$i', 'weightKg': kg, 'reps': reps}],
     };
 
 UserData demoData() {
