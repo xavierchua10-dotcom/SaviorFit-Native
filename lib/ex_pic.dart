@@ -18,12 +18,40 @@ class ExPic extends StatelessWidget {
     map = m.map((k, v) => MapEntry(k, '$v'));
   }
 
-  static bool has(String name) => map.containsKey(name);
+  /// Cardio has no photos, so it gets an icon tile of the same size and frame.
+  static const _cardio = <String, IconData>{
+    'treadmill': Icons.directions_run,
+    'stationary bike': Icons.pedal_bike,
+    'rowing machine': Icons.rowing,
+    'elliptical': Icons.all_inclusive,
+    'stair climber': Icons.stairs,
+    'running (outdoor)': Icons.directions_run,
+    'walking': Icons.directions_walk,
+    'jump rope': Icons.swap_vert,
+    'battle ropes': Icons.waves,
+  };
+
+  static bool has(String name) => map.containsKey(name) || _cardio.containsKey(name.trim().toLowerCase());
+  static bool isPhoto(String name) => map.containsKey(name);
 
   @override
   Widget build(BuildContext context) {
     final f = map[name];
-    if (f == null) return SizedBox.shrink();
+    if (f == null) {
+      final ic = _cardio[name.trim().toLowerCase()];
+      if (ic == null) return SizedBox.shrink();
+      return Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: panel2,
+          borderRadius: BorderRadius.circular(size * .22),
+          border: Border.all(color: gold.withOpacity(.5), width: 1.5),
+        ),
+        child: Icon(ic, size: size * .54, color: gold),
+      );
+    }
     return Container(
       width: size,
       height: size,

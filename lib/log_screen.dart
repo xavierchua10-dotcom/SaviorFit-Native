@@ -1191,14 +1191,23 @@ class _ExerciseCardState extends State<ExerciseCard> {
                 child: Text('\u25A0 Stop & use', style: TextStyle(fontWeight: FontWeight.w800)),
               )),
             ),
-            PopupMenuButton<String>(color: panel2, onSelected: _menu, icon: Icon(Icons.more_horiz, color: dim), itemBuilder: (_) => _menuItems()),
           ]),
         ] else ...[
         Row(children: [
-          _cxTile('TIME', Row(children: [Expanded(child: _field(cMin, 'min', decimal: true)), Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: Text(':', style: TextStyle(fontSize: 18, color: dim))), Expanded(child: _field(cSec, 'sec'))]), flex: 2),
-          if (showDist) ...[SizedBox(width: 8), _cxTile('DISTANCE', _field(cDist, widget.distUnit, decimal: true))],
-          if (showInc) ...[SizedBox(width: 8), _cxTile('INCLINE', _field(cInc, '%', decimal: true))],
+          _cxTile('TIME', Row(children: [Expanded(child: _field(cMin, 'min', decimal: true)), Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: Text(':', style: TextStyle(fontSize: 18, color: dim))), Expanded(child: _field(cSec, 'sec'))]), flex: 3),
+          if (showDist && !showInc) ...[SizedBox(width: 8), _cxTile('DISTANCE', _field(cDist, widget.distUnit, decimal: true), flex: 2)],
         ]),
+        if (showDist && showInc) ...[
+          SizedBox(height: 8),
+          Row(children: [
+            _cxTile('DISTANCE', _field(cDist, widget.distUnit, decimal: true)),
+            SizedBox(width: 8),
+            _cxTile('INCLINE', _field(cInc, '%', decimal: true)),
+          ]),
+        ] else if (showInc) ...[
+          SizedBox(height: 8),
+          Row(children: [_cxTile('INCLINE', _field(cInc, '%', decimal: true))]),
+        ],
         _derived(ex, info),
         SizedBox(height: 8),
         Row(children: [
@@ -1206,7 +1215,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
             child: PressFx(child: FilledButton(
               onPressed: widget.busy ? null : _addCardio,
               style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Colors.black, minimumSize: Size.fromHeight(44), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-              child: Text('Add entry', style: TextStyle(fontWeight: FontWeight.w800)),
+              child: FittedBox(fit: BoxFit.scaleDown, child: Text('Add entry', maxLines: 1, softWrap: false, style: TextStyle(fontWeight: FontWeight.w800))),
             )),
           ),
           SizedBox(width: 8),
@@ -1219,14 +1228,8 @@ class _ExerciseCardState extends State<ExerciseCard> {
                       if (mounted) setState(() {});
                     },
               style: OutlinedButton.styleFrom(minimumSize: Size.fromHeight(44), side: BorderSide(color: gold.withOpacity(.6)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-              child: Text('\u25B6 Start timer', style: TextStyle(color: gold, fontWeight: FontWeight.w800)),
+              child: FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.play_arrow_rounded, size: 20, color: gold), SizedBox(width: 2), Text('Start timer', maxLines: 1, softWrap: false, style: TextStyle(color: gold, fontWeight: FontWeight.w800))])),
             )),
-          ),
-          PopupMenuButton<String>(
-            color: panel2,
-            onSelected: _menu,
-            icon: Icon(Icons.more_horiz, color: dim),
-            itemBuilder: (_) => _menuItems(),
           ),
         ]),
         ],
@@ -1605,17 +1608,20 @@ class _ExerciseCardState extends State<ExerciseCard> {
           padding: EdgeInsets.fromLTRB(14, 14, 8, 8),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (hasPic) ...[
-              PressFx(child: GestureDetector(
-                onTap: _zoomPic,
-                child: Stack(children: [
-                  ExPic(name: ex.name, size: 56),
-                  Positioned(
-                    right: 2,
-                    bottom: 2,
-                    child: Container(width: 16, height: 16, decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(5)), child: Icon(Icons.open_in_full, size: 9, color: Colors.white)),
-                  ),
-                ]),
-              )),
+              if (ExPic.isPhoto(ex.name))
+                PressFx(child: GestureDetector(
+                  onTap: _zoomPic,
+                  child: Stack(children: [
+                    ExPic(name: ex.name, size: 56),
+                    Positioned(
+                      right: 2,
+                      bottom: 2,
+                      child: Container(width: 16, height: 16, decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(5)), child: Icon(Icons.open_in_full, size: 9, color: Colors.white)),
+                    ),
+                  ]),
+                ))
+              else
+                ExPic(name: ex.name, size: 56),
               SizedBox(width: 12),
             ],
             Expanded(
