@@ -45,8 +45,9 @@ class _RingPainter extends CustomPainter {
 
 /// Small chip for the Log home stat row.
 class StepsChip extends StatelessWidget {
-  StepsChip({super.key, required this.onTap});
+  StepsChip({super.key, required this.onTap, this.short = false});
   final VoidCallback onTap;
+  final bool short;
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -69,7 +70,7 @@ class StepsChip extends StatelessWidget {
                 )
               else
                 Padding(padding: EdgeInsets.only(right: 6), child: Icon(Icons.directions_walk_rounded, size: 15, color: _stepCol)),
-              Text(on ? '${fmtSteps(c.today)} steps' : 'Count steps', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: txt)),
+              Text(on ? (short ? fmtSteps(c.today) : '${fmtSteps(c.today)} steps') : 'Count steps', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: txt)),
             ]),
           ),
         ));

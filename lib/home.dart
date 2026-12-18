@@ -422,7 +422,7 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
     final fresh = data.routines.isEmpty && data.done.isEmpty;
     final hi = SeasonCtl.greeting ?? (fresh ? 'Welcome to SaviorFit 👋' : '${hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening'} 👋');
 
-    final bigStyle = TextStyle(fontFamily: 'Oswald', fontSize: 34, fontWeight: FontWeight.w700, height: 1.05, letterSpacing: .34, color: txt);
+    final bigStyle = TextStyle(fontFamily: 'Oswald', fontSize: 30, fontWeight: FontWeight.w700, height: 1.05, letterSpacing: .3, color: txt);
     TextSpan b(String t) => TextSpan(text: t, style: TextStyle(color: gold));
     late TextSpan big;
     switch (c.kind) {
@@ -545,26 +545,33 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(
-        padding: EdgeInsets.only(top: 8, bottom: 14),
-        child: Text(hi, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: dim)),
+        padding: EdgeInsets.only(top: 8, bottom: 12),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(hi, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: dim)),
+              SizedBox(height: 6),
+              Text.rich(TextSpan(style: bigStyle, children: [big])),
+            ]),
+          ),
+          SizedBox(width: 10),
+          Padding(
+            padding: EdgeInsets.only(bottom: 2, right: 4),
+            child: KeyedSubtree(key: TourCtl.key('challenge'), child: TodayFab(
+              data: data,
+              onTap: () => showToday(context, data: data, uid: widget.uid, onData: widget.onData, onStartRoutine: (r) async => widget.onStartRoutine(r), onGoLog: () {}),
+            )),
+          ),
+        ]),
       ),
-      Text.rich(TextSpan(style: bigStyle, children: [big])),
       Padding(
-        padding: EdgeInsets.only(top: 12, bottom: 16),
+        padding: EdgeInsets.only(bottom: 16),
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(children: [
-            if (!fresh && st.streak >= 2) _chip('🔥 ${st.streak} day streak'),
             if (!fresh) _chip('💪 ${st.week}${data.weekGoal != null ? '/${data.weekGoal}' : ''} this week'),
-            StepsChip(onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => StepsScreen()))),
+            StepsChip(short: true, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => StepsScreen()))),
             if (!fresh && st.prs > 0) _chip('🏆 ${st.prs} PR${st.prs == 1 ? '' : 's'}'),
-            Padding(
-              padding: EdgeInsets.only(right: 8),
-              child: KeyedSubtree(key: TourCtl.key('challenge'), child: TodayFab(
-                data: data,
-                onTap: () => showToday(context, data: data, uid: widget.uid, onData: widget.onData, onStartRoutine: (r) async => widget.onStartRoutine(r), onGoLog: () {}),
-              )),
-            ),
           ]),
         ),
       ),
