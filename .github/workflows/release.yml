@@ -82,7 +82,11 @@ jobs:
             exit 1
           fi
           echo "$KEYSTORE_B64" | base64 -d > android/app/upload.keystore
-          FP=$(keytool -list -v -keystore android/app/upload.keystore -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" 2>/dev/null | grep -m1 "SHA1:" | sed 's/.*SHA1: *//')
+          ls -l android/app/upload.keystore
+          echo "--- keystore contents (aliases and fingerprints only) ---"
+          keytool -list -v -keystore android/app/upload.keystore -storepass "$KEYSTORE_PASSWORD" 2>&1 | grep -E "Alias name|SHA1:|Keystore type|keytool error|password was incorrect|Exception" | head -20 || true
+          echo "--- end ---"
+          FP=$(keytool -list -v -keystore android/app/upload.keystore -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" 2>&1 | grep -m1 "SHA1:" | sed 's/.*SHA1: *//')
           echo "Key SHA-1: $FP"
           case "$FP" in
             09:9E:BC:B5*) echo "::notice::The key matches the Play Store app (09:9E:BC:B5...)." ;;
