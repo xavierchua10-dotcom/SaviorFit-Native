@@ -1,0 +1,149 @@
+name: Build Play Store release (AAB)
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Make Android folder
+        run: |
+          flutter create --platforms=android --org com.saviorfitlogger --project-name saviorfit_native /tmp/scaffold
+          cp -r /tmp/scaffold/android ./android
+      - name: Allow notifications and exact alarms
+        run: |
+          sed -i 's#<application#<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>\n    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>\n    <uses-permission android:name="android.permission.VIBRATE"/>\n    <uses-permission android:name="android.permission.RECORD_AUDIO"/>\n    <queries><intent><action android:name="android.speech.RecognitionService"/></intent></queries>\n    <application#' android/app/src/main/AndroidManifest.xml
+          grep -n "uses-permission" android/app/src/main/AndroidManifest.xml
+      - name: Java desugaring (needed by local notifications)
+        run: |
+          python3 - <<'PY'
+          import re, os
+          for f in ['android/app/build.gradle.kts', 'android/app/build.gradle']:
+              if not os.path.exists(f):
+                  continue
+              s = open(f).read()
+              kts = f.endswith('.kts')
+              if 'oreLibraryDesugaring' not in s:
+                  flag = 'isCoreLibraryDesugaringEnabled = true' if kts else 'coreLibraryDesugaringEnabled true'
+                  s = re.sub(r'compileOptions\s*\{', 'compileOptions {\n        ' + flag, s, count=1)
+                  dep = 'coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")' if kts else "coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'"
+                  s += '\ndependencies {\n    ' + dep + '\n}\n'
+                  open(f, 'w').write(s)
+              print(f); print(s)
+          PY
+      - name: Keep notification code from being stripped (release shrinking breaks scheduled alerts)
+        run: |
+          python3 - <<'PY'
+          import re, os
+          for f in ['android/app/build.gradle.kts', 'android/app/build.gradle']:
+              if not os.path.exists(f):
+                  continue
+              s = open(f).read()
+              kts = f.endswith('.kts')
+              if 'isMinifyEnabled' not in s and 'minifyEnabled' not in s:
+                  flag = 'isMinifyEnabled = false\n            isShrinkResources = false' if kts else 'minifyEnabled false\n            shrinkResources false'
+                  s = re.sub(r'release\s*\{', 'release {\n            ' + flag, s, count=1)
+                  open(f, 'w').write(s)
+              print(f); print(s)
+          PY
+      - name: Add the home screen widget (Kotlin and layout files from android_extra)
+        run: |
+          KT=$(dirname "$(find android/app/src/main -name MainActivity.kt | head -1)")
+          cp android_extra/kotlin/*.kt "$KT/"
+          cp -r android_extra/res/* android/app/src/main/res/
+          python3 - <<'PY'
+          f = 'android/app/src/main/AndroidManifest.xml'
+          s = open(f).read()
+          s = s.replace('<application', '<uses-permission android:name="android.permission.ACTIVITY_RECOGNITION"/>\n    <uses-feature android:name="android.hardware.sensor.stepcounter" android:required="false"/>\n    <application', 1) if 'ACTIVITY_RECOGNITION' not in s else s
+          rcv = '<receiver android:name="com.saviorfitlogger.saviorfit_native.StepAlarmReceiver" android:exported="false"/>\n    <receiver android:name="com.saviorfitlogger.saviorfit_native.NextWorkoutWidget" android:exported="true"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/next_workout_widget_info"/></receiver>\n    </application>'
+          if 'NextWorkoutWidget' not in s:
+              s = s.replace('</application>', rcv, 1)
+              open(f, 'w').write(s)
+          print(s)
+          PY
+      - name: Set the Play Store app id and sign with the PWABuilder key
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::A signing secret is missing. Add KEYSTORE_B64, KEYSTORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD in Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          echo "$KEYSTORE_B64" | base64 -d > android/app/upload.keystore
+          FP=$(keytool -list -v -keystore android/app/upload.keystore -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" 2>/dev/null | grep -m1 "SHA1:" | sed 's/.*SHA1: *//')
+          echo "Key SHA-1: $FP"
+          case "$FP" in
+            09:9E:BC:B5*) echo "::notice::The key matches the Play Store app (09:9E:BC:B5...)." ;;
+            *) echo "::error::This key is NOT the PWABuilder key. Its SHA-1 is $FP but it should start with 09:9E:BC:B5."; exit 1 ;;
+          esac
+          python3 - <<'PY'
+          import re
+          f = 'android/app/build.gradle.kts'
+          s = open(f).read()
+          s = re.sub(r'applicationId\s*=\s*"[^"]*"', 'applicationId = "com.saviorfitlogger.app"', s, count=1)
+          block = """android {
+              signingConfigs {
+                  create("release") {
+                      storeFile = file("upload.keystore")
+                      storePassword = System.getenv("KEYSTORE_PASSWORD")
+                      keyAlias = System.getenv("KEY_ALIAS")
+                      keyPassword = System.getenv("KEY_PASSWORD")
+                  }
+              }
+          """
+          s = s.replace('android {\n', block, 1)
+          s = s.replace('signingConfigs.getByName("debug")', 'signingConfigs.getByName("release")')
+          open(f, 'w').write(s)
+          print(s)
+          PY
+      - name: Raise minSdk for Firebase
+        run: |
+          for f in android/app/build.gradle android/app/build.gradle.kts; do
+            [ -f "$f" ] && sed -i -E 's/minSdk(Version)? *=? *flutter\.minSdkVersion/minSdk = 24/; s/minSdkVersion +flutter\.minSdkVersion/minSdkVersion 24/' "$f" || true
+          done
+          grep -n "minSdk" android/app/build.gradle* || true
+      - name: Turn off Android lint (a plugin's lint crashes the build)
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/nolint.gradle <<'EOF'
+          allprojects {
+            afterEvaluate { p ->
+              if (p.hasProperty('android') && p.name == 'file_picker') {
+                p.android.compileSdkVersion 36
+              }
+            }
+            tasks.configureEach { t ->
+              if (t.name.startsWith('lint')) { t.enabled = false }
+            }
+          }
+          EOF
+      - run: flutter pub get
+      - name: Build the Play Store bundle (.aab)
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set +e
+          flutter build appbundle --release --build-number=$((1000 + ${{ github.run_number }})) 2>&1 | tee build.log
+          rc=${PIPESTATUS[0]}
+          if [ $rc -ne 0 ]; then
+            grep -E "Error|error:|FAILURE|What went wrong|Could not|lib/.*:[0-9]+" build.log | head -40 | while IFS= read -r l; do echo "::error::${l:0:400}"; done
+          fi
+          exit $rc
+      - uses: actions/upload-artifact@v4
+        with:
+          name: saviorfit-play-store-aab
+          path: build/app/outputs/bundle/release/app-release.aab
