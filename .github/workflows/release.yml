@@ -151,3 +151,8 @@ jobs:
         with:
           name: saviorfit-play-store-aab
           path: build/app/outputs/bundle/release/app-release.aab
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: play-${{ github.run_number }}
+          name: Play Store build ${{ github.run_number }}
+          files: build/app/outputs/bundle/release/app-release.aab
