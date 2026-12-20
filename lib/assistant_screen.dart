@@ -355,8 +355,6 @@ class _AssistantScreenState extends State<AssistantScreen> {
     } catch (_) {}
   }
 
-  bool get _hasUserMsg => msgs.any((m) => m.mine);
-
   bool get _open {
     final s = _data.active;
     return s != null && s.exercises.isNotEmpty;
