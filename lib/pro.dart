@@ -114,7 +114,16 @@ class _PricingState extends State<PricingScreen> {
           final ok = res.data is Map && (res.data as Map)['ok'] == true;
           if (ok) {
             confirmed = true;
-            await widget.onReload();
+            // show Pro on this screen at once: it holds its own copy of the account, so patch that copy with what the server just saved
+            final s = (res.data as Map)['subscription'];
+            if (s is Map && mounted) {
+              data = data.copyWith(docPatch: {'subscription': Map<String, dynamic>.from(s)});
+              widget.onData(data);
+              setState(() {});
+            }
+            try {
+              await widget.onReload();
+            } catch (_) {}
             _snack('Welcome to Pro!');
           } else {
             _snack('Purchase done but activation failed. Contact support.');
