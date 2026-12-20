@@ -9,7 +9,6 @@ import 'brief.dart';
 import 'celebrate.dart';
 import 'push.dart';
 import 'session_summary.dart';
-import 'coach.dart';
 import 'coach_ui.dart';
 import 'content.dart';
 import 'pro.dart';
@@ -30,8 +29,9 @@ import 'tips.dart';
 import 'widgets.dart';
 
 class LogScreen extends StatefulWidget {
-  LogScreen({super.key, required this.data, required this.uid, required this.onData, required this.onReload, required this.timer});
+  LogScreen({super.key, required this.data, required this.uid, required this.onData, required this.onReload, required this.timer, required this.onTell});
   final RestTimer timer;
+  final void Function(bool mic) onTell;
   final UserData data;
   final String uid;
   final void Function(UserData) onData;
@@ -575,74 +575,6 @@ class LogScreenState extends State<LogScreen> {
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => CoachPlanScreen(data: data, uid: widget.uid, onData: widget.onData, timer: widget.timer)));
   }
 
-  Future<void> _guideMe(WorkoutSession s) async {
-    if (await _needPro() || !mounted) return;
-    var d = data;
-    if (s.coach == null || coachCurrent(s) == null && !s.exercises.any((e) => e.coach != null)) {
-      setState(() => busy = true);
-      try {
-        final r = await coachAdoptSession(d, repo);
-        if (r != null) {
-          d = r;
-          widget.onData(d);
-        }
-      } catch (_) {
-        _toast('Could not start the Coach. Check your internet.');
-        if (mounted) setState(() => busy = false);
-        return;
-      }
-      if (mounted) setState(() => busy = false);
-    }
-    if (!mounted) return;
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => CoachModeScreen(data: d, uid: widget.uid, onData: widget.onData, timer: widget.timer)));
-  }
-
-  Widget _coachStrip(WorkoutSession s) {
-    final pro = data.isPro;
-    final coached = coachExercises(s);
-    final started = s.coach != null && coached.isNotEmpty;
-    if (started && !pro) return SizedBox.shrink();
-    String text, btn;
-    if (!started) {
-      text = 'Coach: guide me through this';
-      btn = pro ? 'START' : '\u{1F512} PRO';
-    } else {
-      final cur = coachCurrent(s);
-      final added = s.exercises.where((e) => e.coach == null && !e.cardio).length;
-      if (cur != null) {
-        text = 'Coach: Move ${coached.indexOf(cur) + 1} of ${coached.length} \u00b7 ${cur.name}';
-      } else {
-        text = added > 0 ? 'Coach: $added new exercise${added == 1 ? '' : 's'} added' : 'Coach: All moves done';
-      }
-      btn = (cur != null || added > 0) ? 'RESUME' : 'FINISH';
-    }
-    return PressFx(child: GestureDetector(
-      onTap: busy ? null : () => _guideMe(s),
-      child: Container(
-        margin: EdgeInsets.only(top: 16, bottom: 14),
-        padding: EdgeInsets.fromLTRB(12, 10, 10, 10),
-        decoration: BoxDecoration(color: gold.withOpacity(.10), borderRadius: BorderRadius.circular(20)),
-        child: Row(children: [
-          Container(
-            width: 32,
-            height: 32,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(borderRadius: BorderRadius.circular(11), gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFCD35A), Color(0xFFFF9E2C)])),
-            child: Text('\u2726', style: TextStyle(fontSize: 15, color: ink)),
-          ),
-          SizedBox(width: 9),
-          Expanded(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: txt))),
-          SizedBox(width: 10),
-          Container(
-            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(14)),
-            child: Text(btn, style: TextStyle(fontFamily: 'Oswald', fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: .8, color: ink)),
-          ),
-        ]),
-      ),
-    ));
-  }
-
   @override
   Widget build(BuildContext context) {
     final data = widget.data;
@@ -659,7 +591,7 @@ class LogScreenState extends State<LogScreen> {
         onStartTemplate: startTemplate,
         onStartRepeat: startRepeat,
         onStartBlank: menuBuild,
-        onCoach: menuCoach,
+        onTell: widget.onTell,
         onOpenRoutines: openRoutines,
         onOpenTemplates: openTemplates,
       ));
@@ -723,7 +655,6 @@ class LogScreenState extends State<LogScreen> {
             ]),
           );
         }),
-        if (s.exercises.any((e) => !e.cardio)) _coachStrip(s),
         SectionTitle('Exercises', top: 4),
       ]);
       for (final ex in s.exercises) {
@@ -839,7 +770,7 @@ class LogScreenState extends State<LogScreen> {
         onRefresh: widget.onReload,
         child: ListView(
           physics: AlwaysScrollableScrollPhysics(),
-          padding: EdgeInsets.fromLTRB(16, 16, 16, 130),
+          padding: EdgeInsets.fromLTRB(16, 16, 16, (s != null && s.exercises.isNotEmpty) ? 186 : 130),
           children: children,
         ),
       ),

@@ -12,6 +12,7 @@ import 'models.dart';
 import 'repo.dart';
 import 'templates_screen.dart';
 import 'theme.dart';
+import 'tell_bar.dart';
 import 'tour.dart';
 import 'widgets.dart';
 
@@ -90,6 +91,26 @@ class _Cand {
   final String tomorrow;
 }
 
+/// Lets the chat ask the Log screen what is up next and start it.
+class LogHomeCtl {
+  static String nextTitle = '';
+  static VoidCallback? startTop;
+  static Object? _owner;
+  static void set(Object owner, String title, VoidCallback? start) {
+    _owner = owner;
+    nextTitle = title;
+    startTop = start;
+  }
+
+  static void clear(Object owner) {
+    if (_owner == owner) {
+      _owner = null;
+      nextTitle = '';
+      startTop = null;
+    }
+  }
+}
+
 class LogHome extends StatefulWidget {
   LogHome({
     super.key,
@@ -101,7 +122,7 @@ class LogHome extends StatefulWidget {
     required this.onStartTemplate,
     required this.onStartRepeat,
     required this.onStartBlank,
-    required this.onCoach,
+    required this.onTell,
     required this.onOpenRoutines,
     required this.onOpenTemplates,
   });
@@ -113,7 +134,7 @@ class LogHome extends StatefulWidget {
   final void Function(Tpl) onStartTemplate;
   final void Function(WorkoutSession) onStartRepeat;
   final VoidCallback onStartBlank;
-  final VoidCallback onCoach;
+  final void Function(bool mic) onTell;
   final VoidCallback onOpenRoutines;
   final VoidCallback onOpenTemplates;
   @override
@@ -133,6 +154,7 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    LogHomeCtl.clear(this);
     super.dispose();
   }
 
@@ -417,6 +439,19 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
     final cands = _cands();
     final idx = ((pick % cands.length) + cands.length) % cands.length;
     final c = cands[idx];
+    final canStart = c.kind != _Kind.rest && c.kind != _Kind.picker;
+    LogHomeCtl.set(
+        this,
+        !canStart
+            ? ''
+            : switch (c.kind) {
+                _Kind.day => '${c.dayName} day',
+                _Kind.routine => c.routine!.name,
+                _Kind.repeat => 'Last ${c.weekday}',
+                _Kind.tpl => c.tpl!.label,
+                _ => '',
+              },
+        canStart ? () => _start(c) : null);
     final st = _stats();
     final hr = DateTime.now().hour;
     final fresh = data.routines.isEmpty && data.done.isEmpty;
@@ -545,6 +580,10 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(
+        padding: EdgeInsets.only(top: 4, bottom: 8),
+        child: KeyedSubtree(key: TourCtl.key('tellBar'), child: TellBar(text: 'Tell me what you did, or ask me\u2026', onTap: () => widget.onTell(false), onMic: () => widget.onTell(true))),
+      ),
+      Padding(
         padding: EdgeInsets.only(top: 8, bottom: 12),
         child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
           Expanded(
@@ -578,54 +617,22 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
       if (_deloadN() > 0) ...[_deloadCard(_deloadN()), SizedBox(height: 12)],
       hero,
       SizedBox(height: 12),
-      IntrinsicHeight(
-        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Expanded(
-            child: PressFx(child: GestureDetector(
-              onTap: widget.onCoach,
-              child: CustomPaint(
-                painter: DashedBorderPainter(color: gold.withOpacity(.5), radius: 20),
-                child: Container(
-                  constraints: BoxConstraints(minHeight: 96),
-                  padding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(20)),
-                  child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(shape: BoxShape.circle, gradient: SweepGradient(startAngle: 3.49, colors: [Color(0xFFFFD45C), Color(0xFFF2B134), Color(0xFFFF9D2E), Color(0xFFFFD45C)])),
-                      child: Text('✦', style: TextStyle(fontSize: 20, color: Color(0xFF1A1300))),
-                    ),
-                    SizedBox(height: 8),
-                    Text('Coach plan', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                    Text('Tell it how you feel', style: TextStyle(fontSize: 12, color: dim)),
-                  ]),
-                ),
-              ),
-            )),
+      PressFx(child: GestureDetector(
+        onTap: widget.busy ? null : widget.onStartBlank,
+        child: CustomPaint(
+          painter: DashedBorderPainter(color: gold.withOpacity(.8), radius: 20, width: 1.6),
+          child: Container(
+            constraints: BoxConstraints(minHeight: 60),
+            padding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(20)),
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Text('+', style: TextStyle(fontSize: 22, color: gold, height: 1)),
+              SizedBox(width: 10),
+              Text('BUILD WORKOUT', style: TextStyle(fontFamily: 'Oswald', fontSize: 15, fontWeight: FontWeight.w600, letterSpacing: 1.5, height: 1.15)),
+            ]),
           ),
-          SizedBox(width: 10),
-          Expanded(
-            child: PressFx(child: GestureDetector(
-              onTap: widget.busy ? null : widget.onStartBlank,
-              child: CustomPaint(
-               painter: DashedBorderPainter(color: gold.withOpacity(.8), radius: 20, width: 1.6),
-               child: Container(
-                constraints: BoxConstraints(minHeight: 96),
-                padding: EdgeInsets.all(10),
-                decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(20)),
-                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Text('+', style: TextStyle(fontSize: 22, color: gold, height: 1)),
-                  SizedBox(height: 6),
-                  Text('BUILD WORKOUT', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Oswald', fontSize: 15, fontWeight: FontWeight.w600, letterSpacing: 1.5, height: 1.15)),
-                ]),
-              ),
-              ),
-            )),
-          ),
-        ]),
-      ),
+        ),
+      )),
     ]);
   }
 

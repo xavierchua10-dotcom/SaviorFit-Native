@@ -21,7 +21,7 @@ class TourCtl {
 // The tour: five short steps. title -> [keys to try, tab, settings page (null = none)]
 const _where = <String, List<Object?>>{
   'Start here': [['addBtn'], 0, ''],
-  'Ask your coach': [['assistantBtn'], 0, ''],
+  'Ask your coach': [['tellBar', 'tellPill'], 0, ''],
   'Your history': [['tab1'], 1, ''],
   'Your progress': [['tab2'], 2, ''],
   'Your profile': [['tab3'], 3, null],
@@ -29,7 +29,7 @@ const _where = <String, List<Object?>>{
 
 const _tourSteps = <Map<String, String>>[
   {'title': 'Start here', 'text': 'Tap the + button to start a workout. Pick a ready-made template, one of your routines, build your own, or log cardio.'},
-  {'title': 'Ask your coach', 'text': 'Stuck? Tap the chat button and ask anything about the app or your own numbers.'},
+  {'title': 'Ask your coach', 'text': 'Tap this bar, or the mic, to tell me a set, ask about your numbers, or get a plan. During a workout it sits above the tabs.'},
   {'title': 'Your history', 'text': 'Every finished workout lands here, with how long it took. Tap one to see all the details.'},
   {'title': 'Your progress', 'text': 'See which muscles you trained and how your lifts are growing over time.'},
   {'title': 'Your profile', 'text': 'Settings, medals, rest-day games and backups all live here. That is it. Have a great workout!'},

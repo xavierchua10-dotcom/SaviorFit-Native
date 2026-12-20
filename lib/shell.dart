@@ -2,6 +2,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import 'assistant_screen.dart';
+import 'coach.dart';
+import 'tell_bar.dart';
 import 'steps.dart';
 import 'history_screen.dart';
 import 'add_sheet.dart';
@@ -71,6 +73,28 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
     if (page == 2) InsightsCtl.seg.value = 'Body';
     if (page == 3) InsightsCtl.seg.value = 'Strength';
     go(const [0, 1, 2, 2, 3][page.clamp(0, 4).toInt()]);
+  }
+
+  /// Opens the Tell Coach page. [mic] starts listening straight away.
+  void _openCoach(UserData cur, {bool mic = false}) {
+    final latest = data ?? cur;
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => AssistantScreen(data: latest, uid: widget.user.uid, onData: setData, onReload: reload, onGoTab: _goFromAssistant, startMic: mic)));
+  }
+
+  /// Text in the slim bar during a workout: the coach's next move when a plan is running, else the hint.
+  ({String text, bool hot}) _pillText(UserData cur) {
+    const hint = 'Tell me a set, or ask me\u2026';
+    final s = cur.active;
+    if (s == null || coachExercises(s).isEmpty) return (text: hint, hot: false);
+    final c = coachCurrent(s);
+    if (c == null) return (text: 'Coach: all moves done. Finish when ready.', hot: true);
+    final m = c.coach!;
+    final sets = (m['sets'] is num) ? (m['sets'] as num).toInt() : 3;
+    final reps = (m['reps'] is num) ? (m['reps'] as num).toInt() : 0;
+    final kg = (m['kg'] is num) ? (m['kg'] as num).toDouble() : 0.0;
+    final hold = m['hold'] == true;
+    final bits = <String>[if (reps > 0) '$sets \u00d7 $reps${hold ? 's' : ''}', if (kg > 0) '${cur.w(kg)} ${cur.unit}'];
+    return (text: 'Next: ${c.name}${bits.isEmpty ? '' : ' \u00b7 ${bits.join(', ')}'}', hot: true);
   }
 
   void _openAdd(UserData cur) {
@@ -271,7 +295,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                       animation: slide,
                       builder: (context, child) => Transform.translate(offset: Offset(_dx(box.maxWidth), 0), child: child),
                       child: IndexedStack(index: shown, children: [
-                        LogScreen(key: logKey, data: cur, uid: widget.user.uid, onData: setData, onReload: reload, timer: timer),
+                        LogScreen(key: logKey, data: cur, uid: widget.user.uid, onData: setData, onReload: reload, timer: timer, onTell: (mic) => _openCoach(cur, mic: mic)),
                         HistoryScreen(data: cur, uid: widget.user.uid, onReload: reload, onGoLog: () => go(0)),
                         InsightsTab(data: cur, uid: widget.user.uid, onData: setData, onStart: () => go(0), onPro: () => _openPricing(cur)),
                         ProfileScreen(data: cur, uid: widget.user.uid, onData: setData, onReload: reload, onPro: () => _openPricing(cur), onBell: () => showBell(context, data ?? cur, () => _openPricing(data ?? cur))),
@@ -279,7 +303,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                     ),
                   ),
                 ),
-                Positioned.fill(child: RestBubble(timer: timer, topInset: 70 + MediaQuery.of(context).padding.top, bottomInset: 96 + MediaQuery.of(context).padding.bottom)),
+                Positioned.fill(child: RestBubble(timer: timer, topInset: 70 + MediaQuery.of(context).padding.top, bottomInset: 96 + (tab == 0 && cur.active != null && cur.active!.exercises.isNotEmpty ? 56 : 0) + MediaQuery.of(context).padding.bottom)),
                 Positioned(
                   left: 0,
                   right: 0,
@@ -288,7 +312,19 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                    valueListenable: fullPage,
                    builder: (c, full, _) => full ? SizedBox.shrink() : Padding(
                    padding: EdgeInsets.fromLTRB(14, 0, 14, 10 + MediaQuery.of(context).padding.bottom),
-                   child: Container(
+                   child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    if (tab == 0 && cur.active != null && cur.active!.exercises.isNotEmpty)
+                      Padding(
+                        padding: EdgeInsets.only(bottom: 8),
+                        child: Center(
+                          heightFactor: 1,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(maxWidth: 480),
+                            child: KeyedSubtree(key: TourCtl.key('tellPill'), child: TellBar(slim: true, hot: _pillText(cur).hot, text: _pillText(cur).text, onTap: () => _openCoach(cur), onMic: () => _openCoach(cur, mic: true))),
+                          ),
+                        ),
+                      ),
+                    Container(
                     decoration: BoxDecoration(color: Pal.light ? Color(0xFFF3EDDD) : panel2, borderRadius: BorderRadius.circular(28), border: Border.all(color: line, width: .5)),
                     padding: EdgeInsets.all(6),
                     child: Center(
@@ -304,6 +340,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                       ),
                     ),
                   ),
+                   ]),
                   ),
                   ),
                 ),
@@ -331,8 +368,6 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
             StreakPill(weeks: profileStats(cur).streak, onTap: () => go(3)),
             SizedBox(width: 8),
             HeaderBtn(key: TourCtl.key('restBtn'), svg: svgClock, onTap: () => showRestPicker(context, cur.restSeconds, timer)),
-            SizedBox(width: 8),
-            HeaderBtn(key: TourCtl.key('assistantBtn'), svg: svgChat, accent: true, spark: true, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AssistantScreen(data: cur, uid: widget.user.uid, onData: setData, onReload: reload, onGoTab: _goFromAssistant)))),
           ]),
         ]),
       ),
