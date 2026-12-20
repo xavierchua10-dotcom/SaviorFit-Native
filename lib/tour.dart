@@ -4,12 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'content.dart';
-import 'insights_tab.dart';
 import 'theme.dart';
 import 'widgets.dart';
-
-const _tabIcon = {'log': '🏋️', 'history': '📅', 'insight': '📊', 'progress': '📈', 'profile': '👤'};
-const _tabName = {'log': 'LOG', 'history': 'HISTORY', 'insight': 'INSIGHTS', 'progress': 'INSIGHTS', 'profile': 'PROFILE'};
 
 Future<bool> tourSeen() async => (await SharedPreferences.getInstance()).getBool('tour_done_v1') ?? false;
 Future<void> tourMarkSeen() async => (await SharedPreferences.getInstance()).setBool('tour_done_v1', true);
@@ -22,25 +18,22 @@ class TourCtl {
   static void Function(bool open, String? sub)? settings;
 }
 
-// PWA tour step title -> where it points in the native app: [keys to try, tab, settings page ('' = none, null = settings hub)]
+// The tour: five short steps. title -> [keys to try, tab, settings page (null = none)]
 const _where = <String, List<Object?>>{
-  'Pick a template': [['addBtn'], 0, ''],
-  'Add an exercise': [['addEx'], 0, ''],
-  'Plate calculator': [['plates2'], 0, ''],
-  'Rest timer': [['restBtn'], 0, ''],
-  'Today': [['challenge'], 0, ''],
-  'Log Assistant': [['assistantBtn'], 0, ''],
-  'Notifications': [['bellRow'], 3, null],
-  'History': [['tab1'], 1, ''],
-  'Insight': [['tab2'], 2, ''],
-  'Progress': [['tab2'], 2, ''],
-  'Achievements': [['achCard'], 3, null],
-  'Rest Day Mode': [['restDayCard'], 3, null],
-  'Bodyweight & goal': [['bwRow'], 3, 'work'],
-  'Units': [['unitsRow'], 3, 'work'],
-  'Card colour': [['cardColorRow'], 3, 'look'],
-  'Backup & restore': [['backupRow'], 3, 'data'],
+  'Start here': [['addBtn'], 0, ''],
+  'Ask your coach': [['assistantBtn'], 0, ''],
+  'Your history': [['tab1'], 1, ''],
+  'Your progress': [['tab2'], 2, ''],
+  'Your profile': [['tab3'], 3, null],
 };
+
+const _tourSteps = <Map<String, String>>[
+  {'title': 'Start here', 'text': 'Tap the + button to start a workout. Pick a ready-made template, one of your routines, build your own, or log cardio.'},
+  {'title': 'Ask your coach', 'text': 'Stuck? Tap the chat button and ask anything about the app or your own numbers.'},
+  {'title': 'Your history', 'text': 'Every finished workout lands here, with how long it took. Tap one to see all the details.'},
+  {'title': 'Your progress', 'text': 'See which muscles you trained and how your lifts are growing over time.'},
+  {'title': 'Your profile', 'text': 'Settings, medals, rest-day games and backups all live here. That is it. Have a great workout!'},
+];
 
 /// New accounts get a choice first: start the tour or skip it.
 Future<void> offerTour(BuildContext context) async {
@@ -56,21 +49,21 @@ Future<void> offerTour(BuildContext context) async {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Container(width: 58, height: 58, decoration: BoxDecoration(shape: BoxShape.circle, color: gold.withOpacity(.2)), child: Icon(Icons.explore_outlined, color: gold, size: 30)),
           SizedBox(height: 14),
-          Text('Take a quick tour?', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w700, color: txt)),
+          Text('Quick look around?', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w700, color: txt)),
           SizedBox(height: 8),
-          Text('A one-minute walkthrough of Log, History, Insights and Profile. You can replay it any time from Settings \u203a Help & about.', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, height: 1.45, color: dim)),
+          Text('Five quick taps to show you where things are. You can replay it any time from Settings \u203a Help & about.', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, height: 1.45, color: dim)),
           SizedBox(height: 12),
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            for (final t in ['~1 MIN', 'SKIP ANYTIME'])
+            for (final t in ['30 SECONDS', 'SKIP ANYTIME'])
               Container(margin: EdgeInsets.symmetric(horizontal: 4), padding: EdgeInsets.symmetric(horizontal: 10, vertical: 4), decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(99)), child: Text(t, style: TextStyle(fontFamily: 'JBMono', fontSize: 10.5, letterSpacing: 1, color: faint, fontWeight: FontWeight.w700))),
           ]),
           SizedBox(height: 18),
           PressFx(child: GestureDetector(
             onTap: () => Navigator.pop(ctx, true),
-            child: Container(width: double.infinity, padding: EdgeInsets.symmetric(vertical: 14), decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(16)), child: Text('Start tour', textAlign: TextAlign.center, style: TextStyle(color: ink, fontWeight: FontWeight.w800, fontSize: 15))),
+            child: Container(width: double.infinity, padding: EdgeInsets.symmetric(vertical: 14), decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(16)), child: Text('Show me', textAlign: TextAlign.center, style: TextStyle(color: ink, fontWeight: FontWeight.w800, fontSize: 15))),
           )),
           SizedBox(height: 4),
-          PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Skip for now', style: TextStyle(color: dim, fontWeight: FontWeight.w600)))),
+          PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('No thanks', style: TextStyle(color: dim, fontWeight: FontWeight.w600)))),
         ]),
       ),
     ),
@@ -101,17 +94,7 @@ class TourScreen extends StatefulWidget {
 }
 
 class _TourState extends State<TourScreen> {
-  late final steps = [
-    for (final s in Content.list('TOUR_STEPS'))
-      if (_where.containsKey('${s['title']}') && _onScreen('${s['title']}')) s
-  ];
-
-  /// Steps for buttons inside a workout are left out when none is open, so the count does not jump.
-  static bool _onScreen(String title) {
-    if (title != 'Add an exercise' && title != 'Plate calculator') return true;
-    final keys = _where[title]![0] as List;
-    return keys.any((k) => TourCtl.key('$k').currentContext != null);
-  }
+  final steps = _tourSteps;
   int i = 0;
   int total = 0;
   Rect? hole;
@@ -144,8 +127,6 @@ class _TourState extends State<TourScreen> {
       final tab = w[1] as int;
       final sp = w[2] as String?;
       if (mounted) setState(() => ready = false);
-      if (steps[n]['title'] == 'Insight') InsightsCtl.seg.value = 'Body';
-      if (steps[n]['title'] == 'Progress') InsightsCtl.seg.value = 'Strength';
       if (tab == 3) {
         TourCtl.goTab?.call(3);
         await Future.delayed(const Duration(milliseconds: 380));
@@ -221,7 +202,7 @@ class _TourState extends State<TourScreen> {
                   Text('${step['text']}', style: TextStyle(fontSize: 14, height: 1.45, color: dim)),
                   SizedBox(height: 14),
                   Row(children: [
-                    PressFx(child: GestureDetector(onTap: () => Navigator.pop(context), child: Padding(padding: EdgeInsets.symmetric(vertical: 8, horizontal: 2), child: Text('Skip tour', style: TextStyle(color: dim, fontWeight: FontWeight.w600))))),
+                    PressFx(child: GestureDetector(onTap: () => Navigator.pop(context), child: Padding(padding: EdgeInsets.symmetric(vertical: 8, horizontal: 2), child: Text('Skip', style: TextStyle(color: dim, fontWeight: FontWeight.w600))))),
                     Spacer(),
                     if (i > 0)
                       PressFx(child: GestureDetector(onTap: () => _show(i - 1, -1), child: Padding(padding: EdgeInsets.symmetric(vertical: 8, horizontal: 12), child: Text('Back', style: TextStyle(color: txt, fontWeight: FontWeight.w700))))),
@@ -230,7 +211,7 @@ class _TourState extends State<TourScreen> {
                       child: Container(
                         padding: EdgeInsets.symmetric(horizontal: 22, vertical: 10),
                         decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(14)),
-                        child: Text(last ? 'Done' : 'Next', style: TextStyle(color: ink, fontWeight: FontWeight.w800)),
+                        child: Text(last ? 'Got it' : 'Next', style: TextStyle(color: ink, fontWeight: FontWeight.w800)),
                       ),
                     )),
                   ]),
