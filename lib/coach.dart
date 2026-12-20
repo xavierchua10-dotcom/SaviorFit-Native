@@ -1,18 +1,11 @@
-import 'dart:convert';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import 'content.dart';
 import 'ex_lib.dart';
-import 'ex_pic.dart';
 import 'models.dart';
 import 'muscle_volume.dart';
 import 'repo.dart';
-import 'rest_timer.dart';
-import 'theme.dart';
-import 'widgets.dart';
 
 // ------------------------------------------------------------------ rules (copied from the web app's Coach)
 

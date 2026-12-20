@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'assistant_screen.dart';
 import 'achievements.dart';
 import 'brief.dart';
 import 'celebrate.dart';
@@ -19,7 +18,6 @@ import 'login_screen.dart';
 import 'ex_lib.dart';
 import 'ex_pic.dart';
 import 'extras.dart';
-import 'history_screen.dart';
 import 'models.dart';
 import 'repo.dart';
 import 'rest_timer.dart';

@@ -108,21 +108,24 @@ class _PricingState extends State<PricingScreen> {
   Future<void> _onPurchases(List<PurchaseDetails> list) async {
     for (final p in list) {
       if (p.status == PurchaseStatus.purchased || p.status == PurchaseStatus.restored) {
+        var confirmed = false; // only tell Google "done" once our server has the purchase (or knows it is linked elsewhere)
         try {
           final res = await FirebaseFunctions.instance.httpsCallable('verifyPlayPurchase').call({'sku': p.productID, 'purchaseToken': p.verificationData.serverVerificationData});
           final ok = res.data is Map && (res.data as Map)['ok'] == true;
           if (ok) {
+            confirmed = true;
             await widget.onReload();
             _snack('Welcome to Pro!');
           } else {
             _snack('Purchase done but activation failed. Contact support.');
           }
         } on FirebaseFunctionsException catch (e) {
+          if (e.code == 'already-exists') confirmed = true;
           _snack(e.code == 'already-exists' ? 'This Google Play subscription is linked to another SaviorFit account.' : 'Could not verify the purchase. Contact support if you were charged.');
         } catch (_) {
           _snack('Could not verify the purchase. Contact support if you were charged.');
         }
-        if (p.pendingCompletePurchase) await InAppPurchase.instance.completePurchase(p);
+        if (confirmed && p.pendingCompletePurchase) await InAppPurchase.instance.completePurchase(p);
       } else if (p.status == PurchaseStatus.error) {
         _snack('Play purchase failed. Try again.');
       }

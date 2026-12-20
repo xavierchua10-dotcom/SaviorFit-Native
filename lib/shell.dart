@@ -16,7 +16,6 @@ import 'login_screen.dart';
 import 'pro.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'brief.dart';
-import 'season.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'local_notif.dart';
