@@ -1,0 +1,22 @@
+name: Check code for bugs
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter pub get
+      - name: Analyze
+        run: |
+          set +e
+          flutter analyze --no-pub 2>&1 | tee analyze.txt
+          grep -E "^\s*(error|warning) •" analyze.txt | head -60 | while IFS= read -r l; do echo "::warning::${l:0:380}"; done
+          echo "TOTAL: $(grep -cE '^\s*(info|warning|error) •' analyze.txt) issues; errors: $(grep -cE '^\s*error •' analyze.txt); warnings: $(grep -cE '^\s*warning •' analyze.txt)"
+          echo "::notice::$(tail -1 analyze.txt)"
+          exit 0
