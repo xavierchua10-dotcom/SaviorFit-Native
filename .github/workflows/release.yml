@@ -51,7 +51,7 @@ jobs:
               s = open(f).read()
               kts = f.endswith('.kts')
               if 'isMinifyEnabled' not in s and 'minifyEnabled' not in s:
-                  flag = 'isMinifyEnabled = false\n            isShrinkResources = false' if kts else 'minifyEnabled false\n            shrinkResources false'
+                  flag = 'isMinifyEnabled = true\n            isShrinkResources = false\n            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")' if kts else 'minifyEnabled false\n            shrinkResources false'
                   s = re.sub(r'release\s*\{', 'release {\n            ' + flag, s, count=1)
                   open(f, 'w').write(s)
               print(f); print(s)
@@ -113,6 +113,20 @@ jobs:
           open(f, 'w').write(s)
           print(s)
           PY
+      - name: Write the shrinking keep rules
+        run: |
+          cat > android/app/proguard-rules.pro <<'EOF'
+          -keepattributes Signature,*Annotation*,InnerClasses,EnclosingMethod
+          -keep class com.dexterous.flutterlocalnotifications.** { *; }
+          -keep class * extends com.google.gson.reflect.TypeToken
+          -keep class com.google.gson.** { *; }
+          -keep class com.saviorfitlogger.saviorfit_native.** { *; }
+          -keep class com.saviorfitlogger.app.** { *; }
+          -keep class io.flutter.plugins.** { *; }
+          -dontwarn com.google.android.play.core.**
+          -dontwarn com.google.errorprone.annotations.**
+          -dontwarn javax.annotation.**
+          EOF
       - name: Raise minSdk for Firebase
         run: |
           for f in android/app/build.gradle android/app/build.gradle.kts; do
