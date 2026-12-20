@@ -123,6 +123,9 @@ jobs:
           -keep class com.saviorfitlogger.saviorfit_native.** { *; }
           -keep class com.saviorfitlogger.app.** { *; }
           -keep class io.flutter.plugins.** { *; }
+          -keep class * implements com.google.firebase.components.ComponentRegistrar { <init>(); }
+          -keep class * implements com.google.firebase.components.ComponentRegistrar
+          -keep class com.google.firebase.**.*KtxRegistrar { *; }
           -dontwarn com.google.android.play.core.**
           -dontwarn com.google.errorprone.annotations.**
           -dontwarn javax.annotation.**
