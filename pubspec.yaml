@@ -1,5 +1,5 @@
 name: saviorfit_native
-description: SaviorFit native trial
+description: SaviorFit Logger
 publish_to: "none"
 version: 0.7.0+7
 environment:
