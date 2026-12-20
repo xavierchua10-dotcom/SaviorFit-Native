@@ -270,9 +270,19 @@ class SessionTile extends StatelessWidget {
                 Text(s.title.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: _oswald, fontSize: 15, fontWeight: FontWeight.w600, letterSpacing: .3)),
                 SizedBox(height: 2),
                 Text('${fmtDate(s.when)} · ${_time(s.when)}', style: TextStyle(fontFamily: 'JBMono', fontSize: 11, color: dim)),
-                if (muscles.isNotEmpty) ...[
+                if (muscles.isNotEmpty || s.duration != null) ...[
                   SizedBox(height: 8),
-                  Wrap(spacing: 6, runSpacing: 4, children: [
+                  Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                    if (s.duration != null)
+                      Container(
+                        padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(color: gold.withOpacity(.14), borderRadius: BorderRadius.circular(99)),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(Icons.schedule, size: 13, color: gold),
+                          SizedBox(width: 4),
+                          Text(fmtDur(s.duration!), style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: gold, height: 1)),
+                        ]),
+                      ),
                     for (final m in muscles.take(3))
                       Container(
                         padding: EdgeInsets.symmetric(horizontal: 7, vertical: 3),
@@ -306,6 +316,15 @@ class SessionTile extends StatelessWidget {
 
 class SessionDetail extends StatelessWidget {
   SessionDetail({super.key, required this.data, required this.s, required this.uid, required this.onReload, required this.onGoLog});
+  Widget _stat(String label, String value, Color color, {bool border = false}) => Container(
+        padding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: border ? Border.all(color: gold, width: 1.5) : null),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label, style: TextStyle(fontSize: 10, letterSpacing: 1, color: dim, fontWeight: FontWeight.w600)),
+          SizedBox(height: 4),
+          FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(value, style: TextStyle(fontFamily: 'JBMono', fontSize: 17, fontWeight: FontWeight.w700, color: color))),
+        ]),
+      );
   final String uid;
   final Future<void> Function() onReload;
   final VoidCallback onGoLog;
@@ -324,7 +343,31 @@ class SessionDetail extends StatelessWidget {
         ],
       ),
       body: ListView(padding: EdgeInsets.fromLTRB(14, 4, 14, 40), children: [
-        Text('${fmtDate(s.when)} · ${s.setCount} sets · ${data.vol(s.volumeKg)} ${data.unit.toUpperCase()}', style: TextStyle(color: dim, fontSize: 12)),
+        if (s.duration == null)
+          Text('${fmtDate(s.when)} · ${s.setCount} sets · ${data.vol(s.volumeKg)} ${data.unit.toUpperCase()}', style: TextStyle(color: dim, fontSize: 12))
+        else ...[
+          Text(fmtDate(s.when), style: TextStyle(color: dim, fontSize: 13)),
+          SizedBox(height: 10),
+          Row(children: [
+            Expanded(flex: 13, child: _stat('DURATION', fmtClock(s.duration!), gold, border: true)),
+            SizedBox(width: 8),
+            Expanded(flex: 11, child: _stat('VOLUME', '${data.vol(s.volumeKg)} ${data.unit}', txt)),
+            SizedBox(width: 8),
+            Expanded(flex: 8, child: _stat('SETS', '${s.setCount}', txt)),
+          ]),
+          SizedBox(height: 8),
+          Container(
+            padding: EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16)),
+            child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              Text('Started', style: TextStyle(fontSize: 12.5, color: dim)),
+              Text(SessionTile._time(s.started), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+              Text('→', style: TextStyle(fontSize: 13, color: dim)),
+              Text('Finished', style: TextStyle(fontSize: 12.5, color: dim)),
+              Text(SessionTile._time(s.when), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+            ]),
+          ),
+        ],
         SizedBox(height: 12),
         for (final e in s.exercises)
           Container(

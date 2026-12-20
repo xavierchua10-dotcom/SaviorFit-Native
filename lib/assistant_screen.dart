@@ -481,7 +481,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
       final nm = lib.isEmpty ? name.trim() : lib.first.name;
       final mu = lib.isEmpty ? '' : lib.first.muscle;
       ex = Exercise(id: exId, name: nm, muscle: mu, target: null, sets: []);
-      sess = WorkoutSession(id: s.id, name: s.name, when: s.when, active: s.active, coach: s.coach, exercises: [...s.exercises, ex]);
+      sess = WorkoutSession(id: s.id, name: s.name, when: s.when, started: s.started, active: s.active, coach: s.coach, exercises: [...s.exercises, ex]);
       added = true;
       _bg(() => repo.addExercise(s.id, exId, nm, mu));
     }
@@ -495,7 +495,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
       final id = newId();
       ids.add(id);
       cur = _copy(cur, [...cur.sets, SetEntry(roundNice(st.kg), st.reps, id, pr != null, pr, null, DateTime.now())]);
-      sess = WorkoutSession(id: sess.id, name: sess.name, when: sess.when, active: sess.active, coach: sess.coach, exercises: [for (final e in sess.exercises) e.id == exId ? cur : e]);
+      sess = WorkoutSession(id: sess.id, name: sess.name, when: sess.when, started: sess.started, active: sess.active, coach: sess.coach, exercises: [for (final e in sess.exercises) e.id == exId ? cur : e]);
       lines.add('${_data.w(st.kg)} ${_data.unit} × ${st.reps}${pr != null ? ' — new PR!' : ''}');
       final stc = st;
       final pid = id;
@@ -520,7 +520,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
           _bg(() => repo.deleteSet(sid, exId, id));
         }
       }
-      _put(WorkoutSession(id: now.id, name: now.name, when: now.when, active: now.active, coach: now.coach, exercises: list));
+      _put(WorkoutSession(id: now.id, name: now.name, when: now.when, started: now.started, active: now.active, coach: now.coach, exercises: list));
     }
 
     return (text: 'Logged $exName:\n${lines.join('\n')}', undo: undo);

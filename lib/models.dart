@@ -9,6 +9,15 @@ const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 
 String fmtDate(DateTime? d) => d == null ? '' : '${d.day} ${_months[d.month - 1]} ${d.year}';
 const _dowShort = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 String fmtDay(DateTime? d) => d == null ? '' : '${_dowShort[d.weekday - 1]} ${_months[d.month - 1]} ${d.day}';
+String fmtDur(Duration d) {
+  final m = (d.inSeconds / 60).round();
+  return m >= 60 ? '${m ~/ 60} h ${(m % 60).toString().padLeft(2, '0')} min' : '$m min';
+}
+String fmtClock(Duration d) {
+  final h = d.inHours, m = d.inMinutes % 60, s = d.inSeconds % 60;
+  final mm = m.toString().padLeft(2, '0'), ss = s.toString().padLeft(2, '0');
+  return h > 0 ? '$h:$mm:$ss' : '$mm:$ss';
+}
 String monthLabel(DateTime d) => '${_months[d.month - 1]} ${d.year}';
 
 class SetEntry {
@@ -97,7 +106,16 @@ class Exercise {
 }
 
 class WorkoutSession {
-  WorkoutSession({required this.id, required this.name, required this.when, required this.active, required this.exercises, this.coach});
+  WorkoutSession({required this.id, required this.name, required this.when, required this.active, required this.exercises, this.coach, this.started});
+  final DateTime? started; // when the workout was started (the 'date' field the web app saves)
+  /// How long the workout took: finish time minus start time. Null when unknown or not believable (over 6 hours, or under 1 minute).
+  Duration? get duration {
+    final a = started, b = when;
+    if (a == null || b == null || active) return null;
+    final d = b.difference(a);
+    if (d.inSeconds < 60 || d.inHours >= 6) return null;
+    return d;
+  }
   final Map<String, dynamic>? coach;
   final String id;
   final String name;
@@ -118,6 +136,7 @@ class WorkoutSession {
       when: DateTime.tryParse('${m['finishedAt'] ?? m['date'] ?? ''}')?.toLocal(),
       active: m['status'] == 'active',
       exercises: [for (final e in exs) if (e is Map) Exercise.fromMap(e)],
+      started: m['finishedAt'] == null ? null : DateTime.tryParse('${m['date'] ?? ''}')?.toLocal(),
       coach: m['coach'] is Map ? Map<String, dynamic>.from((m['coach'] as Map).map((k, v) => MapEntry('$k', v))) : null,
     );
   }

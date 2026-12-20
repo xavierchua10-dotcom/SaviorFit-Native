@@ -298,6 +298,7 @@ class LogScreenState extends State<LogScreen> {
       id: s.id,
       name: s.name,
       when: s.when,
+      started: s.started,
       active: s.active,
       coach: s.coach,
       exercises: [for (final e in s.exercises) e.id == ex.id ? (warm ? _copyEx(e, warmups: [...e.warmups, entry]) : _copyEx(e, sets: [...e.sets, entry])) : e],
@@ -416,6 +417,7 @@ class LogScreenState extends State<LogScreen> {
       id: s.id,
       name: s.name,
       when: s.when,
+      started: s.started,
       active: s.active,
       coach: s.coach,
       exercises: [...s.exercises, for (int i = 0; i < picks.length; i++) Exercise(id: ids[i], name: picks[i].name, muscle: picks[i].muscle, target: null, sets: [], cardio: picks[i].cardio)],
@@ -471,7 +473,7 @@ class LogScreenState extends State<LogScreen> {
       _toast('Log at least one set before finishing.');
       return;
     }
-    final fin = WorkoutSession(id: s.id, name: s.name, when: DateTime.now(), active: false, coach: s.coach, exercises: kept);
+    final fin = WorkoutSession(id: s.id, name: s.name, when: DateTime.now(), started: s.started ?? s.when, active: false, coach: s.coach, exercises: kept);
     final tiersBefore = Celebrate.tiers(widget.data);
     final snapshot = widget.data.withSession(fin);
     final won = Celebrate.unlocks(snapshot, tiersBefore);
