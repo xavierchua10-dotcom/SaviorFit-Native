@@ -106,6 +106,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
   }
 
   Future<void> _firstRun() async {
+    if (widget.user.isAnonymous) await ensureUserDoc(widget.user);
     await reload();
     if (!mounted) return;
     final d0 = data;

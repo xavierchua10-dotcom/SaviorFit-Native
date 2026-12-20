@@ -14,6 +14,11 @@ Future<void> ensureUserDoc(User u) async {
     final snap = await ref.get();
     if (snap.exists) return;
     final now = DateTime.now().millisecondsSinceEpoch;
+    if (u.isAnonymous) {
+      // Guests have no email, so they only get a plain doc to save workouts in (no Pro or trial fields).
+      await ref.set({'createdAt': now, 'updatedAt': now}, SetOptions(merge: true));
+      return;
+    }
     final isDev = (u.email ?? '').trim().toLowerCase() == devEmail;
     await ref.set({
       'email': u.email ?? '',
@@ -151,7 +156,8 @@ class _LoginScreenState extends State<LoginScreen> {
       });
 
   Future<void> _guest() => _run(() async {
-        await FirebaseAuth.instance.signInAnonymously();
+        final cred = await FirebaseAuth.instance.signInAnonymously();
+        if (cred.user != null) await ensureUserDoc(cred.user!);
       });
 
   InputDecoration _dec(String hint) => InputDecoration(
