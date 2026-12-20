@@ -46,10 +46,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder<Set<String>>(valueListenable: hiddenSessions, builder: (context, hidden, _) => _page(context, hidden));
+
+  Widget _page(BuildContext context, Set<String> hidden) {
     final data = widget.data;
     final q = query.trim().toLowerCase();
-    final all = data.done;
+    final all = data.done.where((s) => !hidden.contains(s.id)).toList();
     bool inRange(WorkoutSession s) {
       final r = range;
       if (r == null || s.when == null) return true;

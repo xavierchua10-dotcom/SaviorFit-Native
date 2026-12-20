@@ -13,6 +13,14 @@ import 'widgets.dart';
 
 const _red = Color(0xFFE5686B);
 
+/// Workouts being deleted right now. History hides them at once, before the server has answered.
+final ValueNotifier<Set<String>> hiddenSessions = ValueNotifier<Set<String>>(<String>{});
+void _hide(String id, bool on) {
+  final n = {...hiddenSessions.value};
+  on ? n.add(id) : n.remove(id);
+  hiddenSessions.value = n;
+}
+
 void _say(BuildContext c, String m) {
   ScaffoldMessenger.of(c).hideCurrentSnackBar();
   ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(m)));
@@ -132,15 +140,25 @@ Future<void> showSessionMenu(
         ),
       );
       if (yes != true || !context.mounted) return;
+      // Gone from the screen right away. The save and the reload carry on behind it, and it comes back only if the save fails.
+      final messenger = ScaffoldMessenger.of(context);
+      void say(String m) {
+        messenger.hideCurrentSnackBar();
+        messenger.showSnackBar(SnackBar(content: Text(m)));
+      }
+      _hide(s.id, true);
+      if (popAfter) Navigator.of(context).pop();
       try {
         await repo.deleteSession(s.id);
         Brief.log('Deleted session "${s.title}"', 'History');
         await onReload();
-        if (popAfter && context.mounted) Navigator.of(context).pop();
+        _hide(s.id, false);
       } on SaveException catch (e) {
-        if (context.mounted) _say(context, e.message);
+        _hide(s.id, false);
+        say(e.message);
       } catch (_) {
-        if (context.mounted) _say(context, 'Could not delete. Check your internet.');
+        _hide(s.id, false);
+        say('Could not delete. Check your internet.');
       }
       break;
   }
