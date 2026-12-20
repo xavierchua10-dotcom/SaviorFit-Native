@@ -1,3 +1,31 @@
+  /// How long the workout took. Uses the first and last logged set times when it can, so a workout opened long
+  /// before the first set (or finished long after the last) does not look hours long. Null when unknown or not believable.
+  Duration? get duration {
+    final a = started, b = when;
+    if (a == null || b == null || active) return null;
+    DateTime? first, last;
+    for (final e in exercises) {
+      for (final st in e.sets) {
+        final t = st.ts;
+        if (t == null) continue;
+        if (first == null || t.isBefore(first)) first = t;
+        if (last == null || t.isAfter(last)) last = t;
+      }
+    }
+    var from = a, to = b;
+    if (first != null && last != null) {
+      final f = first.subtract(Duration(minutes: 1));
+      if (f.isAfter(from)) from = f;
+      // Cardio has no set times, so the end is only tightened when there is none.
+      if (!exercises.any((e) => e.cardioCount > 0)) {
+        final l = last.add(Duration(minutes: 1));
+        if (l.isBefore(to)) to = l;
+      }
+    }
+    final d = to.difference(from);
+    if (d.inSeconds < 60 || d.inHours >= 6) return null;
+    return d;
+  }
 import 'ex_lib.dart';
 import 'repo.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
