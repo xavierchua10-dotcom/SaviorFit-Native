@@ -911,6 +911,22 @@ class _ExerciseCardState extends State<ExerciseCard> {
   late final TextEditingController wCtl = TextEditingController(text: widget.prefill == null ? '' : _fmt(widget.prefill!.kg));
   late final TextEditingController rCtl = TextEditingController(text: widget.prefill == null ? '' : '${widget.prefill!.reps}');
   bool warm = false;
+  // "set added" feedback: green check, a +1 SET that floats up, and a flash on the new row
+  int _pop = 0;
+  int _freshN = 0;
+  bool _popOn = false;
+  Timer? _popTimer;
+  void _firePop(int setNo) {
+    setState(() {
+      _pop++;
+      _freshN = setNo;
+      _popOn = true;
+    });
+    _popTimer?.cancel();
+    _popTimer = Timer(Duration(milliseconds: 1000), () {
+      if (mounted) setState(() => _popOn = false);
+    });
+  }
   final cMin = TextEditingController();
   final cSec = TextEditingController();
   final cDist = TextEditingController();
@@ -927,6 +943,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
 
   @override
   void dispose() {
+    _popTimer?.cancel();
     _tick?.cancel();
     PlateBus.pick.removeListener(_plate);
     wCtl.dispose();
@@ -1462,7 +1479,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
       padding: EdgeInsets.fromLTRB(14, 0, 14, 14),
       child: Column(children: [
         for (final w in ex.warmups) _setRow(w, 'W', true, null),
-        for (int i = 0; i < ex.sets.length; i++) _setRow(ex.sets[i], '${i + 1}', false, i < widget.prevSets.length ? widget.prevSets[i] : null),
+        for (int i = 0; i < ex.sets.length; i++) FreshFlash(fresh: _popOn && i + 1 == _freshN, child: _setRow(ex.sets[i], '${i + 1}', false, i < widget.prevSets.length ? widget.prevSets[i] : null)),
         SizedBox(height: 10),
         if (!adding)
           Row(children: [
@@ -1507,22 +1524,62 @@ class _ExerciseCardState extends State<ExerciseCard> {
                 SizedBox(width: 8),
                 Expanded(child: _field(rCtl, 'reps')),
                 SizedBox(width: 8),
-                PressFx(child: GestureDetector(
-                  onTap: widget.busy ? null : () async {
-                    final w = warm;
-                    final p = _parse(wCtl.text, rCtl.text);
-                    if (p == null) return;
-                    final ok = await widget.onAddSet(p.$1, p.$2, w);
-                    if (ok && mounted && w) setState(() => adding = false);
-                  },
-                  child: Container(
-                    width: 42,
-                    height: 42,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(color: Color(0xFF5AB7E8), borderRadius: BorderRadius.circular(12)),
-                    child: Icon(Icons.check, color: Color(0xFF06131C), size: 22),
-                  ),
-                )),
+                SizedBox(
+                  width: 42,
+                  height: 42,
+                  child: Stack(clipBehavior: Clip.none, children: [
+                    PressFx(child: GestureDetector(
+                      onTap: widget.busy ? null : () async {
+                        final w = warm;
+                        final p = _parse(wCtl.text, rCtl.text);
+                        if (p == null) return;
+                        final setNo = ex.sets.length + 1;
+                        final added = await widget.onAddSet(p.$1, p.$2, w);
+                        if (added && mounted && w) setState(() => adding = false);
+                        if (added && mounted && !w) _firePop(setNo);
+                      },
+                      child: AnimatedContainer(
+                        duration: Duration(milliseconds: 160),
+                        width: 42,
+                        height: 42,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(color: _popOn ? Color(0xFF5FB86A) : Color(0xFF5AB7E8), borderRadius: BorderRadius.circular(12)),
+                        child: TweenAnimationBuilder<double>(
+                          key: ValueKey('tick$_pop'),
+                          tween: Tween(begin: _pop == 0 ? 1.0 : 1.35, end: 1.0),
+                          duration: Duration(milliseconds: 380),
+                          curve: Curves.easeOut,
+                          builder: (_, v, c) => Transform.scale(scale: v, child: c),
+                          child: Icon(Icons.check, color: Color(0xFF06131C), size: 22),
+                        ),
+                      ),
+                    )),
+                    if (_popOn && !MediaQuery.of(context).disableAnimations)
+                      Positioned(
+                        left: -30,
+                        right: -30,
+                        top: -6,
+                        child: IgnorePointer(
+                          child: TweenAnimationBuilder<double>(
+                            key: ValueKey('pop$_pop'),
+                            tween: Tween(begin: 0.0, end: 1.0),
+                            duration: Duration(milliseconds: 950),
+                            curve: Curves.easeOut,
+                            builder: (_, t, __) => Opacity(
+                              opacity: (1 - t).clamp(0.0, 1.0),
+                              child: Transform.translate(
+                                offset: Offset(0, -58 * t),
+                                child: Transform.scale(
+                                  scale: .85 + .35 * t,
+                                  child: Text('+1 SET', textAlign: TextAlign.center, softWrap: false, style: TextStyle(fontFamily: 'Oswald', fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: .5, color: gold, shadows: [Shadow(color: Colors.black54, blurRadius: 8, offset: Offset(0, 2))])),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ]),
+                ),
                 SizedBox(width: 6),
                 PressFx(child: GestureDetector(
                   onTap: () => setState(() => adding = false),
@@ -1989,4 +2046,46 @@ CardioEntry? _lastCardio(UserData d, Exercise ex) {
     }
   }
   return best;
+}
+
+
+/// A just-logged set slides down into place with a short gold flash. Other rows are untouched.
+class FreshFlash extends StatefulWidget {
+  const FreshFlash({super.key, required this.fresh, required this.child});
+  final bool fresh;
+  final Widget child;
+  @override
+  State<FreshFlash> createState() => _FreshFlashState();
+}
+
+class _FreshFlashState extends State<FreshFlash> with SingleTickerProviderStateMixin {
+  late final AnimationController _c;
+
+  @override
+  void initState() {
+    super.initState();
+    _c = AnimationController(vsync: this, duration: Duration(milliseconds: 700), value: widget.fresh ? 0.0 : 1.0);
+    if (widget.fresh) _c.forward();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _c,
+      child: widget.child,
+      builder: (_, child) {
+        final t = Curves.easeOut.transform(_c.value);
+        return Transform.translate(
+          offset: Offset(0, -14 * (1 - t)),
+          child: DecoratedBox(decoration: BoxDecoration(color: gold.withValues(alpha: .35 * (1 - t)), borderRadius: BorderRadius.circular(8)), child: child),
+        );
+      },
+    );
+  }
 }
