@@ -744,7 +744,7 @@ class LogScreenState extends State<LogScreen> {
           child: Row(children: [
             _ElapsedText(start: started),
             Text('  \u00b7  ${fmtDay(s.when)}  \u00b7  ${s.exercises.length} ex  \u00b7  '),
-            AnimatedScale(scale: _flash ? 1.28 : 1, duration: Duration(milliseconds: 180), curve: Curves.easeOut, child: Text('${s.setCount} sets')),
+            AnimatedScale(scale: _flash ? 1.28 : 1, duration: Duration(milliseconds: 180), curve: Curves.easeOut, child: Text(s.setCount == 1 ? '1 set' : '${s.setCount} sets')),
           ]),
         ),
         SizedBox(height: hasEx ? 10 : 18),
@@ -1573,14 +1573,14 @@ class _ExerciseCardState extends State<ExerciseCard> {
                         width: 42,
                         height: 42,
                         alignment: Alignment.center,
-                        decoration: BoxDecoration(color: _popOn ? Color(0xFF5FB86A) : Color(0xFF5AB7E8), borderRadius: BorderRadius.circular(12)),
+                        decoration: BoxDecoration(color: _popOn ? Color(0xFF5FB86A) : gold, borderRadius: BorderRadius.circular(12)),
                         child: TweenAnimationBuilder<double>(
                           key: ValueKey('tick$_pop'),
                           tween: Tween(begin: _pop == 0 ? 1.0 : 1.35, end: 1.0),
                           duration: Duration(milliseconds: 380),
                           curve: Curves.easeOut,
                           builder: (_, v, c) => Transform.scale(scale: v, child: c),
-                          child: Icon(Icons.check, color: Color(0xFF06131C), size: 22),
+                          child: Icon(Icons.check, color: Color(0xFF1C1500), size: 22),
                         ),
                       ),
                     )),
@@ -2011,8 +2011,8 @@ const cardColorOptions = <String, int?>{
 };
 
 Color? cardColorOf(UserData d) {
-  final k = (d.rawSettings['cardColor'] ?? 'teal').toString();
-  final v = cardColorOptions.containsKey(k) ? cardColorOptions[k] : cardColorOptions['teal'];
+  final k = (d.rawSettings['cardColor'] ?? 'gold').toString();
+  final v = cardColorOptions.containsKey(k) ? cardColorOptions[k] : cardColorOptions['gold'];
   return v == null ? null : Color(v);
 }
 

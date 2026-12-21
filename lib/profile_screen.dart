@@ -150,7 +150,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _pickCardColor() async {
-    final cur = (data.rawSettings['cardColor'] ?? 'teal').toString();
+    final cur = (data.rawSettings['cardColor'] ?? 'gold').toString();
     final v = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: panel,
@@ -493,7 +493,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             builder: (context, m, _) => Seg(options: ['Off', 'Auto', 'On'], selected: m == 'off' ? 0 : (m == 'on' ? 2 : 1), onChanged: (i) => SeasonCtl.set(i == 0 ? 'off' : (i == 2 ? 'on' : 'auto'))),
           ),
         ),
-        SettingsRow(key: TourCtl.key('cardColorRow'), label: 'Card colour', sub: 'Top colour of exercise cards', trailing: SrAction(((data.rawSettings['cardColor'] ?? 'teal').toString()), onTap: _pickCardColor)),
+        SettingsRow(key: TourCtl.key('cardColorRow'), label: 'Card colour', sub: 'Top colour of exercise cards', trailing: SrAction(((data.rawSettings['cardColor'] ?? 'gold').toString()), onTap: _pickCardColor)),
       ]), ];
       case 'rout':
         return [SectionTitle('Routines', top: 14), SettingsGroup(rows: [

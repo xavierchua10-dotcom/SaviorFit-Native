@@ -81,14 +81,13 @@ class _NameWorkoutScreenState extends State<NameWorkoutScreen> {
                       onTap: () => ctl.value = TextEditingValue(text: n.toUpperCase(), selection: TextSelection.collapsed(offset: n.length)),
                       child: Container(
                         height: 38,
-                        alignment: Alignment.center,
                         padding: EdgeInsets.symmetric(horizontal: 15),
                         decoration: BoxDecoration(
                           color: ctl.text.trim().toLowerCase() == n.toLowerCase() ? gold.withOpacity(.2) : panel2,
                           borderRadius: BorderRadius.circular(19),
                           border: Border.all(color: ctl.text.trim().toLowerCase() == n.toLowerCase() ? gold : line),
                         ),
-                        child: Text(n, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: ctl.text.trim().toLowerCase() == n.toLowerCase() ? gold : txt)),
+                        child: Center(widthFactor: 1, child: Text(n, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: ctl.text.trim().toLowerCase() == n.toLowerCase() ? gold : txt))),
                       ),
                     )),
                 ]),

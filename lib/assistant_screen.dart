@@ -1219,7 +1219,7 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
 
   // ---------- look ----------
 
-  Color get _pageBg => Pal.light ? bg : _darkBg;
+  Color get _pageBg => bg;
 
   Color get _botBg => Pal.light ? panel : Color(0xFF262A36);
 

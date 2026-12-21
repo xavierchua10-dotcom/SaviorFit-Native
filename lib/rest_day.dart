@@ -278,7 +278,7 @@ class _RestDayState extends State<RestDayScreen> {
                 borderRadius: BorderRadius.circular(4),
                 child: Stack(children: [
                   Container(height: 8, color: panel3),
-                  FractionallySizedBox(widthFactor: r.pct, child: Container(height: 8, color: r.days == 0 ? Color(0xFF4ADE80) : gold)),
+                  FractionallySizedBox(widthFactor: r.pct, child: Container(height: 8, color: r.days == 0 ? gold : gold.withOpacity(.65))),
                 ]),
               ),
             ),
@@ -287,7 +287,7 @@ class _RestDayState extends State<RestDayScreen> {
               child: Text(
                 r.days == 0 ? 'READY' : (r.hrs < 24 ? '${r.hrs} ${r.hrs == 1 ? 'HR' : 'HRS'}' : '${r.days} ${r.days == 1 ? 'DAY' : 'DAYS'}'),
                 textAlign: TextAlign.right,
-                style: TextStyle(fontFamily: 'JBMono', fontSize: 11, fontWeight: FontWeight.w700, color: r.days == 0 ? Color(0xFF4ADE80) : gold),
+                style: TextStyle(fontFamily: 'JBMono', fontSize: 11, fontWeight: FontWeight.w700, color: r.days == 0 ? txt : gold),
               ),
             ),
           ]),
@@ -310,7 +310,7 @@ class _RestDayState extends State<RestDayScreen> {
       ),
       PressFx(child: GestureDetector(
         onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => StretchRunner(steps: r.steps))),
-        child: Container(padding: EdgeInsets.symmetric(horizontal: 20, vertical: 10), decoration: BoxDecoration(color: Color(0xFF5EEAD4), borderRadius: BorderRadius.circular(14)), child: Text('Start', style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF06231F)))),
+        child: Container(padding: EdgeInsets.symmetric(horizontal: 20, vertical: 10), decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(14)), child: Text('Start', style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF1C1500)))),
       )),
     ]));
   }
@@ -328,8 +328,8 @@ class _RestDayState extends State<RestDayScreen> {
                   width: 22,
                   height: 22,
                   alignment: Alignment.center,
-                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(7), color: checked.contains(i) ? Color(0xFF5EEAD4) : Colors.transparent, border: Border.all(color: checked.contains(i) ? Color(0xFF5EEAD4) : line, width: 1.5)),
-                  child: checked.contains(i) ? Icon(Icons.check, size: 15, color: Color(0xFF06231F)) : null,
+                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(7), color: checked.contains(i) ? gold : Colors.transparent, border: Border.all(color: checked.contains(i) ? gold : line, width: 1.5)),
+                  child: checked.contains(i) ? Icon(Icons.check, size: 15, color: Color(0xFF1C1500)) : null,
                 ),
                 SizedBox(width: 12),
                 Expanded(child: Text(_restList[i], style: TextStyle(fontSize: 14, color: checked.contains(i) ? dim : txt, decoration: checked.contains(i) ? TextDecoration.lineThrough : null))),
@@ -445,7 +445,7 @@ class _TipState extends State<TipScreen> {
       backgroundColor: bg,
       appBar: AppBar(backgroundColor: bg, elevation: 0, leading: PressFx(child: IconButton(icon: Icon(Icons.arrow_back, color: txt), onPressed: () => Navigator.pop(context))), title: Text('Rest Day Tip', style: TextStyle(fontFamily: 'Oswald', fontWeight: FontWeight.w600, color: txt))),
       body: ListView(padding: EdgeInsets.fromLTRB(20, 8, 20, 20), children: [
-        Text('${t['tag']} · 1 MIN READ', style: TextStyle(fontFamily: 'JBMono', fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.2, color: Color(0xFF5EEAD4))),
+        Text('${t['tag']} · 1 MIN READ', style: TextStyle(fontFamily: 'JBMono', fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.2, color: gold)),
         SizedBox(height: 8),
         Text('${t['title']}', style: TextStyle(fontFamily: 'Oswald', fontSize: 30, fontWeight: FontWeight.w700, height: 1.1, color: txt)),
         SizedBox(height: 14),
@@ -528,7 +528,7 @@ class _StretchRunnerState extends State<StretchRunner> {
 
   @override
   Widget build(BuildContext context) {
-    final teal = Color(0xFF5EEAD4);
+    final teal = gold;
     if (done) {
       final seen = <String>[];
       for (final s in widget.steps) {
@@ -552,7 +552,7 @@ class _StretchRunnerState extends State<StretchRunner> {
             Wrap(spacing: 6, children: [for (final m in seen) Chip(label: Text(m.toUpperCase(), style: TextStyle(fontSize: 11)), backgroundColor: panel2)]),
           ]),
         ),
-        bottomNavigationBar: SafeArea(child: Padding(padding: EdgeInsets.all(16), child: PressFx(child: FilledButton(onPressed: () => Navigator.pop(context), style: FilledButton.styleFrom(minimumSize: Size.fromHeight(52), backgroundColor: teal, foregroundColor: Color(0xFF06231F)), child: Text('Back to Rest Day', style: TextStyle(fontWeight: FontWeight.w800)))))),
+        bottomNavigationBar: SafeArea(child: Padding(padding: EdgeInsets.all(16), child: PressFx(child: FilledButton(onPressed: () => Navigator.pop(context), style: FilledButton.styleFrom(minimumSize: Size.fromHeight(52), backgroundColor: teal, foregroundColor: Color(0xFF1C1500)), child: Text('Back to Rest Day', style: TextStyle(fontWeight: FontWeight.w800)))))),
       );
     }
     final step = widget.steps[i];
@@ -577,7 +577,7 @@ class _StretchRunnerState extends State<StretchRunner> {
           SizedBox(height: 6),
           Wrap(spacing: 6, children: [
             for (final b in st.buckets) Chip(label: Text(b.toUpperCase(), style: TextStyle(fontSize: 10.5)), backgroundColor: panel2, visualDensity: VisualDensity.compact),
-            if (step.side.isNotEmpty) Chip(label: Text(step.side, style: TextStyle(fontSize: 10.5, color: Color(0xFF06231F))), backgroundColor: teal, visualDensity: VisualDensity.compact),
+            if (step.side.isNotEmpty) Chip(label: Text(step.side, style: TextStyle(fontSize: 10.5, color: Color(0xFF1C1500))), backgroundColor: teal, visualDensity: VisualDensity.compact),
           ]),
           Expanded(
             child: Container(
@@ -602,7 +602,7 @@ class _StretchRunnerState extends State<StretchRunner> {
                   last = DateTime.now();
                 }), style: OutlinedButton.styleFrom(minimumSize: Size.fromHeight(50), side: BorderSide(color: line), foregroundColor: txt), child: Text(paused ? 'Resume' : 'Pause')))),
             SizedBox(width: 10),
-            Expanded(child: PressFx(child: FilledButton(onPressed: _next, style: FilledButton.styleFrom(minimumSize: Size.fromHeight(50), backgroundColor: teal, foregroundColor: Color(0xFF06231F)), child: Text(i == widget.steps.length - 1 ? 'Finish' : 'Skip', style: TextStyle(fontWeight: FontWeight.w800))))),
+            Expanded(child: PressFx(child: FilledButton(onPressed: _next, style: FilledButton.styleFrom(minimumSize: Size.fromHeight(50), backgroundColor: teal, foregroundColor: Color(0xFF1C1500)), child: Text(i == widget.steps.length - 1 ? 'Finish' : 'Skip', style: TextStyle(fontWeight: FontWeight.w800))))),
           ]),
         ),
       ),

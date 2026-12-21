@@ -302,7 +302,7 @@ class SessionTile extends StatelessWidget {
                 TextSpan(text: ' ${data.unit}', style: TextStyle(fontFamily: 'JBMono', fontSize: 11, color: faint)),
               ])),
               SizedBox(height: 4),
-              Text('${s.exercises.length} ex · ${s.setCount} sets', style: TextStyle(fontSize: 11, color: faint)),
+              Text('${s.exercises.length} ex · ${s.setCount} set${s.setCount == 1 ? '' : 's'}', style: TextStyle(fontSize: 11, color: faint)),
             ]),
             PressFx(child: GestureDetector(
               behavior: HitTestBehavior.opaque,
@@ -346,7 +346,7 @@ class SessionDetail extends StatelessWidget {
       ),
       body: ListView(padding: EdgeInsets.fromLTRB(14, 4, 14, 40), children: [
         if (s.duration == null)
-          Text('${fmtDate(s.when)} · ${s.setCount} sets · ${data.vol(s.volumeKg)} ${data.unit.toUpperCase()}', style: TextStyle(color: dim, fontSize: 12))
+          Text('${fmtDate(s.when)} · ${s.setCount} set${s.setCount == 1 ? '' : 's'} · ${data.vol(s.volumeKg)} ${data.unit.toUpperCase()}', style: TextStyle(color: dim, fontSize: 12))
         else ...[
           Text(fmtDate(s.when), style: TextStyle(color: dim, fontSize: 13)),
           SizedBox(height: 10),
