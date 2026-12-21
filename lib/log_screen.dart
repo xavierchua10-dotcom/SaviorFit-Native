@@ -545,6 +545,99 @@ class LogScreenState extends State<LogScreen> {
     if (mounted) setState(() => _building = true);
   }
 
+  Future<void> _renameDialog(WorkoutSession s) async {
+    final ctl = TextEditingController(text: s.name);
+    final v = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: panel,
+        title: Text('Workout name'),
+        content: TextField(
+          controller: ctl,
+          autofocus: true,
+          maxLength: 40,
+          textCapitalization: TextCapitalization.characters,
+          decoration: InputDecoration(hintText: 'Name your workout', counterText: ''),
+          onSubmitted: (x) => Navigator.pop(ctx, x),
+        ),
+        actions: [
+          PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Cancel'))),
+          PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, ctl.text), child: Text('Save'))),
+        ],
+      ),
+    );
+    if (v == null || !mounted) return;
+    final nm = v.trim().isEmpty ? 'Workout' : v.trim();
+    if (nm == s.name.trim()) return;
+    Brief.log('Renamed the workout to "$nm"');
+    run(() => repo.renameSession(s.id, nm));
+  }
+
+  /// The small tools that used to crowd the header: plates, unit, today's goal, reset.
+  Future<void> _toolsSheet(WorkoutSession s) async {
+    var unit = data.unit;
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: panel,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setSt) {
+        Widget row(Widget icon, String label, Widget trailing, VoidCallback? onTap, {Color? color}) => InkWell(
+              onTap: onTap,
+              child: Container(
+                height: 58,
+                padding: EdgeInsets.symmetric(horizontal: 4),
+                decoration: BoxDecoration(border: Border(bottom: BorderSide(color: line))),
+                child: Row(children: [
+                  SizedBox(width: 40, child: Center(child: icon)),
+                  SizedBox(width: 8),
+                  Expanded(child: Text(label, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: color ?? txt))),
+                  trailing,
+                ]),
+              ),
+            );
+        Widget seg(String u) => GestureDetector(
+              onTap: () {
+                if (unit == u) return;
+                setSt(() => unit = u);
+                _toggleUnit();
+              },
+              child: Container(
+                height: 32,
+                padding: EdgeInsets.symmetric(horizontal: 14),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: unit == u ? gold : Colors.transparent, borderRadius: BorderRadius.circular(9)),
+                child: Text(u.toUpperCase(), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: unit == u ? Color(0xFF1C1500) : dim)),
+              ),
+            );
+        return SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(16, 14, 16, 14),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: line, borderRadius: BorderRadius.circular(2)))),
+              SizedBox(height: 12),
+              Text('Workout tools', style: TextStyle(fontFamily: 'Oswald', fontSize: 20, fontWeight: FontWeight.w700)),
+              SizedBox(height: 6),
+              row(CustomPaint(size: Size(22, 16), painter: _SheetBarbell(gold)), 'Plate calculator', Icon(Icons.chevron_right, color: faint), () {
+                Navigator.pop(ctx);
+                showPlateCalc(context, unit: data.unit, startWeight: null, canUse: true);
+              }),
+              row(Text('KG', style: TextStyle(fontFamily: 'JBMono', fontSize: 13, fontWeight: FontWeight.w700, color: gold)), 'Weight unit',
+                  Container(padding: EdgeInsets.all(3), decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)), child: Row(children: [seg('kg'), seg('lb')])), null),
+              row(Icon(Icons.emoji_events_outlined, color: gold, size: 21), 'Today\u2019s goal', Text('${todayStatus(data).n}/3', style: TextStyle(fontFamily: 'JBMono', fontSize: 14, color: dim)), () {
+                Navigator.pop(ctx);
+                showToday(context, data: data, uid: widget.uid, onData: widget.onData, onStartRoutine: (r) async => startRoutine(r), onGoLog: () {});
+              }),
+              row(Text('\u21bb', style: TextStyle(fontSize: 20, color: Color(0xFFFFB347), height: 1)), 'Reset this workout', SizedBox.shrink(), () {
+                Navigator.pop(ctx);
+                resetLog(s);
+              }, color: Color(0xFFFFB347)),
+            ]),
+          ),
+        );
+      }),
+    );
+  }
+
   Future<void> menuStartRoutine(Routine r) async {
     if (!_blocked()) await startRoutine(r);
   }
@@ -602,12 +695,16 @@ class LogScreenState extends State<LogScreen> {
         onOpenTemplates: openTemplates,
       ));
     } else {
-      if (s.exercises.isEmpty) {
-        final started = s.started ?? DateTime.now();
-        children.addAll([
-          SizedBox(height: 6),
-          Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-            Expanded(
+      final started = s.started ?? DateTime.now();
+      final hasEx = s.exercises.isNotEmpty;
+      final canFin = hasEx && !busy;
+      children.addAll([
+        SizedBox(height: 6),
+        Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+          Expanded(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: busy ? null : () => _renameDialog(s),
               child: Text(
                 (s.name.trim().isEmpty ? 'Workout' : s.name.trim()).toUpperCase(),
                 maxLines: 2,
@@ -615,91 +712,43 @@ class LogScreenState extends State<LogScreen> {
                 style: TextStyle(fontFamily: 'Oswald', fontSize: 34, fontWeight: FontWeight.w700, letterSpacing: .8, height: 1.1, color: txt),
               ),
             ),
-            SizedBox(width: 12),
-            PressFx(child: GestureDetector(
-              onTap: () => _toast('Add an exercise first'),
-              child: Container(
-                height: 40,
-                padding: EdgeInsets.symmetric(horizontal: 18),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: gold.withOpacity(.35), borderRadius: BorderRadius.circular(14)),
-                child: Text('FINISH', style: TextStyle(fontFamily: 'Oswald', fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 1.2, color: Color(0xFF1C1500))),
-              ),
-            )),
-          ]),
-          SizedBox(height: 8),
-          DefaultTextStyle(
-            style: TextStyle(fontFamily: 'JBMono', fontSize: 12, color: Color(0xFFC7CCD3)),
-            child: Row(children: [
-              _ElapsedText(start: started),
-              Text('  \u00b7  ${fmtDay(s.when)}  \u00b7  0 ex  \u00b7  0 sets'),
-            ]),
-          ),
-          SizedBox(height: 18),
-        ]);
-      } else {
-        children.addAll([
-        Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-          Expanded(
-            child: _NameField(key: ValueKey('name-${s.id}'), name: s.name, onCommit: (v) {
-              Brief.log('Renamed the workout to "$v"');
-              run(() => repo.renameSession(s.id, v));
-            }),
           ),
           SizedBox(width: 10),
-          Padding(
-            padding: EdgeInsets.only(bottom: 4),
-            child: TodayFab(
-              data: data,
-              onTap: () => showToday(context, data: data, uid: widget.uid, onData: widget.onData, onStartRoutine: (r) async => startRoutine(r), onGoLog: () {}),
+          if (hasEx) ...[
+            PressFx(child: GestureDetector(
+              onTap: () => _toolsSheet(s),
+              child: Container(
+                width: 44,
+                height: 44,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(14), border: Border.all(color: line)),
+                child: Icon(Icons.more_horiz, color: dim, size: 24),
+              ),
+            )),
+            SizedBox(width: 8),
+          ],
+          PressFx(child: GestureDetector(
+            onTap: canFin ? () => finish(s) : () => _toast(hasEx ? 'Saving\u2026 one moment' : 'Add an exercise first'),
+            child: Container(
+              height: 44,
+              padding: EdgeInsets.symmetric(horizontal: 18),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: canFin ? gold : gold.withOpacity(.35), borderRadius: BorderRadius.circular(14)),
+              child: Text('FINISH', style: TextStyle(fontFamily: 'Oswald', fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 1.3, color: Color(0xFF1C1500))),
             ),
-          ),
+          )),
         ]),
-        SizedBox(height: MediaQuery.of(context).size.width <= 400 ? 8 : 0),
-        Builder(builder: (context) {
-          final short = MediaQuery.of(context).size.width <= 400;
-          final gap = SizedBox(width: short ? 9 : 14);
-          Widget n(num v, String suffix) => Text.rich(TextSpan(children: [TextSpan(text: '$v', style: TextStyle(color: gold, fontWeight: FontWeight.w600)), TextSpan(text: suffix)]));
-          return DefaultTextStyle(
-            style: TextStyle(fontFamily: 'JBMono', fontSize: short ? 11 : 12, color: Color(0xFFC7CCD3)),
-            child: Row(children: [
-              Text(fmtDay(s.when)),
-              gap,
-              n(s.exercises.length, short ? ' ex' : ' exercises'),
-              gap,
-              AnimatedScale(scale: _flash ? 1.28 : 1, duration: Duration(milliseconds: 180), curve: Curves.easeOut, child: n(s.setCount, ' sets')),
-              Spacer(),
-              KeyedSubtree(key: TourCtl.key('plates2'), child: PlateButton(unit: data.unit, canUse: true)),
-              SizedBox(width: short ? 5 : 8),
-              PressFx(child: GestureDetector(
-                onTap: busy ? null : _toggleUnit,
-                child: Container(
-                  width: 32,
-                  height: 32,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: line)),
-                  child: Text(data.unit.toUpperCase(), style: TextStyle(fontFamily: 'JBMono', fontSize: 11, fontWeight: FontWeight.w700, color: dim)),
-                ),
-              )),
-              if (s.exercises.isNotEmpty) ...[
-                SizedBox(width: short ? 5 : 8),
-                PressFx(child: GestureDetector(
-                  onTap: busy ? null : () => resetLog(s),
-                  child: Container(
-                    width: 32,
-                    height: 32,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: Color(0x55FFB347))),
-                    child: Text('\u21bb', style: TextStyle(fontSize: 16, color: Color(0xFFFFB347), height: 1)),
-                  ),
-                )),
-              ],
-            ]),
-          );
-        }),
-        SectionTitle('Exercises', top: 4),
-        ]);
-      }
+        SizedBox(height: 8),
+        DefaultTextStyle(
+          style: TextStyle(fontFamily: 'JBMono', fontSize: 12, color: Color(0xFFC7CCD3)),
+          child: Row(children: [
+            _ElapsedText(start: started),
+            Text('  \u00b7  ${fmtDay(s.when)}  \u00b7  ${s.exercises.length} ex  \u00b7  '),
+            AnimatedScale(scale: _flash ? 1.28 : 1, duration: Duration(milliseconds: 180), curve: Curves.easeOut, child: Text('${s.setCount} sets')),
+          ]),
+        ),
+        SizedBox(height: hasEx ? 10 : 18),
+      ]);
       for (final ex in s.exercises) {
         children.add(ExerciseCard(
           key: ValueKey(ex.id),
@@ -770,7 +819,6 @@ class LogScreenState extends State<LogScreen> {
           },
         ));
       }
-      final canFinish = !busy && s.exerciseCount > 0;
       children.addAll([
         SizedBox(height: 6),
         if (s.exercises.isEmpty)
@@ -809,28 +857,10 @@ class LogScreenState extends State<LogScreen> {
           ),
         ))),
         if (s.exercises.isEmpty) Center(child: PressFx(child: TextButton(onPressed: () => setState(() => _building = false), child: Text('Cancel', style: TextStyle(color: dim))))),
-        if (s.exercises.isNotEmpty) SizedBox(height: 12),
-        if (s.exercises.isNotEmpty) PressFx(child: GestureDetector(
-          onTap: busy ? null : () => saveAsRoutine(s),
-          child: CustomPaint(
-            painter: DashedBorderPainter(color: line, radius: 16),
-            child: Container(
-              height: 46,
-              alignment: Alignment.center,
-              child: Text('SAVE AS ROUTINE', style: TextStyle(fontFamily: 'Oswald', fontSize: 13, fontWeight: FontWeight.w600, letterSpacing: .8, color: dim)),
-            ),
-          ),
-        )),
-        if (s.exercises.isNotEmpty) SizedBox(height: 22),
-        if (s.exercises.isNotEmpty) PressFx(child: GestureDetector(
-          onTap: canFinish ? () => finish(s) : null,
-          child: Container(
-            padding: EdgeInsets.symmetric(vertical: 17),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: canFinish ? gold : panel3, borderRadius: BorderRadius.circular(18)),
-            child: Text('FINISH SESSION', style: TextStyle(fontFamily: 'Oswald', fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: 2.1, color: canFinish ? ink : faint)),
-          ),
-        )),
+        if (s.exercises.isNotEmpty) Center(child: PressFx(child: TextButton(
+          onPressed: busy ? null : () => saveAsRoutine(s),
+          child: Text('Save as routine', style: TextStyle(color: dim, fontSize: 13)),
+        ))),
       ]);
     }
     return Stack(children: [
@@ -2123,4 +2153,24 @@ class _ElapsedTextState extends State<_ElapsedText> {
     final txtv = h > 0 ? '$h:${((secs % 3600) ~/ 60).toString().padLeft(2, '0')}:${(secs % 60).toString().padLeft(2, '0')}' : fmtMMSS(secs);
     return Text(txtv, style: TextStyle(color: gold, fontWeight: FontWeight.w600));
   }
+}
+
+
+class _SheetBarbell extends CustomPainter {
+  _SheetBarbell(this.c);
+  final Color c;
+  @override
+  void paint(Canvas cv, Size s) {
+    final p = Paint()..color = c;
+    final w = s.width, h = s.height;
+    RRect r(double x, double y, double ww, double hh) => RRect.fromRectAndRadius(Rect.fromLTWH(x, y, ww, hh), Radius.circular(1.5));
+    cv.drawRRect(r(0, h * .2, w * .14, h * .6), p);
+    cv.drawRRect(r(w * .18, 0, w * .14, h), p);
+    cv.drawRRect(r(w * .32, h * .42, w * .36, h * .16), p);
+    cv.drawRRect(r(w * .68, 0, w * .14, h), p);
+    cv.drawRRect(r(w * .86, h * .2, w * .14, h * .6), p);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter old) => false;
 }
