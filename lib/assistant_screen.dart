@@ -1590,6 +1590,59 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
     );
   }
 
+  /// Free and guest users: the chat is a Pro feature, so show this instead of a chat that would only fail.
+  Widget _lockedPage() {
+    final guest = _data.isGuest;
+    Widget tick(String s) => Padding(
+          padding: EdgeInsets.symmetric(vertical: 3),
+          child: Row(children: [
+            Icon(Icons.check_rounded, size: 18, color: gold),
+            SizedBox(width: 10),
+            Expanded(child: Text(s, style: TextStyle(fontSize: 13.5, color: dim))),
+          ]),
+        );
+    return ListView(
+      padding: EdgeInsets.fromLTRB(20, 30, 20, 24),
+      children: [
+        Align(alignment: Alignment.centerLeft, child: Icon(Icons.auto_awesome, size: 28, color: gold)),
+        SizedBox(height: 10),
+        Text('Talk to your coach', style: TextStyle(fontFamily: 'Oswald', fontSize: 32, fontWeight: FontWeight.w700, height: 1.1, color: txt)),
+        SizedBox(height: 10),
+        Text(
+          guest
+              ? 'Say \u201cbench 60 \u00d7 10\u201d and it logs the set. Make a free account first, then Coach is part of Pro.'
+              : 'Say \u201cbench 60 \u00d7 10\u201d and it logs the set. Ask about your training any time. Coach is part of Pro.',
+          style: TextStyle(fontSize: 14, color: dim, height: 1.5),
+        ),
+        SizedBox(height: 22),
+        Container(
+          padding: EdgeInsets.fromLTRB(18, 14, 18, 14),
+          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(24), border: Border.all(color: line.withOpacity(.8))),
+          child: Column(children: [
+            tick('Log sets by talking or by photo'),
+            tick('Plan a workout when you feel tired'),
+            tick('Up to $_dailyLimit chats a day'),
+          ]),
+        ),
+        SizedBox(height: 20),
+        PressFx(child: GestureDetector(
+          onTap: () => _go(4),
+          child: Container(
+            height: 54,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(18)),
+            child: Text(guest ? 'SIGN UP' : 'SEE PRO', style: TextStyle(fontFamily: 'Oswald', fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: 1.6, color: ink)),
+          ),
+        )),
+        SizedBox(height: 4),
+        PressFx(child: GestureDetector(
+          onTap: () => Navigator.of(context).maybePop(),
+          child: Container(height: 44, alignment: Alignment.center, child: Text('Not now', style: TextStyle(fontSize: 14, color: dim))),
+        )),
+      ],
+    );
+  }
+
   Widget _inputBar() {
     final hasText = ctl.text.trim().isNotEmpty || _staged != null;
     return Container(
@@ -1686,7 +1739,7 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
             ),
         ],
       ),
-      body: Column(children: [
+      body: !_data.isPro ? _lockedPage() : Column(children: [
         Expanded(
           child: msgs.isEmpty
               ? _emptyState()
