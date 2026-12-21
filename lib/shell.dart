@@ -76,6 +76,9 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
   }
 
   /// Opens the Tell Coach page. [mic] starts listening straight away.
+  /// The slim chat bar shows during a workout, but hides while the keyboard is open (so it never covers what you type).
+  bool _showPill(UserData cur) => tab == 0 && cur.active != null && cur.active!.exercises.isNotEmpty && View.of(context).viewInsets.bottom == 0;
+
   void _openCoach(UserData cur, {bool mic = false}) {
     final latest = data ?? cur;
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => AssistantScreen(data: latest, uid: widget.user.uid, onData: setData, onReload: reload, onGoTab: _goFromAssistant, startMic: mic)));
@@ -303,7 +306,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                     ),
                   ),
                 ),
-                Positioned.fill(child: RestBubble(timer: timer, topInset: 70 + MediaQuery.of(context).padding.top, bottomInset: 96 + (tab == 0 && cur.active != null && cur.active!.exercises.isNotEmpty ? 56 : 0) + MediaQuery.of(context).padding.bottom)),
+                Positioned.fill(child: RestBubble(timer: timer, topInset: 70 + MediaQuery.of(context).padding.top, bottomInset: 96 + (_showPill(cur) ? 56 : 0) + MediaQuery.of(context).padding.bottom)),
                 Positioned(
                   left: 0,
                   right: 0,
@@ -313,7 +316,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                    builder: (c, full, _) => full ? SizedBox.shrink() : Padding(
                    padding: EdgeInsets.fromLTRB(14, 0, 14, 10 + MediaQuery.of(context).padding.bottom),
                    child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    if (tab == 0 && cur.active != null && cur.active!.exercises.isNotEmpty)
+                    if (_showPill(cur))
                       Padding(
                         padding: EdgeInsets.only(bottom: 8),
                         child: Center(
