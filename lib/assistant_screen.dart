@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:cloud_functions/cloud_functions.dart';
@@ -70,7 +71,7 @@ class AssistantScreen extends StatefulWidget {
   State<AssistantScreen> createState() => _AssistantScreenState();
 }
 
-class _AssistantScreenState extends State<AssistantScreen> {
+class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProviderStateMixin {
   final msgs = <_Msg>[];
   final ctl = TextEditingController();
   final scroll = ScrollController();
@@ -87,12 +88,15 @@ class _AssistantScreenState extends State<AssistantScreen> {
   int _micGen = 0; // late speech results from an old listen are ignored
   Uint8List? _staged; // picture waiting to be sent
   final _picker = ImagePicker();
+  late final AnimationController _wave = AnimationController(vsync: this, duration: Duration(milliseconds: 1100));
+  DateTime _listenStart = DateTime.now();
 
   @override
   void dispose() {
     try {
       _stt.cancel();
     } catch (_) {}
+    _wave.dispose();
     ctl.dispose();
     scroll.dispose();
     super.dispose();
@@ -133,6 +137,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
     }
     _base = ctl.text.trimRight();
     final gen = ++_micGen;
+    _listenStart = DateTime.now();
+    _wave.repeat();
     setState(() => _listening = true);
     try {
       await _stt.listen(
@@ -141,7 +147,11 @@ class _AssistantScreenState extends State<AssistantScreen> {
           final words = r.recognizedWords;
           final t = _base.isEmpty ? words : (words.isEmpty ? _base : '$_base $words');
           ctl.value = TextEditingValue(text: t, selection: TextSelection.collapsed(offset: t.length));
-          if (r.finalResult) setState(() => _listening = false);
+          if (r.finalResult) {
+            setState(() => _listening = false);
+          } else {
+            setState(() {});
+          }
         },
         listenFor: const Duration(seconds: 90),
         pauseFor: const Duration(seconds: 8),
@@ -310,6 +320,9 @@ class _AssistantScreenState extends State<AssistantScreen> {
   @override
   void initState() {
     super.initState();
+    ctl.addListener(() {
+      if (mounted) setState(() {});
+    });
     _restore();
     if (widget.startMic) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -326,15 +339,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
         final o = jsonDecode(r);
         if (o is Map && o['d'] == DateTime.now().toIso8601String().substring(0, 10) && o['n'] is num) _left = (o['n'] as num).toInt();
       }
-      final h = p.getString(_histKey);
-      if (h != null) {
-        final o = jsonDecode(h);
-        if (o is Map && o['m'] is List && DateTime.now().millisecondsSinceEpoch - ((o['t'] as num?)?.toInt() ?? 0) < 24 * 3600 * 1000) {
-          for (final m in o['m'] as List) {
-            if (m is Map && m['text'] is String) msgs.add(_Msg(m['role'] == 'user', m['text'] as String));
-          }
-        }
-      }
+      await p.remove(_histKey); // the chat opens fresh every time
     } catch (_) {}
     if (mounted) setState(() {});
   }
@@ -346,13 +351,24 @@ class _AssistantScreenState extends State<AssistantScreen> {
     } catch (_) {}
   }
 
-  Future<void> _saveHist() async {
+  Future<void> _saveHist() async {} // the chat is not kept between visits
+
+  /// Clears the chat and starts again (like SaviorFuel).
+  void _newChat() {
+    if (busy) return;
+    _micGen++;
     try {
-      final p = await SharedPreferences.getInstance();
-      final keep = msgs.where((m) => !m.pending && m.text.isNotEmpty).toList();
-      final last = keep.length > 30 ? keep.sublist(keep.length - 30) : keep;
-      await p.setString(_histKey, jsonEncode({'t': DateTime.now().millisecondsSinceEpoch, 'm': [for (final m in last) {'role': m.mine ? 'user' : 'bot', 'text': m.text.length > 1200 ? m.text.substring(0, 1200) : m.text}]}));
+      _stt.cancel();
     } catch (_) {}
+    _wave.stop();
+    ctl.clear();
+    setState(() {
+      msgs.clear();
+      _used.clear();
+      _pendingTab = null;
+      _staged = null;
+      _listening = false;
+    });
   }
 
   bool get _open {
@@ -1205,13 +1221,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
 
   Color get _pageBg => Pal.light ? bg : _darkBg;
 
-  Widget _avatar() => Container(
-        width: 44,
-        height: 44,
-        margin: EdgeInsets.only(right: 10),
-        decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.black, border: Border.all(color: gold, width: 1.4)),
-        child: ClipOval(child: Image.asset('assets/logo-mark.png', fit: BoxFit.cover, errorBuilder: (_, __, ___) => SizedBox.shrink())),
-      );
+  Color get _botBg => Pal.light ? panel : Color(0xFF262A36);
 
   Widget _bubble(_Msg m) {
     final w = MediaQuery.of(context).size.width;
@@ -1219,60 +1229,68 @@ class _AssistantScreenState extends State<AssistantScreen> {
       return Align(
         alignment: Alignment.centerRight,
         child: Container(
-          margin: EdgeInsets.only(bottom: 12, left: 48),
-          padding: EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-          constraints: BoxConstraints(maxWidth: w * .8),
-          decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.only(topLeft: Radius.circular(22), topRight: Radius.circular(22), bottomLeft: Radius.circular(22), bottomRight: Radius.circular(6))),
+          margin: EdgeInsets.only(bottom: 8, left: 48),
+          padding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          constraints: BoxConstraints(maxWidth: w * .84),
+          decoration: BoxDecoration(color: gold.withOpacity(.18), borderRadius: BorderRadius.circular(16)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
             if (m.photo != null)
               Padding(
                 padding: EdgeInsets.only(bottom: 8),
-                child: ClipRRect(borderRadius: BorderRadius.circular(14), child: Image.memory(m.photo!, width: w * .55, fit: BoxFit.cover)),
+                child: ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.memory(m.photo!, width: w * .55, fit: BoxFit.cover)),
               ),
-            if (m.photo == null || !m.text.startsWith('\u{1F4F7}')) Text(m.text, style: TextStyle(color: Colors.black, fontSize: 14.5, height: 1.35, fontWeight: FontWeight.w500)),
+            if (m.photo == null || !m.text.startsWith('\u{1F4F7}')) Text(m.text, style: TextStyle(color: txt, fontSize: 14.5, height: 1.35)),
           ]),
         ),
       );
     }
-    return Padding(
-      padding: EdgeInsets.only(bottom: 12, right: 24),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-        _avatar(),
-        Flexible(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (m.groups != null)
-              _logCard(m)
-            else if (m.plan != null)
-              _planCard(m)
-            else if (m.startTitle != null)
-              _startCard(m)
-            else
-              Container(
-                padding: EdgeInsets.symmetric(horizontal: 18, vertical: 13),
-                constraints: BoxConstraints(maxWidth: w * .74),
-                decoration: BoxDecoration(color: Pal.light ? panel : Color(0xFF262A36), borderRadius: BorderRadius.only(topLeft: Radius.circular(22), topRight: Radius.circular(22), bottomRight: Radius.circular(22), bottomLeft: Radius.circular(6)), border: Border.all(color: line.withOpacity(.6))),
-                child: Text(m.text, style: TextStyle(color: m.pending ? dim : txt, fontSize: 14.5, height: 1.4, fontStyle: m.pending ? FontStyle.italic : FontStyle.normal)),
+    if (m.pending) {
+      return Padding(
+        padding: EdgeInsets.symmetric(vertical: 10, horizontal: 2),
+        child: Row(children: [
+          SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: gold)),
+          SizedBox(width: 12),
+          Text('Working it out\u2026', style: TextStyle(color: dim, fontSize: 14)),
+        ]),
+      );
+    }
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Padding(
+        padding: EdgeInsets.only(bottom: 8, right: 24),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (m.groups != null)
+            _logCard(m)
+          else if (m.plan != null)
+            _planCard(m)
+          else if (m.startTitle != null)
+            _startCard(m)
+          else
+            Container(
+              padding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              constraints: BoxConstraints(maxWidth: w * .88),
+              decoration: BoxDecoration(color: _botBg, borderRadius: BorderRadius.circular(16), border: Border.all(color: line.withOpacity(.7))),
+              child: Text(m.text, style: TextStyle(color: txt, fontSize: 14.5, height: 1.4)),
+            ),
+          if (m.undo != null)
+            PressFx(child: GestureDetector(
+              onTap: () => _undo(m),
+              child: Container(
+                margin: EdgeInsets.only(top: 6),
+                padding: EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                decoration: BoxDecoration(color: gold.withOpacity(.10), borderRadius: BorderRadius.circular(18), border: Border.all(color: gold.withOpacity(.4))),
+                child: Text('Undo', style: TextStyle(color: gold, fontWeight: FontWeight.w700, fontSize: 13)),
               ),
-            if (m.undo != null)
-              PressFx(child: GestureDetector(
-                onTap: () => _undo(m),
-                child: Container(
-                  margin: EdgeInsets.only(top: 6),
-                  padding: EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                  decoration: BoxDecoration(color: gold.withOpacity(.10), borderRadius: BorderRadius.circular(18), border: Border.all(color: gold.withOpacity(.4))),
-                  child: Text('Undo', style: TextStyle(color: gold, fontWeight: FontWeight.w700, fontSize: 13)),
-                ),
-              )),
-          ]),
-        ),
-      ]),
+            )),
+        ]),
+      ),
     );
   }
 
   Widget _cardShell(Widget child, {bool hot = false}) => Container(
         padding: EdgeInsets.all(14),
-        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .74),
-        decoration: BoxDecoration(color: Pal.light ? panel : Color(0xFF262A36), borderRadius: BorderRadius.circular(20), border: Border.all(color: hot ? gold.withOpacity(.6) : line.withOpacity(.6))),
+        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .88),
+        decoration: BoxDecoration(color: _botBg, borderRadius: BorderRadius.circular(20), border: Border.all(color: hot ? gold.withOpacity(.6) : line.withOpacity(.6))),
         child: child,
       );
 
@@ -1379,36 +1397,26 @@ class _AssistantScreenState extends State<AssistantScreen> {
     );
   }
 
-  Widget _tryRow(_Chip c) => PressFx(child: GestureDetector(
+  Widget _pill(_Chip c) => PressFx(child: GestureDetector(
         onTap: busy ? null : () => _chipTap(c),
         child: Container(
-          margin: EdgeInsets.only(bottom: 10),
-          padding: EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-          decoration: BoxDecoration(color: Pal.light ? panel : Color(0xFF262A36), borderRadius: BorderRadius.circular(16), border: Border.all(color: line.withOpacity(.7))),
-          child: Row(children: [
-            Container(
-              width: 52,
-              padding: EdgeInsets.symmetric(vertical: 4),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: gold.withOpacity(.14), borderRadius: BorderRadius.circular(8)),
-              child: Text(c.tag, style: TextStyle(fontFamily: 'JBMono', fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: .8, color: gold)),
-            ),
-            SizedBox(width: 12),
-            Expanded(child: Text(c.label, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: txt))),
-          ]),
+          constraints: BoxConstraints(minHeight: 40),
+          padding: EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          decoration: BoxDecoration(color: _botBg, borderRadius: BorderRadius.circular(20), border: Border.all(color: line.withOpacity(.8))),
+          child: Text(c.label, style: TextStyle(fontSize: 14, height: 1.25, color: txt)),
         ),
       ));
 
   Widget _emptyState() => ListView(
-        padding: EdgeInsets.fromLTRB(20, 26, 20, 20),
+        padding: EdgeInsets.fromLTRB(20, 28, 20, 20),
         children: [
+          Align(alignment: Alignment.centerLeft, child: Icon(Icons.auto_awesome, size: 28, color: gold)),
+          SizedBox(height: 12),
           Text(_greetTitle, style: TextStyle(fontFamily: 'Oswald', fontSize: 28, fontWeight: FontWeight.w700, height: 1.15, color: txt)),
-          SizedBox(height: 8),
+          SizedBox(height: 6),
           Text(_greetSub, style: TextStyle(fontSize: 14.5, height: 1.4, color: dim)),
-          SizedBox(height: 22),
-          Text('TRY', style: TextStyle(fontFamily: 'JBMono', fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 1.4, color: faint)),
-          SizedBox(height: 8),
-          for (final c in _tries) _tryRow(c),
+          SizedBox(height: 18),
+          Wrap(spacing: 8, runSpacing: 8, children: [for (final c in _tries) _pill(c)]),
         ],
       );
 
@@ -1416,8 +1424,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
     final chips = _chips;
     if (chips.isEmpty || busy) return SizedBox.shrink();
     return SizedBox(
-      height: 58,
-      child: ListView(scrollDirection: Axis.horizontal, padding: EdgeInsets.fromLTRB(16, 8, 16, 8), children: [
+      height: 54,
+      child: ListView(scrollDirection: Axis.horizontal, padding: EdgeInsets.fromLTRB(16, 6, 16, 8), children: [
         for (final c in chips)
           PressFx(child: GestureDetector(
             onTap: () => _chipTap(c),
@@ -1425,12 +1433,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
               margin: EdgeInsets.only(right: 10),
               padding: EdgeInsets.symmetric(horizontal: 16),
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: gold.withOpacity(.08), borderRadius: BorderRadius.circular(22), border: Border.all(color: gold.withOpacity(.4))),
-              child: Row(children: [
-                Icon(Icons.bolt_outlined, size: 18, color: gold),
-                SizedBox(width: 8),
-                Text(c.label, style: TextStyle(color: Pal.light ? txt : Color(0xFFF5C566), fontWeight: FontWeight.w700, fontSize: 13.5)),
-              ]),
+              decoration: BoxDecoration(color: _botBg, borderRadius: BorderRadius.circular(20), border: Border.all(color: line.withOpacity(.8))),
+              child: Text(c.label, style: TextStyle(color: txt, fontSize: 13.5)),
             ),
           )),
       ]),
@@ -1446,48 +1450,80 @@ class _AssistantScreenState extends State<AssistantScreen> {
     } catch (_) {}
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final low = _left <= 10;
-    return Scaffold(
-      backgroundColor: _pageBg,
-      body: SafeArea(
-        child: Column(children: [
+  void _micCancel() {
+    _micGen++;
+    try {
+      _stt.cancel();
+    } catch (_) {}
+    _wave.stop();
+    ctl.value = TextEditingValue(text: _base, selection: TextSelection.collapsed(offset: _base.length));
+    setState(() => _listening = false);
+  }
+
+  Widget _recBar() {
+    return Container(
+      color: panel,
+      padding: EdgeInsets.fromLTRB(10, 10, 10, 12),
+      child: SafeArea(
+        top: false,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
           Padding(
-            padding: EdgeInsets.fromLTRB(16, 14, 16, 14),
-            child: Row(children: [
-              Container(width: 4, height: 24, decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(2))),
-              SizedBox(width: 12),
-              Expanded(child: Text('COACH', style: TextStyle(fontFamily: 'Oswald', fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: 3))),
-              Container(
-                padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(color: (low ? Color(0xFFC1443C) : gold).withOpacity(.12), borderRadius: BorderRadius.circular(22), border: Border.all(color: (low ? Color(0xFFC1443C) : gold).withOpacity(.6))),
-                child: Text('$_left/$_dailyLimit AI', style: TextStyle(fontFamily: 'JBMono', fontSize: 11.5, fontWeight: FontWeight.w700, color: low ? Color(0xFFE0645C) : gold, letterSpacing: 1)),
+            padding: EdgeInsets.fromLTRB(8, 2, 8, 8),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(ctl.text.isEmpty ? 'Listening\u2026' : ctl.text, maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16, height: 1.4, color: ctl.text.isEmpty ? faint : txt)),
+            ),
+          ),
+          Row(children: [
+            PressFx(child: GestureDetector(
+              onTap: _micCancel,
+              child: Container(width: 46, height: 46, decoration: BoxDecoration(shape: BoxShape.circle, color: panel2), child: Icon(Icons.close, size: 22, color: txt)),
+            )),
+            SizedBox(width: 8),
+            Expanded(
+              child: AnimatedBuilder(
+                animation: _wave,
+                builder: (_, __) {
+                  final secs = DateTime.now().difference(_listenStart).inSeconds;
+                  return Row(children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 34,
+                        child: Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.center, children: [
+                          for (var k = 0; k < 22; k++)
+                            Container(
+                              width: 3,
+                              margin: EdgeInsets.symmetric(horizontal: 1.5),
+                              height: 6 + 24 * (0.5 + 0.5 * math.sin((_wave.value * 2 * math.pi) + k * .7)).abs(),
+                              decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(2)),
+                            ),
+                        ]),
+                      ),
+                    ),
+                    SizedBox(width: 8),
+                    Text('${secs ~/ 60}:${(secs % 60).toString().padLeft(2, '0')}', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: dim)),
+                  ]);
+                },
               ),
-              SizedBox(width: 10),
-              PressFx(child: GestureDetector(
-                onTap: () => Navigator.of(context).pop(),
-                child: Container(width: 52, height: 52, decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: line)), child: Icon(Icons.close, size: 26)),
-              )),
-            ]),
-          ),
-          Divider(height: 1, color: line.withOpacity(.6)),
-          Expanded(
-            child: Stack(children: [
-              Center(child: Opacity(opacity: Pal.light ? .08 : .07, child: Image.asset('assets/logo-mark.png', width: MediaQuery.of(context).size.width * .72, errorBuilder: (_, __, ___) => SizedBox.shrink()))),
-              if (msgs.isEmpty)
-                _emptyState()
-              else
-                ListView(
-                  controller: scroll,
-                  reverse: true,
-                  padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
-                  children: [for (final m in msgs.reversed) _bubble(m)],
-                ),
-            ]),
-          ),
-          _chipRow(),
-          Divider(height: 1, color: line.withOpacity(.6)),
+            ),
+            SizedBox(width: 8),
+            PressFx(child: GestureDetector(
+              onTap: _mic,
+              child: Container(width: 46, height: 46, decoration: BoxDecoration(shape: BoxShape.circle, color: gold), child: Icon(Icons.check, size: 24, color: ink)),
+            )),
+          ]),
+        ]),
+      ),
+    );
+  }
+
+  Widget _inputBar() {
+    final hasText = ctl.text.trim().isNotEmpty || _staged != null;
+    return Container(
+      color: panel,
+      child: SafeArea(
+        top: false,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
           if (_staged != null)
             Padding(
               padding: EdgeInsets.fromLTRB(14, 10, 14, 0),
@@ -1499,13 +1535,13 @@ class _AssistantScreenState extends State<AssistantScreen> {
               ]),
             ),
           Padding(
-            padding: EdgeInsets.fromLTRB(12, 10, 12, 12),
-            child: Row(children: [
+            padding: EdgeInsets.fromLTRB(8, 8, 8, 10),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
               PressFx(child: GestureDetector(
                 onTap: busy ? null : _plus,
-                child: Container(width: 46, height: 46, decoration: BoxDecoration(shape: BoxShape.circle, color: Pal.light ? panel2 : Color(0xFF262A36), border: Border.all(color: line)), child: Icon(Icons.add, size: 24, color: dim)),
+                child: SizedBox(width: 46, height: 46, child: Icon(Icons.photo_camera_outlined, size: 24, color: gold)),
               )),
-              SizedBox(width: 8),
+              SizedBox(width: 2),
               Expanded(
                 child: TextField(
                   controller: ctl,
@@ -1515,42 +1551,81 @@ class _AssistantScreenState extends State<AssistantScreen> {
                   maxLines: 4,
                   style: TextStyle(fontSize: 15),
                   decoration: InputDecoration(
-                    hintText: _listening ? 'Listening\u2026' : 'Tell me a set, or ask me\u2026',
-                    hintStyle: TextStyle(color: _listening ? gold : faint),
+                    hintText: msgs.isEmpty ? 'Tell me, or ask me\u2026' : 'Fix it, or ask me anything\u2026',
+                    hintStyle: TextStyle(color: faint),
                     filled: true,
                     fillColor: Pal.light ? panel2 : Color(0xFF1B1E26),
                     isDense: true,
                     contentPadding: EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(26), borderSide: BorderSide(color: line)),
-                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(26), borderSide: BorderSide(color: _listening ? gold.withOpacity(.7) : line)),
-                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(26), borderSide: BorderSide(color: gold.withOpacity(.7))),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide(color: line)),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide(color: line)),
+                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide(color: gold.withOpacity(.7))),
                   ),
                 ),
               ),
-              SizedBox(width: 8),
+              SizedBox(width: 6),
               PressFx(child: GestureDetector(
-                onTap: _mic,
+                onTap: hasText ? (busy ? null : _send) : _mic,
                 child: Container(
                   width: 46,
                   height: 46,
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: _listening ? gold : (Pal.light ? panel2 : Color(0xFF262A36)), border: Border.all(color: _listening ? gold : line), boxShadow: _listening ? [BoxShadow(color: gold.withOpacity(.45), blurRadius: 14, spreadRadius: 2)] : null),
-                  child: Icon(_listening ? Icons.stop_rounded : Icons.mic_none_rounded, size: 24, color: _listening ? Colors.black : dim),
-                ),
-              )),
-              SizedBox(width: 8),
-              PressFx(child: GestureDetector(
-                onTap: busy ? null : _send,
-                child: Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: Pal.light ? panel2 : Color(0xFF262A36), border: Border.all(color: line)),
-                  child: Icon(Icons.send_outlined, size: 22, color: busy ? faint : gold),
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: hasText ? (busy ? panel3 : gold) : gold.withOpacity(.16)),
+                  child: Icon(hasText ? Icons.arrow_upward_rounded : Icons.mic_none_rounded, size: 24, color: hasText ? ink : gold),
                 ),
               )),
             ]),
           ),
         ]),
       ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_listening && _wave.isAnimating) _wave.stop();
+    return Scaffold(
+      backgroundColor: _pageBg,
+      appBar: AppBar(
+        backgroundColor: _pageBg,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        title: Text('Tell Coach', style: TextStyle(fontFamily: 'Oswald', fontSize: 21, fontWeight: FontWeight.w600)),
+        actions: [
+          if (msgs.isNotEmpty && !busy)
+            Padding(
+              padding: EdgeInsets.only(right: 10),
+              child: Center(
+                child: PressFx(child: GestureDetector(
+                  onTap: _newChat,
+                  child: Container(
+                    height: 38,
+                    padding: EdgeInsets.symmetric(horizontal: 14),
+                    decoration: BoxDecoration(color: _botBg, borderRadius: BorderRadius.circular(19), border: Border.all(color: line.withOpacity(.8))),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Icons.refresh_rounded, size: 16, color: gold),
+                      SizedBox(width: 6),
+                      Text('New chat', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: gold)),
+                    ]),
+                  ),
+                )),
+              ),
+            ),
+        ],
+      ),
+      body: Column(children: [
+        Expanded(
+          child: msgs.isEmpty
+              ? _emptyState()
+              : ListView(
+                  controller: scroll,
+                  reverse: true,
+                  padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
+                  children: [for (final m in msgs.reversed) _bubble(m)],
+                ),
+        ),
+        if (!_listening) _chipRow(),
+        _listening ? _recBar() : _inputBar(),
+      ]),
     );
   }
 }

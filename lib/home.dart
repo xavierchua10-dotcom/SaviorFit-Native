@@ -580,10 +580,6 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(
-        padding: EdgeInsets.only(top: 4, bottom: 8),
-        child: KeyedSubtree(key: TourCtl.key('tellBar'), child: TellBar(text: 'Tell me what you did, or ask me\u2026', onTap: () => widget.onTell(false), onMic: () => widget.onTell(true))),
-      ),
-      Padding(
         padding: EdgeInsets.only(top: 8, bottom: 12),
         child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
           Expanded(
@@ -633,6 +629,10 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
           ),
         ),
       )),
+      Padding(
+        padding: EdgeInsets.only(top: 12),
+        child: KeyedSubtree(key: TourCtl.key('tellBar'), child: TellBar(text: 'Tell me what you did, or ask me\u2026', onTap: () => widget.onTell(false), onMic: () => widget.onTell(true))),
+      ),
     ]);
   }
 
