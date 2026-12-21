@@ -28,8 +28,9 @@ class AddButton extends StatelessWidget {
 
 /// Weeks in a row with a workout, top right.
 class StreakPill extends StatelessWidget {
-  StreakPill({super.key, required this.weeks, required this.onTap});
+  StreakPill({super.key, required this.weeks, required this.onTap, this.compact = false});
   final int weeks;
+  final bool compact;
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) {
@@ -41,7 +42,7 @@ class StreakPill extends StatelessWidget {
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(Icons.local_fire_department, size: 17, color: weeks > 0 ? gold : faint),
           SizedBox(width: 6),
-          Text('$weeks ${weeks == 1 ? 'week' : 'weeks'}', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: txt)),
+          Text(compact ? '$weeks' : '$weeks ${weeks == 1 ? 'week' : 'weeks'}', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: txt)),
         ]),
       ),
     ));

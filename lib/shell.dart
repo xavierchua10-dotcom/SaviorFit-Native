@@ -24,9 +24,9 @@ import 'local_notif.dart';
 import 'push.dart';
 import 'settings_extra.dart';
 import 'tour.dart';
+import 'rest_clock.dart';
 import 'rest_timer.dart';
 import 'safety.dart';
-import 'rest_bubble.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -306,7 +306,6 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                     ),
                   ),
                 ),
-                Positioned.fill(child: RestBubble(timer: timer, topInset: 70 + MediaQuery.of(context).padding.top, bottomInset: 96 + (_showPill(cur) ? 56 : 0) + MediaQuery.of(context).padding.bottom)),
                 Positioned(
                   left: 0,
                   right: 0,
@@ -367,11 +366,17 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
           title == null
               ? Image.asset(Pal.light ? 'assets/logo-mark-light.png' : 'assets/logo-mark.png', height: 46, errorBuilder: (_, __, ___) => SizedBox(height: 46))
               : Text(title, style: TextStyle(fontFamily: 'Oswald', fontSize: 30, fontWeight: FontWeight.w600, height: 1.1)),
-          Row(children: [
-            StreakPill(weeks: profileStats(cur).streak, onTap: () => go(3)),
-            SizedBox(width: 8),
-            HeaderBtn(key: TourCtl.key('restBtn'), svg: svgClock, onTap: () => showRestPicker(context, cur.restSeconds, timer)),
-          ]),
+          AnimatedBuilder(
+            animation: timer,
+            builder: (context, _) => Row(children: [
+              StreakPill(weeks: profileStats(cur).streak, onTap: () => go(3), compact: timer.running || timer.justDone),
+              SizedBox(width: 8),
+              RestClock(
+                timer: timer,
+                idle: HeaderBtn(key: TourCtl.key('restBtn'), svg: svgClock, onTap: () => showRestPicker(context, cur.restSeconds, timer)),
+              ),
+            ]),
+          ),
         ]),
       ),
     );

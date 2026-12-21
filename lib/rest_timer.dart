@@ -13,6 +13,11 @@ class RestTimer extends ChangeNotifier {
   bool sound = true;
   bool vibrate = true;
   Timer? _t;
+  Timer? _doneT;
+  DateTime? _finishedAt;
+
+  /// True for a few seconds after a rest runs out (the top bar shows a green GO).
+  bool get justDone => _finishedAt != null && DateTime.now().difference(_finishedAt!).inMilliseconds < 3000;
 
   bool get running => _endsAt != null;
   int get endsAtMs => _endsAt?.millisecondsSinceEpoch ?? 0;
@@ -26,6 +31,8 @@ class RestTimer extends ChangeNotifier {
 
   void start(int seconds) {
     _t?.cancel();
+    _doneT?.cancel();
+    _finishedAt = null;
     total = seconds;
     _endsAt = DateTime.now().add(Duration(seconds: seconds));
     _t = Timer.periodic(Duration(milliseconds: 250), (_) {
@@ -70,6 +77,10 @@ class RestTimer extends ChangeNotifier {
 
   void _ring() {
     stop();
+    _finishedAt = DateTime.now();
+    _doneT?.cancel();
+    _doneT = Timer(Duration(milliseconds: 3100), notifyListeners);
+    notifyListeners();
     if (vibrate) HapticFeedback.heavyImpact();
     if (sound) SystemSound.play(SystemSoundType.alert);
   }
@@ -77,6 +88,7 @@ class RestTimer extends ChangeNotifier {
   @override
   void dispose() {
     _t?.cancel();
+    _doneT?.cancel();
     super.dispose();
   }
 }
