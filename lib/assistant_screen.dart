@@ -337,7 +337,7 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
       final r = p.getString(_remKey);
       if (r != null) {
         final o = jsonDecode(r);
-        if (o is Map && o['d'] == DateTime.now().toIso8601String().substring(0, 10) && o['n'] is num) _left = (o['n'] as num).toInt();
+        if (o is Map && o['d'] == DateTime.now().toUtc().toIso8601String().substring(0, 10) && o['n'] is num) _left = (o['n'] as num).toInt();
       }
       await p.remove(_histKey); // the chat opens fresh every time
     } catch (_) {}
@@ -347,7 +347,7 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
   Future<void> _saveRem() async {
     try {
       final p = await SharedPreferences.getInstance();
-      await p.setString(_remKey, jsonEncode({'d': DateTime.now().toIso8601String().substring(0, 10), 'n': _left}));
+      await p.setString(_remKey, jsonEncode({'d': DateTime.now().toUtc().toIso8601String().substring(0, 10), 'n': _left}));
     } catch (_) {}
   }
 
@@ -1095,6 +1095,10 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
       }
     } catch (e) {
       reply = fnError(e);
+      if (e is FirebaseFunctionsException && e.code == 'resource-exhausted') {
+        _left = 0;
+        _saveRem();
+      }
     }
     if (!mounted) return;
     msgs.remove(thinking);
@@ -1517,6 +1521,75 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
     );
   }
 
+  /// When the daily count resets: 00:00 UTC, shown in the phone's own time.
+  String get _resetAt {
+    final n = DateTime.now().toUtc();
+    final l = DateTime.utc(n.year, n.month, n.day + 1).toLocal();
+    final h = l.hour % 12 == 0 ? 12 : l.hour % 12;
+    return '$h:${l.minute.toString().padLeft(2, '0')} ${l.hour < 12 ? 'AM' : 'PM'}';
+  }
+
+  Widget _leftPill() {
+    final warn = _left <= 10;
+    return Padding(
+      padding: EdgeInsets.only(right: 10),
+      child: Center(
+        child: Container(
+          height: 30,
+          padding: EdgeInsets.symmetric(horizontal: 12),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: warn ? gold.withOpacity(.14) : _botBg,
+            borderRadius: BorderRadius.circular(15),
+            border: Border.all(color: warn ? gold.withOpacity(.5) : line.withOpacity(.8)),
+          ),
+          child: Text('$_left left', style: TextStyle(fontFamily: 'JBMono', fontSize: 12.5, fontWeight: FontWeight.w700, color: warn ? gold : dim)),
+        ),
+      ),
+    );
+  }
+
+  Widget _usedUp() {
+    return Container(
+      margin: EdgeInsets.fromLTRB(14, 6, 14, 16),
+      padding: EdgeInsets.fromLTRB(18, 16, 18, 16),
+      decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(24), border: Border.all(color: line.withOpacity(.8))),
+      child: SafeArea(
+        top: false,
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: gold.withOpacity(.16)),
+              child: Icon(Icons.nightlight_round, size: 19, color: gold),
+            ),
+            SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('You used all $_dailyLimit chats today', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w700)),
+                SizedBox(height: 2),
+                Text('Coach is back at $_resetAt', style: TextStyle(fontSize: 13, color: dim)),
+              ]),
+            ),
+          ]),
+          SizedBox(height: 12),
+          Text('You can still log every set the normal way. Nothing else is limited.', style: TextStyle(fontSize: 13, color: dim, height: 1.4)),
+          SizedBox(height: 12),
+          PressFx(child: GestureDetector(
+            onTap: () => Navigator.of(context).maybePop(),
+            child: Container(
+              height: 48,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(16)),
+              child: Text('BACK TO MY WORKOUT', style: TextStyle(fontFamily: 'Oswald', fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: 1.4, color: ink)),
+            ),
+          )),
+        ]),
+      ),
+    );
+  }
+
   Widget _inputBar() {
     final hasText = ctl.text.trim().isNotEmpty || _staged != null;
     return Container(
@@ -1591,6 +1664,7 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
         scrolledUnderElevation: 0,
         title: Text('Tell Coach', style: TextStyle(fontFamily: 'Oswald', fontSize: 21, fontWeight: FontWeight.w600)),
         actions: [
+          if (_data.isPro && _left > 0) _leftPill(),
           if (msgs.isNotEmpty && !busy)
             Padding(
               padding: EdgeInsets.only(right: 10),
@@ -1623,8 +1697,12 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
                   children: [for (final m in msgs.reversed) _bubble(m)],
                 ),
         ),
-        if (!_listening) _chipRow(),
-        _listening ? _recBar() : _inputBar(),
+        if (_data.isPro && _left <= 0)
+          _usedUp()
+        else ...[
+          if (!_listening) _chipRow(),
+          _listening ? _recBar() : _inputBar(),
+        ],
       ]),
     );
   }
