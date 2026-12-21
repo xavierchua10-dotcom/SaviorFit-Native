@@ -54,8 +54,39 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
   double _dx(double w) {
     final ms = slide.value * 280;
     if (slide.value == 0 || slide.value == 1) return 0;
-    if (ms < 110) return -dir * _out.transform(ms / 110) * w;
-    return dir * (1 - _in.transform((ms - 110) / 170)) * w;
+    if (ms < 110) return -dir * _out.transform(ms / 110) * 32.0;
+    return dir * (1 - _in.transform((ms - 110) / 170)) * 32.0;
+  }
+
+  double _op() {
+    final ms = slide.value * 280;
+    if (slide.value == 0 || slide.value == 1) return 1;
+    if (ms < 110) return 1 - _out.transform(ms / 110);
+    return _in.transform((ms - 110) / 170);
+  }
+
+  // The gold pill glides between the tabs.
+  final _barKey = GlobalKey();
+  List<Rect?> _pill = List<Rect?>.filled(4, null);
+
+  void _measure() {
+    if (!mounted) return;
+    final bar = _barKey.currentContext?.findRenderObject();
+    if (bar is! RenderBox || !bar.hasSize) return;
+    final out = List<Rect?>.filled(4, null);
+    for (var i = 0; i < 4; i++) {
+      final o = TourCtl.key('tab$i').currentContext?.findRenderObject();
+      if (o is! RenderBox || !o.hasSize) return;
+      final p = bar.globalToLocal(o.localToGlobal(Offset.zero));
+      out[i] = Rect.fromLTWH(p.dx + (o.size.width - 55) / 2, p.dy + 2, 55, 29);
+    }
+    var same = _pill.every((r) => r != null);
+    if (same) {
+      for (var i = 0; i < 4; i++) {
+        if ((out[i]!.left - _pill[i]!.left).abs() > .5 || (out[i]!.top - _pill[i]!.top).abs() > .5) same = false;
+      }
+    }
+    if (!same) setState(() => _pill = out);
   }
 
   void go(int i) {
@@ -81,7 +112,15 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
 
   void _openCoach(UserData cur, {bool mic = false}) {
     final latest = data ?? cur;
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => AssistantScreen(data: latest, uid: widget.user.uid, onData: setData, onReload: reload, onGoTab: _goFromAssistant, startMic: mic)));
+    Navigator.of(context).push(PageRouteBuilder(
+      transitionDuration: Duration(milliseconds: 340),
+      reverseTransitionDuration: Duration(milliseconds: 260),
+      pageBuilder: (_, __, ___) => AssistantScreen(data: latest, uid: widget.user.uid, onData: setData, onReload: reload, onGoTab: _goFromAssistant, startMic: mic),
+      transitionsBuilder: (_, a, __, child) => SlideTransition(
+        position: Tween<Offset>(begin: Offset(0, 1), end: Offset.zero).animate(CurvedAnimation(parent: a, curve: Cubic(.2, .9, .25, 1), reverseCurve: Curves.easeIn)),
+        child: child,
+      ),
+    ));
   }
 
   /// Text in the slim bar during a workout: the coach's next move when a plan is running, else the hint.
@@ -273,6 +312,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
             );
           }
           final cur = this.data!;
+          WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
           timer.sound = cur.restSound;
           timer.vibrate = cur.restVibrate;
           return Column(children: [
@@ -296,7 +336,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                   child: LayoutBuilder(
                     builder: (context, box) => AnimatedBuilder(
                       animation: slide,
-                      builder: (context, child) => Transform.translate(offset: Offset(_dx(box.maxWidth), 0), child: child),
+                      builder: (context, child) => Opacity(opacity: _op(), child: Transform.translate(offset: Offset(_dx(box.maxWidth), 0), child: child)),
                       child: IndexedStack(index: shown, children: [
                         LogScreen(key: logKey, data: cur, uid: widget.user.uid, onData: setData, onReload: reload, timer: timer, onTell: (mic) => _openCoach(cur, mic: mic)),
                         HistoryScreen(data: cur, uid: widget.user.uid, onReload: reload, onGoLog: () => go(0)),
@@ -334,11 +374,23 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                       heightFactor: 1,
                       child: ConstrainedBox(
                         constraints: BoxConstraints(maxWidth: 480),
-                        child: Row(children: [
-                          for (int i = 0; i < _tabs.length; i++) ...[
-                            if (i == 2) Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: AddButton(key: TourCtl.key('addBtn'), onTap: () => _openAdd(cur))),
-                            Expanded(child: TabItem(key: TourCtl.key('tab$i'), label: _tabs[i][0], svg: _tabs[i][1], active: tab == i, onTap: () => go(i))),
-                          ],
+                        child: Stack(key: _barKey, children: [
+                          if (_pill[tab] != null)
+                            AnimatedPositioned(
+                              duration: Duration(milliseconds: 340),
+                              curve: Cubic(.3, 1.3, .5, 1),
+                              left: _pill[tab]!.left,
+                              top: _pill[tab]!.top,
+                              width: _pill[tab]!.width,
+                              height: _pill[tab]!.height,
+                              child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(color: Pal.light ? Color(0xFFF2D98C) : gold.withOpacity(.28), borderRadius: BorderRadius.circular(16)))),
+                            ),
+                          Row(children: [
+                            for (int i = 0; i < _tabs.length; i++) ...[
+                              if (i == 2) Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: AddButton(key: TourCtl.key('addBtn'), onTap: () => _openAdd(cur))),
+                              Expanded(child: TabItem(key: TourCtl.key('tab$i'), label: _tabs[i][0], svg: _tabs[i][1], active: tab == i, ownPill: _pill[tab] == null, onTap: () => go(i))),
+                            ],
+                          ]),
                         ]),
                       ),
                     ),
@@ -404,7 +456,8 @@ class HeaderBtn extends StatelessWidget {
 
 /// One tab button: icon pops when it becomes active, and squeezes while a finger is down (like the web app).
 class TabItem extends StatefulWidget {
-  TabItem({super.key, required this.label, required this.svg, required this.active, required this.onTap});
+  TabItem({super.key, required this.label, required this.svg, required this.active, required this.onTap, this.ownPill = true});
+  final bool ownPill; // false when the shared gliding pill is shown instead
   final String label;
   final String svg;
   final bool active;
@@ -464,7 +517,7 @@ class _TabItemState extends State<TabItem> with SingleTickerProviderStateMixin {
                 child: AnimatedContainer(
                   duration: Duration(milliseconds: 220),
                   padding: EdgeInsets.symmetric(horizontal: 18, vertical: 5),
-                  decoration: BoxDecoration(color: widget.active ? (Pal.light ? Color(0xFFF2D98C) : gold.withOpacity(.28)) : Colors.transparent, borderRadius: BorderRadius.circular(16)),
+                  decoration: BoxDecoration(color: widget.active && widget.ownPill ? (Pal.light ? Color(0xFFF2D98C) : gold.withOpacity(.28)) : Colors.transparent, borderRadius: BorderRadius.circular(16)),
                   child: Svg(widget.svg, size: 19, color: c),
                 ),
               ),

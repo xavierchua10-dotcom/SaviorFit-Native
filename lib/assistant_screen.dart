@@ -1410,13 +1410,15 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
   Widget _emptyState() => ListView(
         padding: EdgeInsets.fromLTRB(20, 28, 20, 20),
         children: [
-          Align(alignment: Alignment.centerLeft, child: Icon(Icons.auto_awesome, size: 28, color: gold)),
+          Align(alignment: Alignment.centerLeft, child: _Rise(ms: 150, pop: true, child: Icon(Icons.auto_awesome, size: 28, color: gold))),
           SizedBox(height: 12),
-          Text(_greetTitle, style: TextStyle(fontFamily: 'Oswald', fontSize: 28, fontWeight: FontWeight.w700, height: 1.15, color: txt)),
+          _Rise(ms: 250, child: Text(_greetTitle, style: TextStyle(fontFamily: 'Oswald', fontSize: 28, fontWeight: FontWeight.w700, height: 1.15, color: txt))),
           SizedBox(height: 6),
-          Text(_greetSub, style: TextStyle(fontSize: 14.5, height: 1.4, color: dim)),
+          _Rise(ms: 330, child: Text(_greetSub, style: TextStyle(fontSize: 14.5, height: 1.4, color: dim))),
           SizedBox(height: 18),
-          Wrap(spacing: 8, runSpacing: 8, children: [for (final c in _tries) _pill(c)]),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (var i = 0; i < _tries.length; i++) _Rise(ms: 450 + 80 * i, child: _pill(_tries[i])),
+          ]),
         ],
       );
 
@@ -1626,6 +1628,50 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
         if (!_listening) _chipRow(),
         _listening ? _recBar() : _inputBar(),
       ]),
+    );
+  }
+}
+
+
+/// Fades and rises into place after a short delay (the chat page opening).
+class _Rise extends StatefulWidget {
+  _Rise({required this.ms, required this.child, this.pop = false});
+  final int ms;
+  final bool pop;
+  final Widget child;
+  @override
+  State<_Rise> createState() => _RiseState();
+}
+
+class _RiseState extends State<_Rise> with SingleTickerProviderStateMixin {
+  late final AnimationController c = AnimationController(vsync: this, duration: Duration(milliseconds: 420));
+
+  @override
+  void initState() {
+    super.initState();
+    if (WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations) {
+      c.value = 1;
+    } else {
+      Future.delayed(Duration(milliseconds: widget.ms), () {
+        if (mounted) c.forward();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = CurvedAnimation(parent: c, curve: Curves.easeOut);
+    return FadeTransition(
+      opacity: a,
+      child: widget.pop
+          ? ScaleTransition(scale: Tween<double>(begin: .5, end: 1).animate(CurvedAnimation(parent: c, curve: Curves.easeOutBack)), child: widget.child)
+          : SlideTransition(position: Tween<Offset>(begin: Offset(0, .5), end: Offset.zero).animate(a), child: widget.child),
     );
   }
 }
