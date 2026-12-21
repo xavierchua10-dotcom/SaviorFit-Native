@@ -533,13 +533,15 @@ class LogScreenState extends State<LogScreen> {
 
   Future<void> menuBuild() async {
     if (_workoutOpen) return;
-    if (data.active == null) {
-      // Name it first (full screen), then go straight into the logging area.
-      final name = await askWorkoutName(context);
-      if (name == null || !mounted) return;
-      final ok = await run(() => repo.startWith(name.isEmpty ? 'Workout' : name, const <Map<String, dynamic>>[]));
-      if (!ok) return;
-    }
+    // Always name it first (full screen), then go straight into the logging area.
+    final name = await askWorkoutName(context);
+    if (name == null || !mounted) return;
+    final nm = name.isEmpty ? 'Workout' : name;
+    final cur = data.active;
+    final ok = cur == null
+        ? await run(() => repo.startWith(nm, const <Map<String, dynamic>>[]))
+        : await run(() => repo.renameSession(cur.id, nm)); // an empty workout was left open: just name it
+    if (!ok) return;
     if (mounted) setState(() => _building = true);
   }
 
