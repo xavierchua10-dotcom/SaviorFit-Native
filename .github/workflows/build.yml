@@ -126,6 +126,7 @@ jobs:
           fi
           exit $rc
       - uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: saviorfit-native-apk
           path: build/app/outputs/flutter-apk/app-release.apk
