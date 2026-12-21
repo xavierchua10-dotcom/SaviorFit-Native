@@ -18,6 +18,7 @@ import 'ex_lib.dart';
 import 'ex_pic.dart';
 import 'extras.dart';
 import 'models.dart';
+import 'name_workout.dart';
 import 'repo.dart';
 import 'rest_timer.dart';
 import 'routines_screen.dart';
@@ -533,7 +534,10 @@ class LogScreenState extends State<LogScreen> {
   Future<void> menuBuild() async {
     if (_workoutOpen) return;
     if (data.active == null) {
-      final ok = await run(() => repo.startSession());
+      // Name it first (full screen), then go straight into the logging area.
+      final name = await askWorkoutName(context);
+      if (name == null || !mounted) return;
+      final ok = await run(() => repo.startWith(name, const <Map<String, dynamic>>[]));
       if (!ok) return;
     }
     if (mounted) setState(() => _building = true);
@@ -730,6 +734,32 @@ class LogScreenState extends State<LogScreen> {
       final canFinish = !busy && s.exerciseCount > 0;
       children.addAll([
         SizedBox(height: 6),
+        if (s.exercises.isEmpty)
+          KeyedSubtree(key: TourCtl.key('addEx'), child: PressFx(child: GestureDetector(
+            onTap: busy ? null : () => addExercise(s),
+            child: CustomPaint(
+              painter: DashedBorderPainter(color: gold.withOpacity(.7), radius: 26, width: 1.6),
+              child: Container(
+                width: double.infinity,
+                padding: EdgeInsets.symmetric(vertical: 30, horizontal: 20),
+                decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(26)),
+                child: Column(children: [
+                  Container(
+                    width: 52,
+                    height: 52,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: gold.withOpacity(.16), shape: BoxShape.circle),
+                    child: Text('+', style: TextStyle(fontSize: 28, color: gold, height: 1)),
+                  ),
+                  SizedBox(height: 10),
+                  Text('ADD YOUR FIRST EXERCISE', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: 1.3)),
+                  SizedBox(height: 6),
+                  Text('Then tap the gold check to log each set', style: TextStyle(fontSize: 13, color: dim)),
+                ]),
+              ),
+            ),
+          ))),
+        if (s.exercises.isNotEmpty)
         KeyedSubtree(key: TourCtl.key('addEx'), child: PressFx(child: GestureDetector(
           onTap: busy ? null : () => addExercise(s),
           child: Container(
