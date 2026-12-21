@@ -537,7 +537,7 @@ class LogScreenState extends State<LogScreen> {
       // Name it first (full screen), then go straight into the logging area.
       final name = await askWorkoutName(context);
       if (name == null || !mounted) return;
-      final ok = await run(() => repo.startWith(name, const <Map<String, dynamic>>[]));
+      final ok = await run(() => repo.startWith(name.isEmpty ? 'Workout' : name, const <Map<String, dynamic>>[]));
       if (!ok) return;
     }
     if (mounted) setState(() => _building = true);
@@ -600,7 +600,43 @@ class LogScreenState extends State<LogScreen> {
         onOpenTemplates: openTemplates,
       ));
     } else {
-      children.addAll([
+      if (s.exercises.isEmpty) {
+        final started = s.started ?? DateTime.now();
+        children.addAll([
+          SizedBox(height: 6),
+          Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+            Expanded(
+              child: Text(
+                (s.name.trim().isEmpty ? 'Workout' : s.name.trim()).toUpperCase(),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontFamily: 'Oswald', fontSize: 34, fontWeight: FontWeight.w700, letterSpacing: .8, height: 1.1, color: txt),
+              ),
+            ),
+            SizedBox(width: 12),
+            PressFx(child: GestureDetector(
+              onTap: () => _toast('Add an exercise first'),
+              child: Container(
+                height: 40,
+                padding: EdgeInsets.symmetric(horizontal: 18),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: gold.withOpacity(.35), borderRadius: BorderRadius.circular(14)),
+                child: Text('FINISH', style: TextStyle(fontFamily: 'Oswald', fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 1.2, color: Color(0xFF1C1500))),
+              ),
+            )),
+          ]),
+          SizedBox(height: 8),
+          DefaultTextStyle(
+            style: TextStyle(fontFamily: 'JBMono', fontSize: 12, color: Color(0xFFC7CCD3)),
+            child: Row(children: [
+              _ElapsedText(start: started),
+              Text('  \u00b7  ${fmtDay(s.when)}  \u00b7  0 ex  \u00b7  0 sets'),
+            ]),
+          ),
+          SizedBox(height: 18),
+        ]);
+      } else {
+        children.addAll([
         Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
           Expanded(
             child: _NameField(key: ValueKey('name-${s.id}'), name: s.name, onCommit: (v) {
@@ -660,7 +696,8 @@ class LogScreenState extends State<LogScreen> {
           );
         }),
         SectionTitle('Exercises', top: 4),
-      ]);
+        ]);
+      }
       for (final ex in s.exercises) {
         children.add(ExerciseCard(
           key: ValueKey(ex.id),
@@ -2048,5 +2085,40 @@ class _FreshFlashState extends State<FreshFlash> with SingleTickerProviderStateM
         );
       },
     );
+  }
+}
+
+
+/// Ticking "0:00" since the workout was opened.
+class _ElapsedText extends StatefulWidget {
+  _ElapsedText({required this.start});
+  final DateTime start;
+  @override
+  State<_ElapsedText> createState() => _ElapsedTextState();
+}
+
+class _ElapsedTextState extends State<_ElapsedText> {
+  Timer? _t;
+
+  @override
+  void initState() {
+    super.initState();
+    _t = Timer.periodic(Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final secs = DateTime.now().difference(widget.start).inSeconds.clamp(0, 86400 * 2);
+    final h = secs ~/ 3600;
+    final txtv = h > 0 ? '$h:${((secs % 3600) ~/ 60).toString().padLeft(2, '0')}:${(secs % 60).toString().padLeft(2, '0')}' : fmtMMSS(secs);
+    return Text(txtv, style: TextStyle(color: gold, fontWeight: FontWeight.w600));
   }
 }
