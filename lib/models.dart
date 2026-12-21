@@ -111,6 +111,15 @@ class WorkoutSession {
   /// How long the workout took. Uses the first and last logged set times when it can, so a workout opened long
   /// before the first set (or finished long after the last) does not look hours long. Null when unknown or not believable.
   Duration? get duration {
+    final r = _span;
+    return r == null ? null : r.to.difference(r.from);
+  }
+
+  /// Start and end shown on the history page. They follow the first and last logged set, so they agree with the duration.
+  DateTime? get spanStart => _span?.from;
+  DateTime? get spanEnd => _span?.to;
+
+  ({DateTime from, DateTime to})? get _span {
     final a = started, b = when;
     if (a == null || b == null || active) return null;
     DateTime? first, last;
@@ -134,7 +143,7 @@ class WorkoutSession {
     }
     final d = to.difference(from);
     if (d.inSeconds < 60 || d.inHours >= 6) return null;
-    return d;
+    return (from: from, to: to);
   }
   final Map<String, dynamic>? coach;
   final String id;

@@ -363,10 +363,10 @@ class SessionDetail extends StatelessWidget {
             decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16)),
             child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
               Text('Started', style: TextStyle(fontSize: 12.5, color: dim)),
-              Text(SessionTile._time(s.started), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+              Text(SessionTile._time(s.spanStart), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
               Text('→', style: TextStyle(fontSize: 13, color: dim)),
               Text('Finished', style: TextStyle(fontSize: 12.5, color: dim)),
-              Text(SessionTile._time(s.when), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+              Text(SessionTile._time(s.spanEnd), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
             ]),
           ),
         ],
@@ -399,7 +399,16 @@ class SessionDetail extends StatelessWidget {
                     style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                   ),
                 ),
-              for (int i = 0; i < e.sets.length; i++)
+              for (int i = 0; i < e.sets.length; i++) ...[
+                if (i > 0 && _restText(e.sets[i - 1].ts, e.sets[i].ts) != null)
+                  Padding(
+                    padding: EdgeInsets.only(left: 10, top: 2),
+                    child: Row(children: [
+                      Container(width: 2, height: 16, margin: EdgeInsets.only(left: 1), color: line),
+                      SizedBox(width: 14),
+                      Text(_restText(e.sets[i - 1].ts, e.sets[i].ts)!, style: TextStyle(fontSize: 11.5, color: faint)),
+                    ]),
+                  ),
                 Padding(
                   padding: EdgeInsets.symmetric(vertical: 4),
                   child: Row(children: [
@@ -414,11 +423,25 @@ class SessionDetail extends StatelessWidget {
                         child: Text('PR', style: TextStyle(color: Colors.black, fontSize: 10, fontWeight: FontWeight.w800)),
                       ),
                     ],
+                    if (e.sets[i].ts != null) ...[
+                      Spacer(),
+                      Text(SessionTile._time(e.sets[i].ts), style: TextStyle(fontFamily: 'JBMono', fontSize: 12, color: dim)),
+                    ],
                   ]),
                 ),
+              ],
             ]),
           ),
       ]),
     );
+  }
+
+  /// "4 min rest" between two sets, or null when a time is missing or the gap is under a minute.
+  String? _restText(DateTime? a, DateTime? b) {
+    if (a == null || b == null) return null;
+    final m = (b.difference(a).inSeconds / 60).round();
+    if (m < 1) return null;
+    if (m >= 60) return '${m ~/ 60} h ${m % 60} min rest';
+    return '$m min rest';
   }
 }
