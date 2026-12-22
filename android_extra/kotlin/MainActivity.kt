@@ -11,6 +11,7 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private var startFlag = false
+    private var coachFlag = false
     private var permResult: MethodChannel.Result? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -28,6 +29,10 @@ class MainActivity : FlutterActivity() {
             if (i != null && i.getBooleanExtra("nw_start", false)) {
                 startFlag = true
                 i.removeExtra("nw_start")
+            }
+            if (i != null && i.getBooleanExtra("nw_coach", false)) {
+                coachFlag = true
+                i.removeExtra("nw_coach")
             }
         } catch (_: Throwable) {
         }
@@ -66,6 +71,7 @@ class MainActivity : FlutterActivity() {
                         StepSensor.readOnce(applicationContext, 3000) { v ->
                             try {
                                 val today = if (v != null) StepStore.record(applicationContext, v, System.currentTimeMillis()) else StepStore.today(applicationContext)
+                                StepsWidget.refresh(applicationContext)
                                 result.success(mapOf("ok" to (v != null), "today" to today, "history" to StepStore.history(applicationContext)))
                             } catch (_: Throwable) {
                                 result.success(null)
@@ -91,6 +97,15 @@ class MainActivity : FlutterActivity() {
                     "update" -> {
                         NextWorkoutWidget.save(applicationContext, call.argument<String>("title") ?: "", call.argument<String>("sub") ?: "")
                         result.success(true)
+                    }
+                    "week" -> {
+                        WeekWidget.save(applicationContext, call.argument<Int>("count") ?: 0, call.argument<Int>("goal") ?: 0)
+                        result.success(true)
+                    }
+                    "consumeCoach" -> {
+                        val f = coachFlag
+                        coachFlag = false
+                        result.success(f)
                     }
                     "consumeStart" -> {
                         val f = startFlag

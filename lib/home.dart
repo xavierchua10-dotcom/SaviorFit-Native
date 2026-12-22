@@ -148,7 +148,10 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _widgetStart());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _widgetStart();
+      _widgetCoach();
+    });
   }
 
   @override
@@ -162,8 +165,15 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _widgetStart();
+      _widgetCoach();
       StepsCtl.I.refresh();
     }
+  }
+
+  // The "Tell Coach" widget opens the app here and starts listening.
+  Future<void> _widgetCoach() async {
+    if (!await WidgetSync.consumeCoach() || !mounted) return;
+    widget.onTell(true);
   }
 
   // The widget's Start button opens the app here and starts the top pick.
@@ -453,6 +463,7 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
               },
         canStart ? () => _start(c) : null);
     final st = _stats();
+    WidgetsBinding.instance.addPostFrameCallback((_) => WidgetSync.pushWeek(st.week, data.weekGoal ?? 0));
     final hr = DateTime.now().hour;
     final fresh = data.routines.isEmpty && data.done.isEmpty;
     final hi = SeasonCtl.greeting ?? (fresh ? 'Welcome to SaviorFit 👋' : '${hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening'} 👋');

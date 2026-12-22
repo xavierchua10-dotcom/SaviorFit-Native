@@ -19,6 +19,10 @@ class StepAlarmReceiver : BroadcastReceiver() {
                 } catch (_: Throwable) {
                 }
                 try {
+                    StepsWidget.refresh(context)
+                } catch (_: Throwable) {
+                }
+                try {
                     StepStore.scheduleMidnight(context)
                 } catch (_: Throwable) {
                 }
