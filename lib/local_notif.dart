@@ -26,6 +26,9 @@ class LocalNotif {
     try {
       await _p.initialize(const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')));
       _ready = true;
+      try {
+        await _a?.deleteNotificationChannel('rest_over'); // the old silent one
+      } catch (_) {}
     } catch (_) {}
   }
 
@@ -48,11 +51,12 @@ class LocalNotif {
     }
   }
 
-  static const _details = NotificationDetails(
+  static final _details = NotificationDetails(
     android: AndroidNotificationDetails(
-      'rest_over',
+      'rest_over_bell',
       'Rest timer',
       channelDescription: 'Tells you when your rest is over',
+      sound: RawResourceAndroidNotificationSound('bell'),
       importance: Importance.high,
       priority: Priority.high,
       category: AndroidNotificationCategory.alarm,

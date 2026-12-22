@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -75,6 +76,21 @@ class RestTimer extends ChangeNotifier {
     notifyListeners();
   }
 
+  static AudioPlayer? _bell;
+
+  /// Our own bell sound. It uses the notification volume, so a silent phone stays silent.
+  Future<void> _playBell() async {
+    try {
+      final b = _bell ??= AudioPlayer();
+      await b.setAudioContext(AudioContext(
+        android: AudioContextAndroid(usageType: AndroidUsageType.notification, contentType: AndroidContentType.sonification, audioFocus: AndroidAudioFocus.gainTransientMayDuck),
+        iOS: AudioContextIOS(),
+      ));
+      await b.stop();
+      await b.play(AssetSource('sounds/bell.wav'));
+    } catch (_) {}
+  }
+
   void _ring() {
     stop();
     _finishedAt = DateTime.now();
@@ -82,7 +98,7 @@ class RestTimer extends ChangeNotifier {
     _doneT = Timer(Duration(milliseconds: 3100), notifyListeners);
     notifyListeners();
     if (vibrate) HapticFeedback.heavyImpact();
-    if (sound) SystemSound.play(SystemSoundType.alert);
+    if (sound) _playBell();
   }
 
   @override
