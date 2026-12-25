@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'content.dart';
 import 'ex_lib.dart';
 import 'ex_pic.dart';
+import 'fit_scale.dart';
 import 'local_notif.dart';
 import 'login_screen.dart';
 import 'templates_screen.dart';
@@ -55,6 +56,7 @@ class SaviorFitApp extends StatelessWidget {
           return MaterialApp(
             debugShowCheckedModeBanner: false,
             title: 'SaviorFit',
+            builder: (context, child) => FitScale(child: child ?? const SizedBox.shrink()),
             theme: ThemeData(
               brightness: b,
               fontFamily: 'Inter',
