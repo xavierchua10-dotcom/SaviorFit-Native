@@ -113,7 +113,7 @@ class _ChallengeCardState extends State<ChallengeCard> {
           child: Padding(
             padding: EdgeInsets.only(right: 6),
             child: go
-                ? PressFx(child: FilledButton(onPressed: f, style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Colors.black), child: Text(t, style: TextStyle(fontWeight: FontWeight.w800))))
+                ? PressFx(child: FilledButton(onPressed: f, style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Colors.black), child: Text(t, maxLines: 1, softWrap: false, style: TextStyle(fontWeight: FontWeight.w800))))
                 : PressFx(child: OutlinedButton(onPressed: f, style: OutlinedButton.styleFrom(foregroundColor: txt, side: BorderSide(color: line)), child: Text(t))),
           ),
         );
@@ -149,12 +149,15 @@ class _ChallengeCardState extends State<ChallengeCard> {
             Text('$n / ${ch.target}', style: TextStyle(fontFamily: 'JBMono', fontWeight: FontWeight.w700)),
             SizedBox(height: 10),
           ],
-          Row(children: [
-            if (ch.reps) ...[
+          if (ch.reps) ...[
+            Row(children: [
               btn('−10', (busy || n <= 0) ? null : () => _write({'n': (n - 10).clamp(0, ch.target), 'done': false})),
               btn('+10', busy ? null : () => _add(ch, n, 10)),
               btn('+20', busy ? null : () => _add(ch, n, 20)),
-            ],
+            ]),
+            SizedBox(height: 8),
+          ],
+          Row(children: [
             btn('Mark done', busy ? null : () => _write({'n': ch.reps ? ch.target : 1, 'done': true, 'prev': n}, finished: true), go: true),
           ]),
         ],
