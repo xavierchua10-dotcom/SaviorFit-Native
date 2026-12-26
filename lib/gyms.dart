@@ -248,49 +248,6 @@ class _GymMapScreenState extends State<GymMapScreen> {
 
   gm.LatLng _g(LatLng p) => gm.LatLng(p.latitude, p.longitude);
 
-  Map<String, dynamic> _circle(LatLng p, double radius) => {
-        'circle': {
-          'center': {'latitude': p.latitude, 'longitude': p.longitude},
-          'radius': radius
-        }
-      };
-
-  /// Asks Google Places. Throws _Busy when the daily limit is used up.
-  Future<List<_Hit>> _places(String method, Map<String, dynamic> body) async {
-    final c = HttpClient()..connectionTimeout = Duration(seconds: 8);
-    try {
-      final req = await c.postUrl(Uri.https('places.googleapis.com', '/v1/places:$method'));
-      req.headers.set('Content-Type', 'application/json; charset=utf-8');
-      req.headers.set('X-Goog-Api-Key', _mapsKey);
-      req.headers.set('X-Goog-FieldMask', 'places.displayName,places.formattedAddress,places.location');
-      req.headers.set('X-Android-Package', _androidPkg);
-      req.headers.set('X-Android-Cert', _androidCert);
-      req.add(utf8.encode(jsonEncode(body)));
-      final res = await req.close().timeout(Duration(seconds: 15));
-      final text = await res.transform(utf8.decoder).join();
-      if (res.statusCode == 429) throw _Busy();
-      if (res.statusCode != 200) throw HttpException('Places ${res.statusCode}');
-      final j = jsonDecode(text);
-      final out = <_Hit>[];
-      final list = j is Map ? j['places'] : null;
-      if (list is List) {
-        for (final x in list) {
-          if (x is! Map) continue;
-          final name = x['displayName'] is Map ? x['displayName']['text'] : null;
-          final at = x['location'];
-          if (name == null || at is! Map) continue;
-          final la = at['latitude'];
-          final lo = at['longitude'];
-          if (la is! num || lo is! num) continue;
-          out.add(_Hit('$name', LatLng(la.toDouble(), lo.toDouble()), '${x['formattedAddress'] ?? ''}'));
-        }
-      }
-      return out;
-    } finally {
-      c.close();
-    }
-  }
-
   Future<void> _mine() async {
     setState(() => _msg = '');
     if (!await GymLoc.ensure(ask: true)) {
@@ -317,26 +274,7 @@ class _GymMapScreenState extends State<GymMapScreen> {
     });
     final found = <_Hit>[];
     try {
-      if (_google) {
-        found.addAll(await _places('searchText', {'textQuery': q, 'maxResultCount': 5, 'locationBias': _circle(_pin, 30000)}));
-      } else {
-        final c = HttpClient()..connectionTimeout = Duration(seconds: 8);
-        final req = await c.getUrl(Uri.https('nominatim.openstreetmap.org', '/search', {'q': q, 'format': 'jsonv2', 'limit': '5'}));
-        req.headers.set('User-Agent', 'SaviorFit/1.0 (gym picker)');
-        final res = await req.close().timeout(Duration(seconds: 10));
-        final body = await res.transform(utf8.decoder).join();
-        c.close();
-        final j = jsonDecode(body);
-        if (j is List) {
-          for (final x in j) {
-            if (x is! Map) continue;
-            final la = double.tryParse('${x['lat']}');
-            final lo = double.tryParse('${x['lon']}');
-            if (la == null || lo == null) continue;
-            found.add(_Hit('${x['display_name'] ?? q}', LatLng(la, lo)));
-          }
-        }
-      }
+      found.addAll(await _byName(q, _pin));
     } on _Busy {
       if (mounted) setState(() => _msg = 'Search is busy today. Tap the map instead.');
     } catch (_) {
@@ -366,38 +304,7 @@ class _GymMapScreenState extends State<GymMapScreen> {
     var failed = false;
     var busy = false;
     try {
-      if (_google) {
-        found.addAll(await _places('searchNearby', {
-          'includedTypes': ['gym', 'fitness_center'],
-          'maxResultCount': 20,
-          'locationRestriction': _circle(c0, 3000),
-        }));
-      } else {
-      final a = 'around:3000,${c0.latitude},${c0.longitude}';
-      final q = '[out:json][timeout:15];(nwr["leisure"="fitness_centre"]($a);nwr["amenity"="gym"]($a);nwr["leisure"="sports_centre"]["sport"~"fitness|gym"]($a););out center 40;';
-      final c = HttpClient()..connectionTimeout = Duration(seconds: 8);
-      final req = await c.getUrl(Uri.https('overpass-api.de', '/api/interpreter', {'data': q}));
-      req.headers.set('User-Agent', 'SaviorFit/1.0 (gym picker)');
-      final res = await req.close().timeout(Duration(seconds: 20));
-      final body = await res.transform(utf8.decoder).join();
-      c.close();
-      final j = jsonDecode(body);
-      final els = j is Map ? j['elements'] : null;
-      if (els is List) {
-        for (final x in els) {
-          if (x is! Map) continue;
-          final tags = x['tags'];
-          final name = tags is Map ? tags['name'] : null;
-          if (name == null || '$name'.trim().isEmpty) continue;
-          final ctr = x['center'];
-          final la = double.tryParse('${x['lat'] ?? (ctr is Map ? ctr['lat'] : null)}');
-          final lo = double.tryParse('${x['lon'] ?? (ctr is Map ? ctr['lon'] : null)}');
-          if (la == null || lo == null) continue;
-          if (found.any((h) => h.title == '$name')) continue;
-          found.add(_Hit('$name', LatLng(la, lo)));
-        }
-      }
-      }
+      found.addAll(await _nearby(c0, 3000));
     } on _Busy {
       busy = true;
     } catch (_) {
@@ -642,6 +549,245 @@ class _GymMapScreenState extends State<GymMapScreen> {
   }
 }
 
+Map<String, dynamic> _circle(LatLng p, double radius) => {
+      'circle': {
+        'center': {'latitude': p.latitude, 'longitude': p.longitude},
+        'radius': radius
+      }
+    };
+
+/// Asks Google Places. Throws _Busy when the daily limit is used up.
+Future<List<_Hit>> _places(String method, Map<String, dynamic> body) async {
+  final c = HttpClient()..connectionTimeout = Duration(seconds: 8);
+  try {
+    final req = await c.postUrl(Uri.https('places.googleapis.com', '/v1/places:$method'));
+    req.headers.set('Content-Type', 'application/json; charset=utf-8');
+    req.headers.set('X-Goog-Api-Key', _mapsKey);
+    req.headers.set('X-Goog-FieldMask', 'places.displayName,places.formattedAddress,places.location');
+    req.headers.set('X-Android-Package', _androidPkg);
+    req.headers.set('X-Android-Cert', _androidCert);
+    req.add(utf8.encode(jsonEncode(body)));
+    final res = await req.close().timeout(Duration(seconds: 15));
+    final text = await res.transform(utf8.decoder).join();
+    if (res.statusCode == 429) throw _Busy();
+    if (res.statusCode != 200) throw HttpException('Places ${res.statusCode}');
+    final j = jsonDecode(text);
+    final out = <_Hit>[];
+    final list = j is Map ? j['places'] : null;
+    if (list is List) {
+      for (final x in list) {
+        if (x is! Map) continue;
+        final name = x['displayName'] is Map ? x['displayName']['text'] : null;
+        final at = x['location'];
+        if (name == null || at is! Map) continue;
+        final la = at['latitude'];
+        final lo = at['longitude'];
+        if (la is! num || lo is! num) continue;
+        out.add(_Hit('$name', LatLng(la.toDouble(), lo.toDouble()), '${x['formattedAddress'] ?? ''}'));
+      }
+    }
+    return out;
+  } finally {
+    c.close();
+  }
+}
+
+Future<dynamic> _getJson(Uri url) async {
+  final c = HttpClient()..connectionTimeout = Duration(seconds: 8);
+  try {
+    final req = await c.getUrl(url);
+    req.headers.set('User-Agent', 'SaviorFit/1.0 (gym picker)');
+    final res = await req.close().timeout(Duration(seconds: 20));
+    return jsonDecode(await res.transform(utf8.decoder).join());
+  } finally {
+    c.close();
+  }
+}
+
+/// Gyms within [radius] metres, closest first.
+Future<List<_Hit>> _nearby(LatLng at, double radius) async {
+  final found = <_Hit>[];
+  if (_google) {
+    found.addAll(await _places('searchNearby', {
+      'includedTypes': ['gym', 'fitness_center'],
+      'maxResultCount': 20,
+      'rankPreference': 'DISTANCE',
+      'locationRestriction': _circle(at, radius),
+    }));
+    return found;
+  }
+  final a = 'around:${radius.round()},${at.latitude},${at.longitude}';
+  final q = '[out:json][timeout:15];(nwr["leisure"="fitness_centre"]($a);nwr["amenity"="gym"]($a);nwr["leisure"="sports_centre"]["sport"~"fitness|gym"]($a););out center 40;';
+  final j = await _getJson(Uri.https('overpass-api.de', '/api/interpreter', {'data': q}));
+  final els = j is Map ? j['elements'] : null;
+  if (els is List) {
+    for (final x in els) {
+      if (x is! Map) continue;
+      final tags = x['tags'];
+      final name = tags is Map ? tags['name'] : null;
+      if (name == null || '$name'.trim().isEmpty) continue;
+      final ctr = x['center'];
+      final la = double.tryParse('${x['lat'] ?? (ctr is Map ? ctr['lat'] : null)}');
+      final lo = double.tryParse('${x['lon'] ?? (ctr is Map ? ctr['lon'] : null)}');
+      if (la == null || lo == null) continue;
+      if (found.any((h) => h.title == '$name')) continue;
+      found.add(_Hit('$name', LatLng(la, lo)));
+    }
+  }
+  double far(_Hit h) => Geolocator.distanceBetween(at.latitude, at.longitude, h.point.latitude, h.point.longitude);
+  found.sort((x, y) => far(x).compareTo(far(y)));
+  return found;
+}
+
+/// Places matching what was typed, favouring ones close to [near].
+Future<List<_Hit>> _byName(String q, LatLng near) async {
+  if (_google) return _places('searchText', {'textQuery': q, 'maxResultCount': 5, 'locationBias': _circle(near, 30000)});
+  final j = await _getJson(Uri.https('nominatim.openstreetmap.org', '/search', {'q': q, 'format': 'jsonv2', 'limit': '5'}));
+  final found = <_Hit>[];
+  if (j is List) {
+    for (final x in j) {
+      if (x is! Map) continue;
+      final la = double.tryParse('${x['lat']}');
+      final lo = double.tryParse('${x['lon']}');
+      if (la == null || lo == null) continue;
+      found.add(_Hit('${x['display_name'] ?? q}', LatLng(la, lo)));
+    }
+  }
+  return found;
+}
+
+/// "Find gym" from the Log screen: pick from the gyms near you, or type a name.
+class _FindGymSheet extends StatefulWidget {
+  _FindGymSheet();
+  @override
+  State<_FindGymSheet> createState() => _FindGymSheetState();
+}
+
+class _FindGymSheetState extends State<_FindGymSheet> {
+  final TextEditingController _q = TextEditingController();
+  LatLng? _me;
+  List<_Hit> _list = [];
+  bool _loading = true;
+  String _msg = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _around();
+  }
+
+  @override
+  void dispose() {
+    _q.dispose();
+    super.dispose();
+  }
+
+  Future<void> _run(Future<List<_Hit>> Function() search, String empty) async {
+    setState(() {
+      _loading = true;
+      _msg = '';
+      _list = [];
+    });
+    var found = <_Hit>[];
+    var msg = '';
+    try {
+      found = await search();
+      if (found.isEmpty) msg = empty;
+    } on _Busy {
+      msg = 'Search is busy today. Add your gym from Profile, My gyms.';
+    } catch (_) {
+      msg = 'Search needs internet.';
+    }
+    if (!mounted) return;
+    setState(() {
+      _loading = false;
+      _list = found;
+      _msg = msg;
+    });
+  }
+
+  Future<void> _around() async {
+    final p = await GymLoc.ensure(ask: true) ? await GymLoc.now() : null;
+    if (!mounted) return;
+    if (p == null) {
+      setState(() {
+        _loading = false;
+        _msg = 'Could not get your location. Turn it on, or type the gym name.';
+      });
+      return;
+    }
+    final me = LatLng(p.latitude, p.longitude);
+    _me = me;
+    await _run(() => _nearby(me, 500), 'No gym found near you. Type its name.');
+  }
+
+  Future<void> _search() async {
+    final q = _q.text.trim();
+    if (q.isEmpty || _loading) return;
+    FocusScope.of(context).unfocus();
+    await _run(() => _byName(q, _me ?? LatLng(3.1390, 101.6869)), 'No place found. Try another name.');
+  }
+
+  Future<void> _choose(_Hit h) async {
+    final me = _me;
+    // Standing near it: remember where you are, so it is recognised next time (big malls).
+    var at = h.point;
+    if (me != null && Geolocator.distanceBetween(me.latitude, me.longitude, h.point.latitude, h.point.longitude) <= 300) at = me;
+    final name = h.title.split(',').first.trim();
+    final known = GymStore.list.value.any((g) => g.name == name && Geolocator.distanceBetween(g.lat, g.lng, at.latitude, at.longitude) <= kGymRadius);
+    if (!known) await GymStore.add(Gym(name: name, lat: at.latitude, lng: at.longitude));
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    return Padding(
+      padding: EdgeInsets.only(bottom: mq.viewInsets.bottom),
+      child: SizedBox(
+        height: mq.size.height * .6,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(16, 16, 16, mq.padding.bottom),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('Find gym', style: TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w600, color: txt)),
+            SizedBox(height: 10),
+            TextField(
+              controller: _q,
+              textInputAction: TextInputAction.search,
+              onSubmitted: (_) => _search(),
+              style: TextStyle(fontSize: 15, color: txt),
+              decoration: InputDecoration(
+                hintText: 'Not listed? Type the name',
+                hintStyle: TextStyle(color: dim),
+                filled: true,
+                fillColor: panel,
+                suffixIcon: IconButton(tooltip: 'Search', icon: Icon(Icons.search, color: gold), onPressed: _search),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: line)),
+                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: line)),
+              ),
+            ),
+            SizedBox(height: 8),
+            if (_loading) Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator(color: gold))),
+            if (_msg.isNotEmpty) Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text(_msg, style: TextStyle(fontSize: 14, color: dim))),
+            Expanded(
+              child: ListView(children: [
+                for (final h in _list)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(Icons.fitness_center, color: gold),
+                    title: Text(h.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, color: txt)),
+                    subtitle: h.address.isEmpty ? null : Text(h.address, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: dim)),
+                    onTap: () => _choose(h),
+                  ),
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
 /// Card on the Log screen: shows up when you open the app at a saved gym.
 class GymHere extends StatefulWidget {
   GymHere({super.key, required this.onStart, required this.busy, required this.active});
@@ -695,10 +841,35 @@ class _GymHereState extends State<GymHere> with WidgetsBindingObserver {
     if (mounted && found != _at) setState(() => _at = found);
   }
 
+  Widget _findButton() {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Padding(
+        padding: EdgeInsets.only(bottom: 12),
+        child: PressFx(
+          child: GestureDetector(
+            onTap: () => showModalBottomSheet(context: context, isScrollControlled: true, backgroundColor: bg, builder: (_) => _FindGymSheet()),
+            child: Container(
+              height: 40,
+              padding: EdgeInsets.symmetric(horizontal: 14),
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), border: Border.all(color: gold.withOpacity(.55))),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.place_outlined, size: 18, color: gold),
+                SizedBox(width: 6),
+                Text('Find gym', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: gold)),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final at = _at;
-    if (at == null || widget.active) return SizedBox.shrink();
+    if (widget.active) return SizedBox.shrink();
+    if (at == null) return _findButton();
     return Padding(
       padding: EdgeInsets.only(bottom: 12),
       child: Container(
