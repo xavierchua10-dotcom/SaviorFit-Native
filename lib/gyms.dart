@@ -133,7 +133,7 @@ class _GymsScreenState extends State<GymsScreen> {
           return ListView(padding: EdgeInsets.fromLTRB(16, 4, 16, 40), children: [
             Padding(
               padding: EdgeInsets.only(bottom: 14),
-              child: Text('Save your gym. When you open SaviorFit there, it asks if you want to start. Your location stays on your phone.', style: TextStyle(fontSize: 14, height: 1.4, color: dim)),
+              child: Text('Save your gym. When you open SaviorFit there, it asks if you want to start. Saved gyms stay on your phone. Map search and finding nearby gyms use OpenStreetMap.', style: TextStyle(fontSize: 14, height: 1.4, color: dim)),
             ),
             for (var i = 0; i < gyms.length; i++)
               Container(
