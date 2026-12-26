@@ -17,6 +17,7 @@ import 'login_screen.dart';
 import 'ex_lib.dart';
 import 'ex_pic.dart';
 import 'extras.dart';
+import 'gyms.dart';
 import 'models.dart';
 import 'name_workout.dart';
 import 'repo.dart';
@@ -483,6 +484,7 @@ class LogScreenState extends State<LogScreen> {
       closedIds.clear();
     });
     _bg(() => repo.finishSession(s.id));
+    unawaited(GymPlaces.record(fin.id));
     if (!mounted) return;
     if (widget.data.rawSettings['sessionSummary'] != false) {
       await showSessionSummary(context, snapshot, fin);

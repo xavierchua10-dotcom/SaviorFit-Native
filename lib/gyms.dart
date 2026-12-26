@@ -9,6 +9,7 @@ import 'package:google_maps_flutter/google_maps_flutter.dart' as gm;
 import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'models.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -80,6 +81,75 @@ class GymStore {
   }
 }
 
+/// A spot where workouts were finished. Kept on the phone only.
+class _Place {
+  _Place(this.lat, this.lng, this.visits, this.sessionId);
+  final double lat;
+  final double lng;
+  int visits;
+  String sessionId; // the last workout finished here
+
+  Map<String, dynamic> toJson() => {'lat': lat, 'lng': lng, 'visits': visits, 'session': sessionId};
+}
+
+/// The app learns gyms by itself: finish a workout twice at one spot and it is recognised.
+class GymPlaces {
+  static const _key = 'sf_places_v1';
+  static const _askedKey = 'sf_places_asked';
+  static final ValueNotifier<int> changed = ValueNotifier<int>(0);
+
+  static Future<List<_Place>> _load() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      final j = jsonDecode(p.getString(_key) ?? '[]');
+      if (j is! List) return <_Place>[];
+      return [
+        for (final x in j)
+          if (x is Map && x['lat'] is num && x['lng'] is num)
+            _Place((x['lat'] as num).toDouble(), (x['lng'] as num).toDouble(), x['visits'] is int ? x['visits'] as int : 1, '${x['session']}')
+      ];
+    } catch (_) {
+      return <_Place>[];
+    }
+  }
+
+  static Future<void> _save(List<_Place> l) async {
+    final p = await SharedPreferences.getInstance();
+    await p.setString(_key, jsonEncode([for (final x in l) x.toJson()]));
+    changed.value++;
+  }
+
+  static _Place? _near(List<_Place> l, double lat, double lng) {
+    for (final x in l) {
+      if (Geolocator.distanceBetween(lat, lng, x.lat, x.lng) <= kGymRadius + 30) return x;
+    }
+    return null;
+  }
+
+  /// Call when a workout is finished. Asks for location only the first time.
+  static Future<void> record(String sessionId) async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      final ask = !(p.getBool(_askedKey) ?? false);
+      if (ask) await p.setBool(_askedKey, true);
+      if (!await GymLoc.ensure(ask: ask)) return;
+      // A fresh reading only: an old position could mark the wrong place.
+      final at = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 10)));
+      final l = await _load();
+      final here = _near(l, at.latitude, at.longitude);
+      if (here == null) {
+        l.add(_Place(at.latitude, at.longitude, 1, sessionId));
+      } else if (here.sessionId != sessionId) {
+        here.visits++;
+        here.sessionId = sessionId;
+      }
+      await _save(l);
+    } catch (_) {}
+  }
+
+  static Future<void> forget() async => _save(<_Place>[]);
+}
+
 class GymLoc {
   /// True when we may read the location. With [ask] it shows the phone's permission box.
   static Future<bool> ensure({bool ask = false}) async {
@@ -140,7 +210,17 @@ class _GymsScreenState extends State<GymsScreen> {
           return ListView(padding: EdgeInsets.fromLTRB(16, 4, 16, 40), children: [
             Padding(
               padding: EdgeInsets.only(bottom: 14),
-              child: Text('Save your gym. When you open SaviorFit there, it asks if you want to start. Saved gyms stay on your phone. Map search and finding nearby gyms use ${_google ? 'Google Maps' : 'OpenStreetMap'}.', style: TextStyle(fontSize: 14, height: 1.4, color: dim)),
+              child: Text('Save your gym. When you open SaviorFit there, it asks if you want to start. Saved gyms, and places where you finish workouts, stay on your phone. Map search and finding nearby gyms use ${_google ? 'Google Maps' : 'OpenStreetMap'}.', style: TextStyle(fontSize: 14, height: 1.4, color: dim)),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: () async {
+                  await GymPlaces.forget();
+                  if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Remembered places cleared.')));
+                },
+                child: Text('Forget remembered places', style: TextStyle(color: dim)),
+              ),
             ),
             for (var i = 0; i < gyms.length; i++)
               Container(
@@ -790,8 +870,10 @@ class _FindGymSheetState extends State<_FindGymSheet> {
 
 /// Card on the Log screen: shows up when you open the app at a saved gym.
 class GymHere extends StatefulWidget {
-  GymHere({super.key, required this.onStart, required this.busy, required this.active});
+  GymHere({super.key, required this.onStart, required this.busy, required this.active, required this.done, required this.onRepeat});
   final VoidCallback onStart;
+  final List<WorkoutSession> done; // finished workouts
+  final void Function(WorkoutSession) onRepeat;
   final bool busy;
   final bool active;
   @override
@@ -800,6 +882,7 @@ class GymHere extends StatefulWidget {
 
 class _GymHereState extends State<GymHere> with WidgetsBindingObserver {
   String? _at;
+  String? _usualId; // last workout finished at this spot, once it is a known place
 
   @override
   void initState() {
@@ -807,12 +890,14 @@ class _GymHereState extends State<GymHere> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     GymStore.list.addListener(_check);
     GymStore.load().then((_) => _check());
+    GymPlaces.changed.addListener(_check);
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     GymStore.list.removeListener(_check);
+    GymPlaces.changed.removeListener(_check);
     super.dispose();
   }
 
@@ -823,8 +908,9 @@ class _GymHereState extends State<GymHere> with WidgetsBindingObserver {
 
   Future<void> _check() async {
     final gyms = GymStore.list.value;
-    if (gyms.isEmpty) {
-      if (_at != null && mounted) setState(() => _at = null);
+    final places = await GymPlaces._load();
+    if (gyms.isEmpty && !places.any((x) => x.visits >= 2)) {
+      if ((_at != null || _usualId != null) && mounted) setState(() => _at = _usualId = null);
       return;
     }
     if (!await GymLoc.ensure()) return;
@@ -838,7 +924,14 @@ class _GymHereState extends State<GymHere> with WidgetsBindingObserver {
         break;
       }
     }
-    if (mounted && found != _at) setState(() => _at = found);
+    final place = GymPlaces._near(places, p.latitude, p.longitude);
+    final usual = place != null && place.visits >= 2 ? place.sessionId : null;
+    if (mounted && (found != _at || usual != _usualId)) {
+      setState(() {
+        _at = found;
+        _usualId = usual;
+      });
+    }
   }
 
   Widget _findButton() {
@@ -869,7 +962,11 @@ class _GymHereState extends State<GymHere> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final at = _at;
     if (widget.active) return SizedBox.shrink();
-    if (at == null) return _findButton();
+    WorkoutSession? usual;
+    for (final s in widget.done) {
+      if (s.id == _usualId) usual = s;
+    }
+    if (at == null && usual == null) return _findButton();
     return Padding(
       padding: EdgeInsets.only(bottom: 12),
       child: Container(
@@ -882,19 +979,20 @@ class _GymHereState extends State<GymHere> with WidgetsBindingObserver {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('YOU ARE HERE', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 2, color: gold)),
-                Text(at, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w600, color: txt)),
+                Text(at ?? 'Your gym', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w600, color: txt)),
+                if (usual != null) Text('Usual here: ${usual.title}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: dim)),
               ]),
             ),
           ]),
           SizedBox(height: 12),
           PressFx(
             child: GestureDetector(
-              onTap: widget.busy ? null : widget.onStart,
+              onTap: widget.busy ? null : (usual == null ? widget.onStart : () => widget.onRepeat(usual!)),
               child: Container(
                 height: 52,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(14)),
-                child: Text('START WORKOUT', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: 1.5, color: Colors.black)),
+                child: Text(usual == null ? 'START WORKOUT' : 'START IT', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: 1.5, color: Colors.black)),
               ),
             ),
           ),

@@ -623,7 +623,7 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
         ),
       ),
       if (_deloadN() > 0) ...[_deloadCard(_deloadN()), SizedBox(height: 12)],
-      GymHere(busy: widget.busy, active: widget.data.active?.exercises.isNotEmpty ?? false, onStart: widget.onStartBlank),
+      GymHere(busy: widget.busy, active: widget.data.active?.exercises.isNotEmpty ?? false, onStart: widget.onStartBlank, done: data.done, onRepeat: widget.onStartRepeat),
       hero,
       SizedBox(height: 12),
       PressFx(child: GestureDetector(
