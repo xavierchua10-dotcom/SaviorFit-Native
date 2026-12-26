@@ -73,6 +73,15 @@ jobs:
               open(f, 'w').write(s)
           print(s)
           PY
+      - name: Add the Google Maps key (only if the secret is set)
+        env:
+          MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
+        run: |
+          if [ -n "$MAPS_API_KEY" ]; then
+            sed -i "s#</application>#    <meta-data android:name=\"com.google.android.geo.API_KEY\" android:value=\"$MAPS_API_KEY\"/>\n    </application>#" android/app/src/main/AndroidManifest.xml
+          else
+            echo "No MAPS_API_KEY secret, keeping the free map"
+          fi
       - name: Use the same test signing key every build
         run: |
           mkdir -p ~/.android
@@ -117,9 +126,11 @@ jobs:
           EOF
       - run: flutter pub get
       - name: Build APK
+        env:
+          MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
         run: |
           set +e
-          flutter build apk --release --build-number=${{ github.run_number }} 2>&1 | tee build.log
+          flutter build apk --release --build-number=${{ github.run_number }} --dart-define=MAPS_API_KEY="$MAPS_API_KEY" --dart-define=ANDROID_PKG=com.saviorfitlogger.saviorfit_native --dart-define=ANDROID_CERT=2E0743C942B24F9BE06353B53CA22C74D39B90C8 2>&1 | tee build.log
           rc=${PIPESTATUS[0]}
           if [ $rc -ne 0 ]; then
             grep -E "Error|error:|FAILURE|What went wrong|Could not|lib/.*:[0-9]+" build.log | head -40 | while IFS= read -r l; do echo "::error::${l:0:400}"; done

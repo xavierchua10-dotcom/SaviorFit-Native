@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart' as gm;
 import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -13,6 +14,12 @@ import 'widgets.dart';
 
 /// A spot counts as "at the gym" within this many metres.
 const double kGymRadius = 100;
+
+/// Google Maps is used when the build has a key; without one the free map stays.
+const String _mapsKey = String.fromEnvironment('MAPS_API_KEY');
+const String _androidPkg = String.fromEnvironment('ANDROID_PKG');
+const String _androidCert = String.fromEnvironment('ANDROID_CERT');
+const bool _google = _mapsKey != '';
 
 class Gym {
   Gym({required this.name, required this.lat, required this.lng});
@@ -133,7 +140,7 @@ class _GymsScreenState extends State<GymsScreen> {
           return ListView(padding: EdgeInsets.fromLTRB(16, 4, 16, 40), children: [
             Padding(
               padding: EdgeInsets.only(bottom: 14),
-              child: Text('Save your gym. When you open SaviorFit there, it asks if you want to start. Saved gyms stay on your phone. Map search and finding nearby gyms use OpenStreetMap.', style: TextStyle(fontSize: 14, height: 1.4, color: dim)),
+              child: Text('Save your gym. When you open SaviorFit there, it asks if you want to start. Saved gyms stay on your phone. Map search and finding nearby gyms use ${_google ? 'Google Maps' : 'OpenStreetMap'}.', style: TextStyle(fontSize: 14, height: 1.4, color: dim)),
             ),
             for (var i = 0; i < gyms.length; i++)
               Container(
@@ -180,10 +187,13 @@ class _GymsScreenState extends State<GymsScreen> {
 }
 
 class _Hit {
-  _Hit(this.title, this.point);
+  _Hit(this.title, this.point, [this.address = '']);
   final String title;
   final LatLng point;
+  final String address;
 }
+
+class _Busy implements Exception {}
 
 /// Pick the gym on a map: tap to move the pin, search by name, or use your location.
 class GymMapScreen extends StatefulWidget {
@@ -194,6 +204,7 @@ class GymMapScreen extends StatefulWidget {
 
 class _GymMapScreenState extends State<GymMapScreen> {
   final MapController _mc = MapController();
+  gm.GoogleMapController? _gc;
   final TextEditingController _name = TextEditingController(text: 'My gym');
   final TextEditingController _q = TextEditingController();
   LatLng _pin = LatLng(3.1390, 101.6869);
@@ -227,8 +238,57 @@ class _GymMapScreenState extends State<GymMapScreen> {
   void _go(LatLng p, {double zoom = 17}) {
     setState(() => _pin = p);
     try {
-      _mc.move(p, zoom);
+      if (_google) {
+        _gc?.moveCamera(gm.CameraUpdate.newLatLngZoom(_g(p), zoom));
+      } else {
+        _mc.move(p, zoom);
+      }
     } catch (_) {}
+  }
+
+  gm.LatLng _g(LatLng p) => gm.LatLng(p.latitude, p.longitude);
+
+  Map<String, dynamic> _circle(LatLng p, double radius) => {
+        'circle': {
+          'center': {'latitude': p.latitude, 'longitude': p.longitude},
+          'radius': radius
+        }
+      };
+
+  /// Asks Google Places. Throws _Busy when the daily limit is used up.
+  Future<List<_Hit>> _places(String method, Map<String, dynamic> body) async {
+    final c = HttpClient()..connectionTimeout = Duration(seconds: 8);
+    try {
+      final req = await c.postUrl(Uri.https('places.googleapis.com', '/v1/places:$method'));
+      req.headers.set('Content-Type', 'application/json; charset=utf-8');
+      req.headers.set('X-Goog-Api-Key', _mapsKey);
+      req.headers.set('X-Goog-FieldMask', 'places.displayName,places.formattedAddress,places.location');
+      req.headers.set('X-Android-Package', _androidPkg);
+      req.headers.set('X-Android-Cert', _androidCert);
+      req.add(utf8.encode(jsonEncode(body)));
+      final res = await req.close().timeout(Duration(seconds: 15));
+      final text = await res.transform(utf8.decoder).join();
+      if (res.statusCode == 429) throw _Busy();
+      if (res.statusCode != 200) throw HttpException('Places ${res.statusCode}');
+      final j = jsonDecode(text);
+      final out = <_Hit>[];
+      final list = j is Map ? j['places'] : null;
+      if (list is List) {
+        for (final x in list) {
+          if (x is! Map) continue;
+          final name = x['displayName'] is Map ? x['displayName']['text'] : null;
+          final at = x['location'];
+          if (name == null || at is! Map) continue;
+          final la = at['latitude'];
+          final lo = at['longitude'];
+          if (la is! num || lo is! num) continue;
+          out.add(_Hit('$name', LatLng(la.toDouble(), lo.toDouble()), '${x['formattedAddress'] ?? ''}'));
+        }
+      }
+      return out;
+    } finally {
+      c.close();
+    }
   }
 
   Future<void> _mine() async {
@@ -257,22 +317,28 @@ class _GymMapScreenState extends State<GymMapScreen> {
     });
     final found = <_Hit>[];
     try {
-      final c = HttpClient()..connectionTimeout = Duration(seconds: 8);
-      final req = await c.getUrl(Uri.https('nominatim.openstreetmap.org', '/search', {'q': q, 'format': 'jsonv2', 'limit': '5'}));
-      req.headers.set('User-Agent', 'SaviorFit/1.0 (gym picker)');
-      final res = await req.close().timeout(Duration(seconds: 10));
-      final body = await res.transform(utf8.decoder).join();
-      c.close();
-      final j = jsonDecode(body);
-      if (j is List) {
-        for (final x in j) {
-          if (x is! Map) continue;
-          final la = double.tryParse('${x['lat']}');
-          final lo = double.tryParse('${x['lon']}');
-          if (la == null || lo == null) continue;
-          found.add(_Hit('${x['display_name'] ?? q}', LatLng(la, lo)));
+      if (_google) {
+        found.addAll(await _places('searchText', {'textQuery': q, 'maxResultCount': 5, 'locationBias': _circle(_pin, 30000)}));
+      } else {
+        final c = HttpClient()..connectionTimeout = Duration(seconds: 8);
+        final req = await c.getUrl(Uri.https('nominatim.openstreetmap.org', '/search', {'q': q, 'format': 'jsonv2', 'limit': '5'}));
+        req.headers.set('User-Agent', 'SaviorFit/1.0 (gym picker)');
+        final res = await req.close().timeout(Duration(seconds: 10));
+        final body = await res.transform(utf8.decoder).join();
+        c.close();
+        final j = jsonDecode(body);
+        if (j is List) {
+          for (final x in j) {
+            if (x is! Map) continue;
+            final la = double.tryParse('${x['lat']}');
+            final lo = double.tryParse('${x['lon']}');
+            if (la == null || lo == null) continue;
+            found.add(_Hit('${x['display_name'] ?? q}', LatLng(la, lo)));
+          }
         }
       }
+    } on _Busy {
+      if (mounted) setState(() => _msg = 'Search is busy today. Tap the map instead.');
     } catch (_) {
       if (mounted) setState(() => _msg = 'Search needs internet. You can still tap the map.');
     }
@@ -298,7 +364,15 @@ class _GymMapScreenState extends State<GymMapScreen> {
     final c0 = _pin;
     final found = <_Hit>[];
     var failed = false;
+    var busy = false;
     try {
+      if (_google) {
+        found.addAll(await _places('searchNearby', {
+          'includedTypes': ['gym', 'fitness_center'],
+          'maxResultCount': 20,
+          'locationRestriction': _circle(c0, 3000),
+        }));
+      } else {
       final a = 'around:3000,${c0.latitude},${c0.longitude}';
       final q = '[out:json][timeout:15];(nwr["leisure"="fitness_centre"]($a);nwr["amenity"="gym"]($a);nwr["leisure"="sports_centre"]["sport"~"fitness|gym"]($a););out center 40;';
       final c = HttpClient()..connectionTimeout = Duration(seconds: 8);
@@ -323,6 +397,9 @@ class _GymMapScreenState extends State<GymMapScreen> {
           found.add(_Hit('$name', LatLng(la, lo)));
         }
       }
+      }
+    } on _Busy {
+      busy = true;
     } catch (_) {
       failed = true;
     }
@@ -330,7 +407,9 @@ class _GymMapScreenState extends State<GymMapScreen> {
     setState(() {
       _finding = false;
       _near = found;
-      if (failed) {
+      if (busy) {
+        _msg = 'Search is busy today. Tap the map instead.';
+      } else if (failed) {
         _msg = 'Could not load gyms. Check your internet.';
       } else if (found.isEmpty) {
         _msg = 'No gyms found near here. Search by name or tap the map.';
@@ -347,28 +426,49 @@ class _GymMapScreenState extends State<GymMapScreen> {
     if (mounted) Navigator.of(context).pop();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: bg,
-      appBar: AppBar(
-        backgroundColor: bg,
-        elevation: 0,
-        iconTheme: IconThemeData(color: txt),
-        title: Text('Add gym', style: TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w600, color: txt)),
-      ),
-      body: Column(children: [
-        Expanded(
-          child: Stack(children: [
-            FlutterMap(
+  void _pick(LatLng p) => setState(() {
+        _pin = p;
+        _hits = [];
+      });
+
+  Widget _googleMap() {
+    return gm.GoogleMap(
+      initialCameraPosition: gm.CameraPosition(target: _g(_pin), zoom: 15),
+      onMapCreated: (c) {
+        _gc = c;
+        c.moveCamera(gm.CameraUpdate.newLatLng(_g(_pin)));
+      },
+      onTap: (p) => _pick(LatLng(p.latitude, p.longitude)),
+      zoomControlsEnabled: false,
+      mapToolbarEnabled: false,
+      myLocationButtonEnabled: false,
+      circles: {
+        gm.Circle(circleId: gm.CircleId('here'), center: _g(_pin), radius: kGymRadius, fillColor: gold.withOpacity(.2), strokeColor: gold, strokeWidth: 2),
+      },
+      markers: {
+        for (var i = 0; i < _near.length; i++)
+          gm.Marker(
+            markerId: gm.MarkerId('gym$i'),
+            position: _g(_near[i].point),
+            icon: gm.BitmapDescriptor.defaultMarkerWithHue(gm.BitmapDescriptor.hueAzure),
+            infoWindow: gm.InfoWindow(title: _near[i].title),
+            onTap: () {
+              _name.text = _near[i].title;
+              _go(_near[i].point, zoom: 17);
+            },
+          ),
+        gm.Marker(markerId: gm.MarkerId('pin'), position: _g(_pin), icon: gm.BitmapDescriptor.defaultMarkerWithHue(gm.BitmapDescriptor.hueOrange), zIndex: 1),
+      },
+    );
+  }
+
+  Widget _freeMap() {
+    return FlutterMap(
               mapController: _mc,
               options: MapOptions(
                 initialCenter: _pin,
                 initialZoom: 15,
-                onTap: (_, p) => setState(() {
-                  _pin = p;
-                  _hits = [];
-                }),
+                onTap: (_, p) => _pick(p),
               ),
               children: [
                 TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: 'com.saviorfitlogger.app'),
@@ -396,7 +496,23 @@ class _GymMapScreenState extends State<GymMapScreen> {
                 ]),
                 RichAttributionWidget(attributions: [TextSourceAttribution('OpenStreetMap contributors')]),
               ],
-            ),
+            );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: bg,
+      appBar: AppBar(
+        backgroundColor: bg,
+        elevation: 0,
+        iconTheme: IconThemeData(color: txt),
+        title: Text('Add gym', style: TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w600, color: txt)),
+      ),
+      body: Column(children: [
+        Expanded(
+          child: Stack(children: [
+            _google ? _googleMap() : _freeMap(),
             Positioned(
               left: 12,
               right: 12,
@@ -431,6 +547,7 @@ class _GymMapScreenState extends State<GymMapScreen> {
                       for (final h in _hits)
                         InkWell(
                           onTap: () {
+                            if (_google) _name.text = h.title;
                             _go(h.point);
                             setState(() => _hits = []);
                           },
@@ -439,7 +556,7 @@ class _GymMapScreenState extends State<GymMapScreen> {
                             child: Row(children: [
                               Icon(Icons.place_outlined, size: 18, color: gold),
                               SizedBox(width: 10),
-                              Expanded(child: Text(h.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: txt))),
+                              Expanded(child: Text(h.address.isEmpty ? h.title : '${h.title}\n${h.address}', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: txt))),
                             ]),
                           ),
                         ),
