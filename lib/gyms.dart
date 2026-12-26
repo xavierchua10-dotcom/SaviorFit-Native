@@ -8,6 +8,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart' as gm;
 import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'models.dart';
 import 'theme.dart';
@@ -83,19 +84,20 @@ class GymStore {
 
 /// A spot where workouts were finished. Kept on the phone only.
 class _Place {
-  _Place(this.lat, this.lng, this.visits, this.sessionId);
+  _Place(this.lat, this.lng, this.visits, this.sessionId, [List<String>? ids]) : ids = ids ?? <String>[sessionId];
   final double lat;
   final double lng;
   int visits;
   String sessionId; // the last workout finished here
+  final List<String> ids; // every workout finished here, for best lifts
 
-  Map<String, dynamic> toJson() => {'lat': lat, 'lng': lng, 'visits': visits, 'session': sessionId};
+  Map<String, dynamic> toJson() => {'lat': lat, 'lng': lng, 'visits': visits, 'session': sessionId, 'ids': ids};
 }
 
 /// The app learns gyms by itself: finish a workout twice at one spot and it is recognised.
 class GymPlaces {
-  static const _key = 'sf_places_v1';
-  static const _askedKey = 'sf_places_asked';
+  static const _key = 'sf_spotsv1';
+  static const _askedKey = 'sf_spotsasked';
   static final ValueNotifier<int> changed = ValueNotifier<int>(0);
 
   static Future<List<_Place>> _load() async {
@@ -106,7 +108,7 @@ class GymPlaces {
       return [
         for (final x in j)
           if (x is Map && x['lat'] is num && x['lng'] is num)
-            _Place((x['lat'] as num).toDouble(), (x['lng'] as num).toDouble(), x['visits'] is int ? x['visits'] as int : 1, '${x['session']}')
+            _Place((x['lat'] as num).toDouble(), (x['lng'] as num).toDouble(), x['visits'] is int ? x['visits'] as int : 1, '${x['session']}', x['ids'] is List ? [for (final i in x['ids'] as List) '$i'] : null)
       ];
     } catch (_) {
       return <_Place>[];
@@ -142,6 +144,7 @@ class GymPlaces {
       } else if (here.sessionId != sessionId) {
         here.visits++;
         here.sessionId = sessionId;
+        here.ids.add(sessionId);
       }
       await _save(l);
     } catch (_) {}
@@ -178,7 +181,8 @@ class GymLoc {
 
 /// "My gyms" list, opened from Profile.
 class GymsScreen extends StatefulWidget {
-  GymsScreen({super.key});
+  GymsScreen({super.key, required this.data});
+  final UserData data;
   @override
   State<GymsScreen> createState() => _GymsScreenState();
 }
@@ -221,6 +225,10 @@ class _GymsScreenState extends State<GymsScreen> {
                 },
                 child: Text('Forget remembered places', style: TextStyle(color: dim)),
               ),
+            ),
+            Padding(
+              padding: EdgeInsets.only(bottom: 14),
+              child: _wideButton("GYMS YOU'VE BEEN TO", () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => _TrainedMapScreen(data: widget.data)))),
             ),
             for (var i = 0; i < gyms.length; i++)
               Container(
@@ -736,17 +744,163 @@ Future<List<_Hit>> _byName(String q, LatLng near) async {
   return found;
 }
 
-/// "Find gym" from the Log screen: pick from the gyms near you, or type a name.
-class _FindGymSheet extends StatefulWidget {
-  _FindGymSheet();
-  @override
-  State<_FindGymSheet> createState() => _FindGymSheetState();
+Widget _wideButton(String label, VoidCallback onTap, {bool filled = false}) {
+  return PressFx(
+    child: GestureDetector(
+      onTap: onTap,
+      child: Container(
+        height: 52,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: filled ? gold : null, borderRadius: BorderRadius.circular(14), border: Border.all(color: gold.withOpacity(.6))),
+        child: Text(label, style: TextStyle(fontFamily: 'Oswald', fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: 1.5, color: filled ? Colors.black : gold)),
+      ),
+    ),
+  );
 }
 
-class _FindGymSheetState extends State<_FindGymSheet> {
+/// Opens Google Maps (or the browser) with directions to [to].
+Future<void> _directions(BuildContext context, LatLng to) async {
+  var ok = false;
+  try {
+    ok = await launchUrl(Uri.https('www.google.com', '/maps/dir/', {'api': '1', 'destination': '${to.latitude},${to.longitude}'}), mode: LaunchMode.externalApplication);
+  } catch (_) {}
+  if (!ok && context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not open Maps.')));
+}
+
+String _away(LatLng from, LatLng to) {
+  final d = Geolocator.distanceBetween(from.latitude, from.longitude, to.latitude, to.longitude);
+  return d < 1000 ? '${d.round()} m away' : '${(d / 1000).toStringAsFixed(1)} km away';
+}
+
+/// The three heaviest lifts among the workouts finished at one spot.
+List<String> _bestLifts(UserData data, Iterable<String> ids) {
+  final here = ids.toSet();
+  final best = <String, SetEntry>{};
+  for (final s in data.done) {
+    if (!here.contains(s.id)) continue;
+    for (final e in s.exercises) {
+      if (e.cardio) continue;
+      for (final x in e.sets) {
+        final old = best[e.name];
+        if (x.kg > 0 && (old == null || x.kg > old.kg || (x.kg == old.kg && x.reps > old.reps))) best[e.name] = x;
+      }
+    }
+  }
+  final l = best.entries.toList()..sort((a, b) => b.value.kg.compareTo(a.value.kg));
+  return [for (final b in l.take(3)) '${b.key}: ${data.w(b.value.kg)} ${data.unit} × ${b.value.reps}'];
+}
+
+/// A map with a marker for each spot. Follows the chosen one.
+class _PinMap extends StatefulWidget {
+  _PinMap({required this.pins, required this.selected, required this.me, required this.onSelect});
+  final List<_Hit> pins;
+  final int? selected;
+  final LatLng? me;
+  final void Function(int) onSelect;
+  @override
+  State<_PinMap> createState() => _PinMapState();
+}
+
+class _PinMapState extends State<_PinMap> {
+  final MapController _mc = MapController();
+  gm.GoogleMapController? _gc;
+
+  LatLng get _focus {
+    final i = widget.selected;
+    if (i != null && i < widget.pins.length) return widget.pins[i].point;
+    return widget.me ?? (widget.pins.isNotEmpty ? widget.pins.first.point : LatLng(3.1390, 101.6869));
+  }
+
+  void _move() {
+    final p = _focus;
+    final zoom = widget.selected == null ? 14.0 : 16.0;
+    try {
+      if (_google) {
+        _gc?.animateCamera(gm.CameraUpdate.newLatLngZoom(gm.LatLng(p.latitude, p.longitude), zoom));
+      } else {
+        _mc.move(p, zoom);
+      }
+    } catch (_) {}
+  }
+
+  @override
+  void didUpdateWidget(_PinMap old) {
+    super.didUpdateWidget(old);
+    if (old.selected != widget.selected || old.me != widget.me || old.pins.length != widget.pins.length) _move();
+  }
+
+  @override
+  void dispose() {
+    _mc.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final me = widget.me;
+    if (_google) {
+      final f = _focus;
+      return gm.GoogleMap(
+        initialCameraPosition: gm.CameraPosition(target: gm.LatLng(f.latitude, f.longitude), zoom: 14),
+        onMapCreated: (c) {
+          _gc = c;
+          _move();
+        },
+        myLocationEnabled: me != null,
+        myLocationButtonEnabled: false,
+        mapToolbarEnabled: false,
+        zoomControlsEnabled: false,
+        markers: {
+          for (var i = 0; i < widget.pins.length; i++)
+            gm.Marker(
+              markerId: gm.MarkerId('p$i'),
+              position: gm.LatLng(widget.pins[i].point.latitude, widget.pins[i].point.longitude),
+              icon: gm.BitmapDescriptor.defaultMarkerWithHue(i == widget.selected ? gm.BitmapDescriptor.hueOrange : gm.BitmapDescriptor.hueAzure),
+              infoWindow: gm.InfoWindow(title: widget.pins[i].title),
+              onTap: () => widget.onSelect(i),
+            ),
+        },
+      );
+    }
+    return FlutterMap(
+      mapController: _mc,
+      options: MapOptions(initialCenter: _focus, initialZoom: 14),
+      children: [
+        TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: 'com.saviorfitlogger.app'),
+        MarkerLayer(markers: [
+          if (me != null) Marker(point: me, width: 20, height: 20, child: Container(decoration: BoxDecoration(color: Color(0xFF3B82F6), shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 3)))),
+          for (var i = 0; i < widget.pins.length; i++)
+            Marker(
+              point: widget.pins[i].point,
+              width: 40,
+              height: 40,
+              child: GestureDetector(
+                onTap: () => widget.onSelect(i),
+                child: Container(
+                  decoration: BoxDecoration(color: i == widget.selected ? gold : bg, shape: BoxShape.circle, border: Border.all(color: gold, width: 2)),
+                  child: Icon(Icons.fitness_center, size: 20, color: i == widget.selected ? Colors.black : gold),
+                ),
+              ),
+            ),
+        ]),
+        RichAttributionWidget(attributions: [TextSourceAttribution('OpenStreetMap contributors')]),
+      ],
+    );
+  }
+}
+
+/// "Find gym": gyms near you on a map, with distance and directions.
+class _FindGymScreen extends StatefulWidget {
+  _FindGymScreen();
+  @override
+  State<_FindGymScreen> createState() => _FindGymScreenState();
+}
+
+class _FindGymScreenState extends State<_FindGymScreen> {
   final TextEditingController _q = TextEditingController();
   LatLng? _me;
   List<_Hit> _list = [];
+  int? _sel;
   bool _loading = true;
   String _msg = '';
 
@@ -767,6 +921,7 @@ class _FindGymSheetState extends State<_FindGymSheet> {
       _loading = true;
       _msg = '';
       _list = [];
+      _sel = null;
     });
     var found = <_Hit>[];
     var msg = '';
@@ -797,8 +952,8 @@ class _FindGymSheetState extends State<_FindGymSheet> {
       return;
     }
     final me = LatLng(p.latitude, p.longitude);
-    _me = me;
-    await _run(() => _nearby(me, 500), 'No gym found near you. Type its name.');
+    setState(() => _me = me);
+    await _run(() => _nearby(me, 3000), 'No gym found near you. Type its name.');
   }
 
   Future<void> _search() async {
@@ -806,6 +961,7 @@ class _FindGymSheetState extends State<_FindGymSheet> {
     if (q.isEmpty || _loading) return;
     FocusScope.of(context).unfocus();
     await _run(() => _byName(q, _me ?? LatLng(3.1390, 101.6869)), 'No place found. Try another name.');
+    if (mounted && _list.isNotEmpty) setState(() => _sel = 0);
   }
 
   Future<void> _choose(_Hit h) async {
@@ -816,63 +972,169 @@ class _FindGymSheetState extends State<_FindGymSheet> {
     final name = h.title.split(',').first.trim();
     final known = GymStore.list.value.any((g) => g.name == name && Geolocator.distanceBetween(g.lat, g.lng, at.latitude, at.longitude) <= kGymRadius);
     if (!known) await GymStore.add(Gym(name: name, lat: at.latitude, lng: at.longitude));
-    if (mounted) Navigator.of(context).pop();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$name saved to My gyms.')));
+    Navigator.of(context).pop();
+  }
+
+  Widget _row(int i) {
+    final h = _list[i];
+    final me = _me;
+    final on = i == _sel;
+    final sub = [if (me != null) _away(me, h.point), if (h.address.isNotEmpty) h.address].join(' · ');
+    return Container(
+      margin: EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: on ? gold : line)),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => setState(() => _sel = i),
+        child: Padding(
+          padding: EdgeInsets.all(12),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(h.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: txt)),
+                  if (sub.isNotEmpty) Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: dim)),
+                ]),
+              ),
+              SizedBox(width: 8),
+              TextButton.icon(
+                onPressed: () => _directions(context, h.point),
+                icon: Icon(Icons.directions, color: gold, size: 20),
+                label: Text('Go', style: TextStyle(color: gold, fontWeight: FontWeight.w700)),
+              ),
+            ]),
+            if (on) Padding(padding: EdgeInsets.only(top: 8), child: _wideButton('SAVE AS MY GYM', () => _choose(h), filled: true)),
+          ]),
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final mq = MediaQuery.of(context);
-    return Padding(
-      padding: EdgeInsets.only(bottom: mq.viewInsets.bottom),
-      child: SizedBox(
-        height: mq.size.height * .6,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(16, 16, 16, mq.padding.bottom),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('Find gym', style: TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w600, color: txt)),
-            SizedBox(height: 10),
-            TextField(
-              controller: _q,
-              textInputAction: TextInputAction.search,
-              onSubmitted: (_) => _search(),
-              style: TextStyle(fontSize: 15, color: txt),
-              decoration: InputDecoration(
-                hintText: 'Not listed? Type the name',
-                hintStyle: TextStyle(color: dim),
-                filled: true,
-                fillColor: panel,
-                suffixIcon: IconButton(tooltip: 'Search', icon: Icon(Icons.search, color: gold), onPressed: _search),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: line)),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: line)),
-              ),
-            ),
-            SizedBox(height: 8),
-            if (_loading) Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator(color: gold))),
-            if (_msg.isNotEmpty) Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text(_msg, style: TextStyle(fontSize: 14, color: dim))),
-            Expanded(
-              child: ListView(children: [
-                for (final h in _list)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Icon(Icons.fitness_center, color: gold),
-                    title: Text(h.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, color: txt)),
-                    subtitle: h.address.isEmpty ? null : Text(h.address, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: dim)),
-                    onTap: () => _choose(h),
-                  ),
-              ]),
-            ),
-          ]),
-        ),
+    final keyboard = MediaQuery.of(context).viewInsets.bottom > 0;
+    return Scaffold(
+      backgroundColor: bg,
+      appBar: AppBar(
+        backgroundColor: bg,
+        elevation: 0,
+        iconTheme: IconThemeData(color: txt),
+        title: Text('Find gym', style: TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w600, color: txt)),
       ),
+      body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SizedBox(height: MediaQuery.of(context).size.height * (keyboard ? .18 : .38), child: _PinMap(pins: _list, selected: _sel, me: _me, onSelect: (i) => setState(() => _sel = i))),
+        Padding(
+          padding: EdgeInsets.fromLTRB(16, 10, 16, 8),
+          child: TextField(
+            controller: _q,
+            textInputAction: TextInputAction.search,
+            onSubmitted: (_) => _search(),
+            style: TextStyle(fontSize: 15, color: txt),
+            decoration: InputDecoration(
+              hintText: 'Not listed? Type the name',
+              hintStyle: TextStyle(color: dim),
+              filled: true,
+              fillColor: panel,
+              suffixIcon: IconButton(tooltip: 'Search', icon: Icon(Icons.search, color: gold), onPressed: _search),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: line)),
+              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: line)),
+            ),
+          ),
+        ),
+        if (_loading) Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator(color: gold))),
+        if (_msg.isNotEmpty) Padding(padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8), child: Text(_msg, style: TextStyle(fontSize: 14, color: dim))),
+        Expanded(
+          child: ListView.builder(
+            padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.of(context).padding.bottom),
+            itemCount: _list.length,
+            itemBuilder: (_, i) => _row(i),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+/// Every spot where a workout was finished, on one map.
+class _TrainedMapScreen extends StatefulWidget {
+  _TrainedMapScreen({required this.data});
+  final UserData data;
+  @override
+  State<_TrainedMapScreen> createState() => _TrainedMapScreenState();
+}
+
+class _TrainedMapScreenState extends State<_TrainedMapScreen> {
+  List<_Place> _spots = [];
+  List<_Hit> _pins = [];
+  int? _sel;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    await GymStore.load();
+    final l = await GymPlaces._load();
+    l.sort((a, b) => b.visits.compareTo(a.visits));
+    String name(_Place x) {
+      for (final g in GymStore.list.value) {
+        if (Geolocator.distanceBetween(x.lat, x.lng, g.lat, g.lng) <= kGymRadius + 30) return g.name;
+      }
+      return 'Unsaved spot';
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _spots = l;
+      _pins = [for (final x in l) _Hit(name(x), LatLng(x.lat, x.lng))];
+      _sel = l.isEmpty ? null : 0;
+      _loading = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final i = _sel;
+    final lifts = i == null ? <String>[] : _bestLifts(widget.data, _spots[i].ids);
+    return Scaffold(
+      backgroundColor: bg,
+      appBar: AppBar(
+        backgroundColor: bg,
+        elevation: 0,
+        iconTheme: IconThemeData(color: txt),
+        title: Text("Gyms you've been to", style: TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w600, color: txt)),
+      ),
+      body: _loading
+          ? Center(child: CircularProgressIndicator(color: gold))
+          : i == null
+              ? Padding(padding: EdgeInsets.all(24), child: Text('Nothing here yet. Finish a workout at your gym with location on, and it shows up.', style: TextStyle(fontSize: 15, height: 1.4, color: dim)))
+              : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Expanded(child: _PinMap(pins: _pins, selected: i, me: null, onSelect: (n) => setState(() => _sel = n))),
+                  Container(
+                    padding: EdgeInsets.fromLTRB(16, 14, 16, 14 + MediaQuery.of(context).padding.bottom),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                      Text(_pins[i].title, style: TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w600, color: txt)),
+                      Text('${_spots[i].visits} ${_spots[i].visits == 1 ? 'visit' : 'visits'}', style: TextStyle(fontSize: 14, color: dim)),
+                      for (final t in lifts) Padding(padding: EdgeInsets.only(top: 6), child: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: txt))),
+                      SizedBox(height: 12),
+                      _wideButton('GO', () => _directions(context, _pins[i].point), filled: true),
+                    ]),
+                  ),
+                ]),
     );
   }
 }
 
 /// Card on the Log screen: shows up when you open the app at a saved gym.
 class GymHere extends StatefulWidget {
-  GymHere({super.key, required this.onStart, required this.busy, required this.active, required this.done, required this.onRepeat});
+  GymHere({super.key, required this.onStart, required this.busy, required this.active, required this.data, required this.onRepeat});
   final VoidCallback onStart;
-  final List<WorkoutSession> done; // finished workouts
+  final UserData data;
   final void Function(WorkoutSession) onRepeat;
   final bool busy;
   final bool active;
@@ -883,6 +1145,7 @@ class GymHere extends StatefulWidget {
 class _GymHereState extends State<GymHere> with WidgetsBindingObserver {
   String? _at;
   String? _usualId; // last workout finished at this spot, once it is a known place
+  List<String> _ids = []; // workouts finished at this spot
 
   @override
   void initState() {
@@ -910,7 +1173,12 @@ class _GymHereState extends State<GymHere> with WidgetsBindingObserver {
     final gyms = GymStore.list.value;
     final places = await GymPlaces._load();
     if (gyms.isEmpty && !places.any((x) => x.visits >= 2)) {
-      if ((_at != null || _usualId != null) && mounted) setState(() => _at = _usualId = null);
+      if ((_at != null || _usualId != null) && mounted) {
+        setState(() {
+          _at = _usualId = null;
+          _ids = [];
+        });
+      }
       return;
     }
     if (!await GymLoc.ensure()) return;
@@ -926,10 +1194,12 @@ class _GymHereState extends State<GymHere> with WidgetsBindingObserver {
     }
     final place = GymPlaces._near(places, p.latitude, p.longitude);
     final usual = place != null && place.visits >= 2 ? place.sessionId : null;
-    if (mounted && (found != _at || usual != _usualId)) {
+    final ids = place?.ids ?? <String>[];
+    if (mounted && (found != _at || usual != _usualId || ids.length != _ids.length)) {
       setState(() {
         _at = found;
         _usualId = usual;
+        _ids = ids;
       });
     }
   }
@@ -941,7 +1211,7 @@ class _GymHereState extends State<GymHere> with WidgetsBindingObserver {
         padding: EdgeInsets.only(bottom: 12),
         child: PressFx(
           child: GestureDetector(
-            onTap: () => showModalBottomSheet(context: context, isScrollControlled: true, backgroundColor: bg, builder: (_) => _FindGymSheet()),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => _FindGymScreen())),
             child: Container(
               height: 40,
               padding: EdgeInsets.symmetric(horizontal: 14),
@@ -963,7 +1233,7 @@ class _GymHereState extends State<GymHere> with WidgetsBindingObserver {
     final at = _at;
     if (widget.active) return SizedBox.shrink();
     WorkoutSession? usual;
-    for (final s in widget.done) {
+    for (final s in widget.data.done) {
       if (s.id == _usualId) usual = s;
     }
     if (at == null && usual == null) return _findButton();
@@ -984,6 +1254,7 @@ class _GymHereState extends State<GymHere> with WidgetsBindingObserver {
               ]),
             ),
           ]),
+          for (final t in _bestLifts(widget.data, _ids)) Padding(padding: EdgeInsets.only(top: 8), child: Text('Best $t', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: txt))),
           SizedBox(height: 12),
           PressFx(
             child: GestureDetector(
