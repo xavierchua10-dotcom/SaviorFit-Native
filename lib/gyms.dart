@@ -198,6 +198,8 @@ class _GymMapScreenState extends State<GymMapScreen> {
   final TextEditingController _q = TextEditingController();
   LatLng _pin = LatLng(3.1390, 101.6869);
   List<_Hit> _hits = [];
+  List<_Hit> _near = [];
+  bool _finding = false;
   bool _searching = false;
   String _msg = '';
 
@@ -282,6 +284,62 @@ class _GymMapScreenState extends State<GymMapScreen> {
     });
   }
 
+  Future<void> _findNear() async {
+    if (_finding) return;
+    setState(() {
+      _finding = true;
+      _msg = '';
+      _hits = [];
+    });
+    if (await GymLoc.ensure(ask: true)) {
+      final p = await GymLoc.now();
+      if (p != null && mounted) _go(LatLng(p.latitude, p.longitude), zoom: 15);
+    }
+    final c0 = _pin;
+    final found = <_Hit>[];
+    var failed = false;
+    try {
+      final a = 'around:3000,${c0.latitude},${c0.longitude}';
+      final q = '[out:json][timeout:15];(nwr["leisure"="fitness_centre"]($a);nwr["amenity"="gym"]($a);nwr["leisure"="sports_centre"]["sport"~"fitness|gym"]($a););out center 40;';
+      final c = HttpClient()..connectionTimeout = Duration(seconds: 8);
+      final req = await c.getUrl(Uri.https('overpass-api.de', '/api/interpreter', {'data': q}));
+      req.headers.set('User-Agent', 'SaviorFit/1.0 (gym picker)');
+      final res = await req.close().timeout(Duration(seconds: 20));
+      final body = await res.transform(utf8.decoder).join();
+      c.close();
+      final j = jsonDecode(body);
+      final els = j is Map ? j['elements'] : null;
+      if (els is List) {
+        for (final x in els) {
+          if (x is! Map) continue;
+          final tags = x['tags'];
+          final name = tags is Map ? tags['name'] : null;
+          if (name == null || '$name'.trim().isEmpty) continue;
+          final ctr = x['center'];
+          final la = double.tryParse('${x['lat'] ?? (ctr is Map ? ctr['lat'] : null)}');
+          final lo = double.tryParse('${x['lon'] ?? (ctr is Map ? ctr['lon'] : null)}');
+          if (la == null || lo == null) continue;
+          if (found.any((h) => h.title == '$name')) continue;
+          found.add(_Hit('$name', LatLng(la, lo)));
+        }
+      }
+    } catch (_) {
+      failed = true;
+    }
+    if (!mounted) return;
+    setState(() {
+      _finding = false;
+      _near = found;
+      if (failed) {
+        _msg = 'Could not load gyms. Check your internet.';
+      } else if (found.isEmpty) {
+        _msg = 'No gyms found near here. Search by name or tap the map.';
+      } else {
+        _msg = 'Tap a gym pin to pick it.';
+      }
+    });
+  }
+
   Future<void> _save() async {
     final n = _name.text.trim();
     await GymStore.add(Gym(name: n.isEmpty ? 'My gym' : n, lat: _pin.latitude, lng: _pin.longitude));
@@ -318,6 +376,22 @@ class _GymMapScreenState extends State<GymMapScreen> {
                   CircleMarker(point: _pin, radius: kGymRadius, useRadiusInMeter: true, color: gold.withOpacity(.2), borderColor: gold, borderStrokeWidth: 2),
                 ]),
                 MarkerLayer(markers: [
+                  for (final g in _near)
+                    Marker(
+                      point: g.point,
+                      width: 40,
+                      height: 40,
+                      child: GestureDetector(
+                        onTap: () {
+                          _name.text = g.title;
+                          _go(g.point, zoom: 17);
+                        },
+                        child: Container(
+                          decoration: BoxDecoration(color: bg, shape: BoxShape.circle, border: Border.all(color: gold, width: 2)),
+                          child: Icon(Icons.fitness_center, size: 20, color: gold),
+                        ),
+                      ),
+                    ),
                   Marker(point: _pin, width: 48, height: 56, alignment: Alignment.topCenter, child: Icon(Icons.location_on, size: 48, color: gold)),
                 ]),
                 RichAttributionWidget(attributions: [TextSourceAttribution('OpenStreetMap contributors')]),
@@ -372,6 +446,25 @@ class _GymMapScreenState extends State<GymMapScreen> {
                     ]),
                   ),
               ]),
+            ),
+            Positioned(
+              right: 12,
+              bottom: 90,
+              child: PressFx(
+                child: GestureDetector(
+                  onTap: _findNear,
+                  child: Container(
+                    height: 44,
+                    padding: EdgeInsets.symmetric(horizontal: 14),
+                    decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(22)),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      _finding ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: bg)) : Icon(Icons.fitness_center, size: 18, color: bg),
+                      SizedBox(width: 8),
+                      Text('Find gyms near me', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: bg)),
+                    ]),
+                  ),
+                ),
+              ),
             ),
             Positioned(
               right: 12,
