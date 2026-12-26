@@ -11,6 +11,7 @@ import 'rest_day.dart';
 import 'models.dart';
 import 'repo.dart';
 import 'templates_screen.dart';
+import 'gyms.dart';
 import 'theme.dart';
 import 'tell_bar.dart';
 import 'tour.dart';
@@ -622,6 +623,7 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
         ),
       ),
       if (_deloadN() > 0) ...[_deloadCard(_deloadN()), SizedBox(height: 12)],
+      GymHere(busy: widget.busy, active: widget.data.active != null, onStart: widget.onStartBlank),
       hero,
       SizedBox(height: 12),
       PressFx(child: GestureDetector(

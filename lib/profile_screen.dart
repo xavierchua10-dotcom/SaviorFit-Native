@@ -18,6 +18,7 @@ import 'profile_extra.dart';
 import 'profile_hero.dart';
 import 'push.dart';
 import 'settings_extra.dart';
+import 'gyms.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -330,6 +331,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (data.isDev) _navCard(Icons.groups_outlined, 'Trainer', 'Your clients and invites', () => _toast('Trainer mode is not in the native app yet.')),
       if (widget.onPro != null) _navCard(Icons.star_outline_rounded, 'SaviorFit Pro', data.isPro ? data.planLabel : 'Free trial and plans', widget.onPro!),
       if (widget.onBell != null) KeyedSubtree(key: TourCtl.key('bellRow'), child: _navCard(Icons.notifications_none_rounded, 'Notifications', 'Trial, reminders and updates', widget.onBell!)),
+      _navCard(Icons.place_outlined, 'My gyms', 'Save your gym to start faster', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => GymsScreen()))),
       _navCard(Icons.settings_outlined, 'Settings', 'Account, plan, units, rest timer, data', () => setState(() {
             _settingsOpen = true;
             _sub = null;
