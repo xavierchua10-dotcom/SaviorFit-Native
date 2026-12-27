@@ -243,9 +243,18 @@ class GymPlaces {
     for (final x in j) {
       if (x is! Map || x['lat'] is! num || x['lng'] is! num) continue;
       final la = (x['lat'] as num).toDouble(), lo = (x['lng'] as num).toDouble();
-      if (_near(l, la, lo) != null) continue;
-      l.add(_Place(la, lo, x['visits'] is int ? x['visits'] as int : 1, '${x['session']}', x['ids'] is List ? [for (final i in x['ids'] as List) '$i'] : null));
-      n++;
+      final ids = x['ids'] is List ? [for (final i in x['ids'] as List) '$i'] : <String>['${x['session']}'];
+      final same = _near(l, la, lo);
+      if (same == null) {
+        l.add(_Place(la, lo, x['visits'] is int ? x['visits'] as int : 1, '${x['session']}', ids));
+        n++;
+      } else {
+        final added = ids.where((i) => !same.ids.contains(i)).toList();
+        if (added.isEmpty) continue;
+        same.ids.addAll(added);
+        same.visits += added.length;
+        n++;
+      }
     }
     if (n > 0) await _save(l);
     return n;
@@ -276,6 +285,63 @@ class GymLoc {
       }
     }
   }
+}
+
+class GymAnswer {
+  GymAnswer(this.text, {this.next, this.find = false});
+  final String text;
+  final WorkoutSession? next; // offer to start this one
+  final bool find; // offer the Find gym map
+}
+
+/// Gym and location questions the assistant answers on the phone itself. Nothing is sent to the AI.
+class GymBrain {
+  static final _find = RegExp(r'(find|nearest|closest|search for)[^.?!]*gyms?|gyms? (near|nearby|around)');
+  static final _where = RegExp(r'(which|what) gym|where am i|am i at (the|my|a) gym');
+  static final _visits = RegExp(r'(how many|how often)[^.?!]*(gym|here)|(gym )?visits?[^.?!]*this month');
+  static final _next = RegExp(r'what (should|do|can) i (do|train)[^.?!]*(here|at (this|the|my) gym)|next here');
+  static final _lifts = RegExp(r'(what did i|my best|best lifts?|last (workout|session)|records?)[^.?!]*(here|at (this|the|my) gym)');
+
+  static bool asks(String low) => [_find, _where, _visits, _next, _lifts].any((r) => r.hasMatch(low));
+
+  static Future<GymAnswer> answer(String low, UserData data) async {
+    if (_find.hasMatch(low)) return GymAnswer('I can show gyms near you on the map.', find: true);
+    await GymStore.load();
+    if (!await GymLoc.ensure(ask: true)) return GymAnswer('I can’t read your location. Turn location on, allow it for SaviorFit, then ask me again.');
+    final p = await GymLoc.now();
+    if (p == null) return GymAnswer('I couldn’t get your location just now. Try again in a moment.');
+    String? name;
+    var best = kGymRadius + 30;
+    for (final g in GymStore.list.value) {
+      final d = Geolocator.distanceBetween(p.latitude, p.longitude, g.lat, g.lng);
+      if (d <= best) {
+        name = g.name;
+        best = d;
+      }
+    }
+    final ids = <String>{...?GymPlaces._near(await GymPlaces._load(), p.latitude, p.longitude)?.ids};
+    UserData.hereIds = ids;
+    final here = [for (final s in data.done) if (ids.contains(s.id)) s];
+    final at = name ?? 'this spot';
+    if (name == null && here.isEmpty) return GymAnswer('You’re not at a saved gym, and you haven’t finished a workout at this spot yet.', find: true);
+    if (_where.hasMatch(low)) return GymAnswer(name == null ? 'No saved gym here, but you have trained at this spot before.' : 'You’re at $name.', find: name == null);
+    if (here.isEmpty) return GymAnswer('You’re at $at. No finished workout here yet. Finish one and I’ll remember it.');
+    if (_visits.hasMatch(low)) {
+      final now = DateTime.now();
+      final days = {for (final s in here) if (s.when != null && s.when!.year == now.year && s.when!.month == now.month) s.when!.day}.length;
+      return GymAnswer('You finished workouts at $at on $days day${days == 1 ? '' : 's'} this month.');
+    }
+    if (_next.hasMatch(low)) {
+      final next = _nextHere(data, ids);
+      if (next == null) return GymAnswer('I don’t have enough history at $at yet.');
+      return GymAnswer('At $at, do ${next.title} next. You last did it here ${_ago(next.when!)}.', next: data.active?.exercises.isNotEmpty ?? false ? null : next);
+    }
+    final lifts = _bestLifts(data, ids);
+    final last = here.first;
+    return GymAnswer('At $at you last did ${last.title}${last.when == null ? '' : ' (${_ago(last.when!)})'}.${lifts.isEmpty ? '' : '\n\nBest lifts here:\n${lifts.join('\n')}'}');
+  }
+
+  static void openFind(BuildContext context) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => _FindGymScreen()));
 }
 
 /// "My gyms" list, opened from Profile.

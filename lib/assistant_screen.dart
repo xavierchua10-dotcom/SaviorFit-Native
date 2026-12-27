@@ -15,6 +15,7 @@ import 'coach.dart';
 import 'home.dart' show LogHomeCtl;
 import 'season.dart';
 import 'ex_lib.dart';
+import 'gyms.dart';
 import 'models.dart';
 import 'pro.dart';
 import 'repo.dart';
@@ -30,10 +31,12 @@ class _Group {
 }
 
 class _Msg {
-  _Msg(this.mine, this.text, {this.pending = false, this.undo, this.photo, this.notes, this.nSets = 0, this.groups, this.plan, this.startTitle});
+  _Msg(this.mine, this.text, {this.pending = false, this.undo, this.photo, this.notes, this.nSets = 0, this.groups, this.plan, this.startTitle, this.repeat, this.findGym = false});
   List<_Group>? groups; // a log card waiting for "Log"
   CoachPlan? plan; // a plan card
   String? startTitle; // a "start this workout" card
+  WorkoutSession? repeat; // the workout that card starts, when it is not the Log tab's own suggestion
+  bool findGym; // a button to the Find gym map
   String status = 'ready'; // ready | done | undone | cancelled
   final bool mine;
   String text;
@@ -429,6 +432,8 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
       if (n.isNotEmpty) _Chip('Start $n', 'start ${n.toLowerCase()}', tag: 'DO'),
       const _Chip('What did I do last workout?', 'what did i do last workout', tag: 'ASK'),
       const _Chip('I feel tired, plan me a short workout', 'I feel tired, plan me a short workout', tag: 'PLAN'),
+      const _Chip('What should I do at this gym?', 'what should i do at this gym', tag: 'GYM'),
+      const _Chip('Find a gym near me', 'find a gym near me', tag: 'GYM'),
     ];
   }
 
@@ -939,7 +944,9 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
   }
 
   void _startNext(_Msg m) {
-    final f = LogHomeCtl.startTop;
+    final r = m.repeat;
+    final rf = LogHomeCtl.repeat;
+    final f = r == null ? LogHomeCtl.startTop : (rf == null ? null : () => rf(r));
     final go = widget.onGoTab;
     if (f == null || _open || go == null) {
       _snack('Open the Log tab and tap START.');
@@ -1024,6 +1031,20 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
       return;
     }
     _pendingTab = null;
+    if (GymBrain.asks(low)) {
+      final wait = _Msg(false, 'Checking where you are…', pending: true);
+      setState(() {
+        msgs.add(wait);
+        busy = true;
+      });
+      final a = await GymBrain.answer(low, _data);
+      if (!mounted) return;
+      msgs.remove(wait);
+      busy = false;
+      _add(_Msg(false, a.text, findGym: a.find));
+      if (a.next != null) _add(_Msg(false, 'Up next: ${a.next!.title}', startTitle: a.next!.title, repeat: a.next));
+      return;
+    }
     if (RegExp(r"(next workout|what'?s next|my targets)").hasMatch(low) && low.split(' ').length <= 5) {
       _add(_Msg(false, _nextText()));
       return;
@@ -1286,6 +1307,7 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
                 child: Text('Undo', style: TextStyle(color: gold, fontWeight: FontWeight.w700, fontSize: 13)),
               ),
             )),
+          if (m.findGym) Padding(padding: EdgeInsets.only(top: 8), child: _goldBtn('FIND GYM', () => GymBrain.openFind(context))),
         ]),
       ),
     );

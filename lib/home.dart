@@ -96,6 +96,7 @@ class _Cand {
 class LogHomeCtl {
   static String nextTitle = '';
   static VoidCallback? startTop;
+  static void Function(WorkoutSession)? repeat;
   static Object? _owner;
   static void set(Object owner, String title, VoidCallback? start) {
     _owner = owner;
@@ -623,6 +624,10 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
         ),
       ),
       if (_deloadN() > 0) ...[_deloadCard(_deloadN()), SizedBox(height: 12)],
+      Builder(builder: (_) {
+        LogHomeCtl.repeat = widget.onStartRepeat;
+        return SizedBox.shrink();
+      }),
       GymHere(busy: widget.busy, active: widget.data.active?.exercises.isNotEmpty ?? false, onStart: widget.onStartBlank, data: data, onRepeat: widget.onStartRepeat),
       ValueListenableBuilder<bool>(valueListenable: GymHere.suggesting, builder: (_, on, child) => on ? SizedBox.shrink() : child!, child: hero),
       SizedBox(height: 12),
