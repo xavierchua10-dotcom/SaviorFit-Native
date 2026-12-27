@@ -124,7 +124,7 @@ String coachSetTxt(UserData d, double? kg, int reps, bool hold) {
 
 ({Exercise ex, WorkoutSession sess})? _lastOf(UserData d, String name) {
   final key = name.trim().toLowerCase();
-  for (final s in d.done) {
+  for (final s in d.doneHereFirst) {
     for (final e in s.exercises) {
       if (e.name.trim().toLowerCase() == key && e.sets.isNotEmpty) return (ex: e, sess: s);
     }
@@ -146,7 +146,7 @@ Map<String, dynamic> coachTarget(UserData d, String name, String energy) {
   for (final s in pool) {
     if (s.kg > top.kg + .001 || ((s.kg - top.kg).abs() <= .001 && s.reps > top.reps)) top = s;
   }
-  final res = <String, dynamic>{'hold': hold, 'bw': bw, 'isNew': false, 'lastTxt': coachSetTxt(d, top.kg, top.reps, hold), 'lastReps': top.reps, 'lastKg': top.kg};
+  final res = <String, dynamic>{'hold': hold, 'bw': bw, 'isNew': false, 'lastTxt': coachSetTxt(d, top.kg, top.reps, hold), 'here': UserData.hereIds.contains(last.sess.id), 'lastReps': top.reps, 'lastKg': top.kg};
   if (hold) return res..addAll({'kg': 0.0, 'reps': top.reps + 5, 'tag': '+5s'});
   if (!(top.kg > 0)) return res..addAll({'kg': 0.0, 'reps': top.reps + 1, 'tag': 'Add a rep'});
   final inc = d.unit == 'lb' ? (top.kg < 20 ? 2.5 : 5) / 2.2046226 : (top.kg < 20 ? 1.0 : 2.5);
@@ -230,6 +230,7 @@ class CoachItem {
         'tag': t['tag'] ?? '',
         'light': t['light'] == true,
         'lastTxt': t['lastTxt'] ?? '',
+        'here': t['here'] == true,
         'lastReps': t['lastReps'] ?? 0,
         'rest': t['rest'] ?? 0,
       };
@@ -497,6 +498,7 @@ Future<UserData?> coachAdoptSession(UserData d, Repo repo) async {
       'tag': t['tag'] ?? '',
       'light': false,
       'lastTxt': t['lastTxt'] ?? '',
+      'here': t['here'] == true,
       'lastReps': t['lastReps'] ?? 0,
     };
     if (e.sets.isNotEmpty) {

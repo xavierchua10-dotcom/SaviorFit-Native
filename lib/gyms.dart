@@ -194,6 +194,21 @@ class GymPlaces {
     return null;
   }
 
+  /// Looks up where you are, so your last numbers from this spot come first.
+  static Future<void> locate() async {
+    try {
+      final l = await _load();
+      if (l.isEmpty) {
+        UserData.hereIds = <String>{};
+        return;
+      }
+      if (!await GymLoc.ensure()) return;
+      final p = await GymLoc.now();
+      if (p == null) return;
+      UserData.hereIds = {...?_near(l, p.latitude, p.longitude)?.ids};
+    } catch (_) {}
+  }
+
   /// Call when a workout is finished. Asks for location only the first time.
   static Future<void> record(String sessionId) async {
     try {
@@ -1300,7 +1315,8 @@ class _GymHereState extends State<GymHere> with WidgetsBindingObserver {
   Future<void> _check() async {
     final gyms = GymStore.list.value;
     final places = await GymPlaces._load();
-    if (gyms.isEmpty && !places.any((x) => x.visits >= 2)) {
+    if (gyms.isEmpty && places.isEmpty) {
+      UserData.hereIds = <String>{};
       if ((_at != null || _known) && mounted) {
         setState(() {
           _at = null;
@@ -1325,6 +1341,7 @@ class _GymHereState extends State<GymHere> with WidgetsBindingObserver {
     final place = GymPlaces._near(places, p.latitude, p.longitude);
     final known = place != null && place.visits >= 2;
     final ids = place?.ids ?? <String>[];
+    UserData.hereIds = ids.toSet();
     if (mounted && (found != _at || known != _known || ids.length != _ids.length)) {
       setState(() {
         _at = found;
@@ -1373,6 +1390,15 @@ class _GymHereState extends State<GymHere> with WidgetsBindingObserver {
     _tell(next != null);
     if (widget.active) return SizedBox.shrink();
     if (!shown) return _findButton();
+    // today counts as a visit too
+    final now = DateTime.now();
+    final days = <int>{now.day};
+    for (final s in widget.data.done) {
+      final w = s.when;
+      if (w != null && w.year == now.year && w.month == now.month && _ids.contains(s.id)) days.add(w.day);
+    }
+    final n = days.length;
+    final th = (n % 100 >= 11 && n % 100 <= 13) ? 'th' : const ['th', 'st', 'nd', 'rd', 'th', 'th', 'th', 'th', 'th', 'th'][n % 10];
     return Padding(
       padding: EdgeInsets.only(bottom: 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -1382,6 +1408,10 @@ class _GymHereState extends State<GymHere> with WidgetsBindingObserver {
           Expanded(child: Text(at ?? 'Your gym', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: txt))),
           TextButton(onPressed: _find, child: Text('Change gym', style: TextStyle(color: gold, fontWeight: FontWeight.w700))),
         ]),
+        Padding(
+          padding: EdgeInsets.only(bottom: 8),
+          child: Text('$n$th visit this month', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: gold)),
+        ),
         Container(
           padding: EdgeInsets.all(18),
           decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(20)),

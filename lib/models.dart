@@ -332,9 +332,22 @@ class UserData {
     return copyWith(sessions: l);
   }
 
-  /// Working sets of this exercise from the most recent finished workout.
+  /// Ids of the workouts finished at the spot you are at now (empty when elsewhere).
+  static Set<String> hereIds = <String>{};
+
+  /// Finished workouts, newest first, with the ones done where you are now ahead of the rest.
+  List<WorkoutSession> get doneHereFirst {
+    final d = done;
+    if (hereIds.isEmpty) return d;
+    return [...d.where((s) => hereIds.contains(s.id)), ...d.where((s) => !hereIds.contains(s.id))];
+  }
+
+  /// True when the last numbers for this exercise come from the spot you are at.
+  bool isFromHere(String name) => done.any((s) => hereIds.contains(s.id) && s.exercises.any((e) => e.name == name && e.sets.isNotEmpty));
+
+  /// Working sets of this exercise from the most recent finished workout, here if possible.
   List<SetEntry> prevSetsFor(String name) {
-    for (final s in done) {
+    for (final s in doneHereFirst) {
       for (final e in s.exercises) {
         if (e.name == name && e.sets.isNotEmpty) return e.sets;
       }
@@ -364,7 +377,7 @@ class UserData {
         if (e.name == name && e.sets.isNotEmpty) return e.sets.last;
       }
     }
-    for (final s in done) {
+    for (final s in doneHereFirst) {
       for (final e in s.exercises) {
         if (e.name == name && e.sets.isNotEmpty) return e.sets.last;
       }

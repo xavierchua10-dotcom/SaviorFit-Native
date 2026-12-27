@@ -511,7 +511,7 @@ class _CoachModeState extends State<CoachModeScreen> {
     }
     final tip = coachTip(ex.name);
     if (c['isNew'] == true) return 'New one for you — start light and find a weight you can hit for ${c['reps']} clean reps.${tip.isEmpty ? '' : ' $tip'}';
-    final base = 'Last time: ${c['lastTxt']}. ';
+    final base = '${c['here'] == true ? 'Last time here' : 'Last time'}: ${c['lastTxt']}. ';
     final kg = (c['kg'] as num?)?.toDouble();
     final reps = (c['reps'] as num?)?.toInt() ?? 8;
     if (c['light'] == true) return '${base}Easy day — about 10% lighter, keep it crisp.';
@@ -695,7 +695,7 @@ class _CoachModeState extends State<CoachModeScreen> {
             final pick = await pickExercise(context);
             if (pick == null || pick.cardio) return;
             final t = coachTarget(data, pick.name, 'normal');
-            final co = {'sets': 3, 'reps': t['reps'], 'kg': t['kg'], 'hold': t['hold'] == true, 'bw': t['bw'] == true, 'isNew': t['isNew'] == true, 'tag': t['tag'] ?? '', 'light': false, 'lastTxt': t['lastTxt'] ?? '', 'lastReps': t['lastReps'] ?? 0};
+            final co = {'sets': 3, 'reps': t['reps'], 'kg': t['kg'], 'hold': t['hold'] == true, 'bw': t['bw'] == true, 'isNew': t['isNew'] == true, 'tag': t['tag'] ?? '', 'here': t['here'] == true, 'light': false, 'lastTxt': t['lastTxt'] ?? '', 'lastReps': t['lastReps'] ?? 0};
             final ok2 = await _run(() => repo.addCoachExercise(ss.id, pick.name, pick.muscle, co));
             if (ok2) _go('move');
           }),

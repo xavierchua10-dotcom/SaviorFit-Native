@@ -43,6 +43,14 @@ class LogScreen extends StatefulWidget {
 }
 
 class LogScreenState extends State<LogScreen> {
+  @override
+  void initState() {
+    super.initState();
+    GymPlaces.locate().then((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
   String? openId; // '' = all closed. null = pick the default one.
   final Set<String> closedIds = {}; // used when the workout has fewer than 3 exercises
   bool busy = false;
@@ -791,6 +799,7 @@ class LogScreenState extends State<LogScreen> {
           prefill: data.rawSettings['prefillSets'] == false ? null : data.lastSetFor(ex.name),
           prevSets: data.prevSetsFor(ex.name),
           lastBest: data.lastBestFor(ex.name),
+          here: data.isFromHere(ex.name),
           range: data.repRange,
           onToggle: () => _toggleCard(s, ex),
           distUnit: data.unit == 'lb' ? 'mi' : 'km',
@@ -891,6 +900,7 @@ class ExerciseCard extends StatefulWidget {
     required this.prefill,
     required this.prevSets,
     required this.lastBest,
+    this.here = false,
     required this.range,
     required this.onToggle,
     required this.distUnit,
@@ -926,6 +936,7 @@ class ExerciseCard extends StatefulWidget {
   final SetEntry? prefill;
   final List<SetEntry> prevSets;
   final SetEntry? lastBest;
+  final bool here; // the last numbers are from the gym you are at
   final (int, int) range;
   final VoidCallback onToggle;
   final String distUnit; // km or mi
@@ -967,7 +978,9 @@ class _ExerciseCardState extends State<ExerciseCard> {
   @override
   void didUpdateWidget(covariant ExerciseCard old) {
     super.didUpdateWidget(old);
-    if (widget.prefill != null && wCtl.text.isEmpty && rCtl.text.isEmpty) {
+    final was = old.prefill;
+    final untouched = (wCtl.text.isEmpty && rCtl.text.isEmpty) || (was != null && wCtl.text == _fmt(was.kg) && rCtl.text == '${was.reps}');
+    if (widget.prefill != null && untouched) {
       wCtl.text = _fmt(widget.prefill!.kg);
       rCtl.text = '${widget.prefill!.reps}';
     }
@@ -1415,7 +1428,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(widget.ex.name.toUpperCase(), style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600)),
             SizedBox(height: 2),
-            Text('LAST TIME', style: TextStyle(fontFamily: 'JBMono', fontSize: 10.5, letterSpacing: 1.4, color: faint, fontWeight: FontWeight.w700)),
+            Text(widget.here ? 'LAST TIME HERE' : 'LAST TIME', style: TextStyle(fontFamily: 'JBMono', fontSize: 10.5, letterSpacing: 1.4, color: faint, fontWeight: FontWeight.w700)),
             SizedBox(height: 10),
             if (sets.isEmpty) Text('No sets logged for this exercise last time.', style: TextStyle(color: dim)),
             for (int i = 0; i < sets.length; i++)
@@ -1480,7 +1493,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
     }
     if (lb != null) {
       items.add(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        stat('Last best', Text(Eff.isHold(ex.name) ? '${lb.reps}s' : (lb.kg > 0 ? '${_fmt(lb.kg)} ${widget.unit} \u00d7 ${lb.reps}' : '${lb.reps}'), style: mono), onTap: _lastTime),
+        stat(widget.here ? 'Best here' : 'Last best', Text(Eff.isHold(ex.name) ? '${lb.reps}s' : (lb.kg > 0 ? '${_fmt(lb.kg)} ${widget.unit} \u00d7 ${lb.reps}' : '${lb.reps}'), style: mono), onTap: _lastTime),
         if (widget.tryText != null)
           Padding(
             padding: EdgeInsets.only(top: 6),
