@@ -37,6 +37,7 @@ class _View {
   double? yawGoal;
   String? sel;
   double w = 1, h = 1;
+  double bot = _bot; // room kept free under the figure
   final dots = <_Dot>[for (final k in mgOrder) _Dot(k)];
   // filled by the painter, used to find the muscle under a tap
   Float32List sx = Float32List(0), sy = Float32List(0);
@@ -45,7 +46,7 @@ class _View {
   BodyMesh? mesh;
 }
 
-const _top = 58.0, _bot = 44.0, _gutter = 42.0;
+const _top = 48.0, _bot = 44.0, _gutter = 42.0;
 
 class BodyView extends StatefulWidget {
   BodyView({super.key, required this.data, this.footer, this.expand = false, this.onDotTap});
@@ -224,6 +225,8 @@ class _BodyViewState extends State<BodyView> with SingleTickerProviderStateMixin
     final stats = weeklyMuscleVolume(widget.data);
     final height = math.min(MediaQuery.of(context).size.height * .62, 560.0);
     final hasFooter = widget.footer != null;
+    // the colour key and cardio strip must not cover the feet
+    _v.bot = hasFooter ? 122 : _bot;
     return Container(
       height: widget.expand ? null : height,
       constraints: widget.expand ? BoxConstraints(minHeight: 380) : null,
@@ -413,9 +416,9 @@ class _BodyPainter extends CustomPainter {
     v.w = W;
     v.h = H;
     final tanH = math.tan(11 * math.pi / 180);
-    final dist = (0.55 / tanH) * (H / math.max(80.0, H - _top - _bot)) / v.zoom;
+    final dist = (0.55 / tanH) * (H / math.max(80.0, H - _top - v.bot)) / v.zoom;
     final c = math.cos(v.yaw), s = math.sin(v.yaw);
-    final shift = (_top - _bot) / H, aspect = W / H, ty = v.ty;
+    final shift = (_top - v.bot) / H, aspect = W / H, ty = v.ty;
     final pp = m.pos, nn = m.nrm;
     for (int i = 0; i < m.nV; i++) {
       final x = pp[i * 3], y = pp[i * 3 + 1], z = pp[i * 3 + 2];
@@ -530,7 +533,7 @@ class _BodyPainter extends CustomPainter {
       final inv = 1 / ((dist - wz) * tanH);
       final px = (wx * inv / aspect * .5 + .5) * W;
       final py = (1 - (((a[1] - v.ty) * inv - shift) * .5 + .5)) * H;
-      final ok = bestDir > .38 && py > _top - 10 && py < H - _bot + 10 && px > 8 && px < W - _gutter + 6;
+      final ok = bestDir > .38 && py > _top - 10 && py < H - v.bot + 10 && px > 8 && px < W - _gutter + 6;
       final double op = ((bestDir - .38) / .25).clamp(0.0, 1.0).toDouble();
       d.x = px;
       d.y = py;
@@ -570,7 +573,7 @@ class _BodyPainter extends CustomPainter {
       cx = left ? d.x - 22 - cw : d.x + 22;
     }
     cx = cx.clamp(4.0, math.max(4.0, maxX - cw)).toDouble();
-    final double cy = (d.y - ch / 2).clamp(_top, math.max(_top, H - _bot - ch - 6)).toDouble();
+    final double cy = (d.y - ch / 2).clamp(_top, math.max(_top, H - v.bot - ch - 6)).toDouble();
     final col = _stColor(st.st);
     final a = d.op;
     final ex = cx < d.x ? cx + cw : cx;
