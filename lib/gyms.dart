@@ -845,6 +845,68 @@ Future<List<_Hit>> _places(String method, Map<String, dynamic> body) async {
   }
 }
 
+class _Route {
+  _Route(this.points, this.meters, this.seconds);
+  final List<LatLng> points;
+  final int meters;
+  final int seconds;
+  String get minutes => '${(seconds / 60).ceil()} min';
+  String get far => meters < 1000 ? '$meters m' : '${(meters / 1000).toStringAsFixed(1)} km';
+}
+
+/// Unpacks Google's encoded line into map points.
+List<LatLng> _decodeLine(String e) {
+  final out = <LatLng>[];
+  var i = 0, lat = 0, lng = 0;
+  int next() {
+    var shift = 0, result = 0, b = 0;
+    do {
+      b = e.codeUnitAt(i++) - 63;
+      result |= (b & 0x1f) << shift;
+      shift += 5;
+    } while (b >= 0x20);
+    return (result & 1) != 0 ? ~(result >> 1) : result >> 1;
+  }
+
+  while (i < e.length) {
+    lat += next();
+    lng += next();
+    out.add(LatLng(lat / 1e5, lng / 1e5));
+  }
+  return out;
+}
+
+/// Driving route from Google Routes. Null if it cannot be had; the map still works.
+Future<_Route?> _drive(LatLng from, LatLng to) async {
+  final c = HttpClient()..connectionTimeout = Duration(seconds: 8);
+  Map<String, dynamic> at(LatLng p) => {
+        'location': {
+          'latLng': {'latitude': p.latitude, 'longitude': p.longitude}
+        }
+      };
+  try {
+    final req = await c.postUrl(Uri.https('routes.googleapis.com', '/directions/v2:computeRoutes'));
+    req.headers.set('Content-Type', 'application/json; charset=utf-8');
+    req.headers.set('X-Goog-Api-Key', _mapsKey);
+    req.headers.set('X-Goog-FieldMask', 'routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline');
+    req.headers.set('X-Android-Package', _androidPkg);
+    req.headers.set('X-Android-Cert', _androidCert);
+    req.add(utf8.encode(jsonEncode({'origin': at(from), 'destination': at(to), 'travelMode': 'DRIVE'})));
+    final res = await req.close().timeout(Duration(seconds: 15));
+    final text = await res.transform(utf8.decoder).join();
+    if (res.statusCode != 200) return null;
+    final r = jsonDecode(text)['routes'][0];
+    final points = _decodeLine(r['polyline']['encodedPolyline'] as String);
+    if (points.length < 2) return null;
+    final seconds = int.parse('${r['duration']}'.replaceAll('s', ''));
+    return _Route(points, (r['distanceMeters'] as num).toInt(), seconds);
+  } catch (_) {
+    return null;
+  } finally {
+    c.close();
+  }
+}
+
 Future<dynamic> _getJson(Uri url) async {
   final c = HttpClient()..connectionTimeout = Duration(seconds: 8);
   try {
@@ -992,7 +1054,8 @@ String _ago(DateTime d) {
 
 /// A map with a marker for each spot. Follows the chosen one.
 class _PinMap extends StatefulWidget {
-  _PinMap({required this.pins, required this.selected, required this.me, required this.onSelect, this.inset = EdgeInsets.zero, this.recenter = 0});
+  _PinMap({required this.pins, required this.selected, required this.me, required this.onSelect, this.inset = EdgeInsets.zero, this.recenter = 0, this.route = const []});
+  final List<LatLng> route; // road line to the picked gym
   final EdgeInsets inset; // parts of the map covered by the search bar and list
   final int recenter; // bump to jump back to where you are
   final List<_Hit> pins;
@@ -1017,7 +1080,18 @@ class _PinMapState extends State<_PinMap> {
     final p = _focus;
     final zoom = widget.selected == null ? 14.0 : 16.0;
     try {
-      if (_google) {
+      final r = widget.route;
+      if (_google && r.length > 1) {
+        // show the whole way there
+        var s = r.first.latitude, n = s, w = r.first.longitude, e = w;
+        for (final q in r) {
+          if (q.latitude < s) s = q.latitude;
+          if (q.latitude > n) n = q.latitude;
+          if (q.longitude < w) w = q.longitude;
+          if (q.longitude > e) e = q.longitude;
+        }
+        _gc?.animateCamera(gm.CameraUpdate.newLatLngBounds(gm.LatLngBounds(southwest: gm.LatLng(s, w), northeast: gm.LatLng(n, e)), 48));
+      } else if (_google) {
         _gc?.animateCamera(gm.CameraUpdate.newLatLngZoom(gm.LatLng(p.latitude, p.longitude), zoom));
       } else {
         _mc.move(p, zoom);
@@ -1028,7 +1102,7 @@ class _PinMapState extends State<_PinMap> {
   @override
   void didUpdateWidget(_PinMap old) {
     super.didUpdateWidget(old);
-    if (old.selected != widget.selected || old.me != widget.me || old.pins.length != widget.pins.length || old.recenter != widget.recenter) _move();
+    if (old.selected != widget.selected || old.me != widget.me || old.pins.length != widget.pins.length || old.recenter != widget.recenter || old.route.length != widget.route.length) _move();
   }
 
   @override
@@ -1053,6 +1127,12 @@ class _PinMapState extends State<_PinMap> {
         myLocationButtonEnabled: false,
         mapToolbarEnabled: false,
         zoomControlsEnabled: false,
+        polylines: {
+          if (widget.route.length > 1) ...[
+            gm.Polyline(polylineId: gm.PolylineId('edge'), color: Colors.white, width: 11, zIndex: 1, points: [for (final q in widget.route) gm.LatLng(q.latitude, q.longitude)]),
+            gm.Polyline(polylineId: gm.PolylineId('way'), color: Color(0xFF1A73E8), width: 6, zIndex: 2, points: [for (final q in widget.route) gm.LatLng(q.latitude, q.longitude)]),
+          ],
+        },
         markers: {
           for (var i = 0; i < widget.pins.length; i++)
             gm.Marker(
@@ -1108,6 +1188,19 @@ class _FindGymScreenState extends State<_FindGymScreen> with WidgetsBindingObser
   bool _loading = true;
   String _msg = '';
   bool _off = false; // location is switched off or not allowed
+  final Map<LatLng, _Route> _routes = {}; // kept so a second tap costs nothing
+  final Set<LatLng> _asking = {};
+
+  Future<void> _select(int i) async {
+    setState(() => _sel = i);
+    final me = _me;
+    if (!_google || me == null || i >= _list.length) return;
+    final to = _list[i].point;
+    if (_routes.containsKey(to) || !_asking.add(to)) return;
+    final r = await _drive(me, to);
+    _asking.remove(to);
+    if (r != null && mounted && _me == me) setState(() => _routes[to] = r);
+  }
 
   @override
   void initState() {
@@ -1181,6 +1274,7 @@ class _FindGymScreenState extends State<_FindGymScreen> with WidgetsBindingObser
     }
     final me = LatLng(p.latitude, p.longitude);
     setState(() {
+      if (_me != me) _routes.clear();
       _me = me;
       _off = false;
       _msg = '';
@@ -1193,7 +1287,7 @@ class _FindGymScreenState extends State<_FindGymScreen> with WidgetsBindingObser
     if (q.isEmpty || _loading) return;
     FocusScope.of(context).unfocus();
     await _run(() => _byName(q, _me ?? LatLng(3.1390, 101.6869)), 'No place found. Try another name.');
-    if (mounted && _list.isNotEmpty) setState(() => _sel = 0);
+    if (mounted && _list.isNotEmpty) _select(0);
   }
 
   Future<void> _choose(_Hit h) async {
@@ -1230,7 +1324,7 @@ class _FindGymScreenState extends State<_FindGymScreen> with WidgetsBindingObser
       child: Row(children: [
         Expanded(
           child: InkWell(
-            onTap: () => setState(() => _sel = i),
+            onTap: () => _select(i),
             child: Padding(
               padding: EdgeInsets.symmetric(vertical: 12),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1250,7 +1344,8 @@ class _FindGymScreenState extends State<_FindGymScreen> with WidgetsBindingObser
   Widget _card(int i) {
     final h = _list[i];
     final me = _me;
-    final sub = [if (me != null) _away(me, h.point), if (h.address.isNotEmpty) h.address].join(' · ');
+    final way = _routes[h.point];
+    final sub = [if (way == null && me != null) _away(me, h.point), if (h.address.isNotEmpty) h.address].join(' · ');
     return Container(
       padding: EdgeInsets.fromLTRB(20, 16, 20, 16 + MediaQuery.of(context).padding.bottom),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.vertical(top: Radius.circular(28)), boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 16)]),
@@ -1259,6 +1354,14 @@ class _FindGymScreenState extends State<_FindGymScreen> with WidgetsBindingObser
           Expanded(child: Text(h.title.split(',').first, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: txt))),
           IconButton(tooltip: 'Close', onPressed: () => setState(() => _sel = null), icon: Icon(Icons.close, color: dim)),
         ]),
+        if (way != null)
+          Padding(
+            padding: EdgeInsets.only(bottom: 4),
+            child: Text.rich(TextSpan(children: [
+              TextSpan(text: way.minutes, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: gold)),
+              TextSpan(text: ' drive · ${way.far}', style: TextStyle(fontSize: 14, color: txt)),
+            ])),
+          ),
         if (sub.isNotEmpty) Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: dim)),
         SizedBox(height: 14),
         Row(children: [
@@ -1294,7 +1397,8 @@ class _FindGymScreenState extends State<_FindGymScreen> with WidgetsBindingObser
     final media = MediaQuery.of(context);
     final height = media.size.height;
     final sel = _sel != null && _sel! < _list.length ? _sel : null;
-    final covered = sel == null ? height * .32 : 190 + media.padding.bottom;
+    final way = sel == null ? null : _routes[_list[sel].point];
+    final covered = sel == null ? height * .32 : (way == null ? 190 : 215) + media.padding.bottom;
     return Scaffold(
       backgroundColor: bg,
       resizeToAvoidBottomInset: false,
@@ -1306,7 +1410,8 @@ class _FindGymScreenState extends State<_FindGymScreen> with WidgetsBindingObser
             me: _me,
             recenter: _recenter,
             inset: EdgeInsets.only(top: media.padding.top + 72, bottom: covered),
-            onSelect: (i) => setState(() => _sel = i),
+            onSelect: _select,
+            route: way?.points ?? const [],
           ),
         ),
         Positioned(left: 14, right: 14, top: media.padding.top + 8, child: _searchBar()),
