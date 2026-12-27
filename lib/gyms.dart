@@ -989,7 +989,6 @@ class _FindGymScreenState extends State<_FindGymScreen> {
     final me = LatLng(p.latitude, p.longitude);
     setState(() => _me = me);
     await _run(() => _nearby(me, 3000), 'No gym found near you. Type its name.');
-    if (mounted && _list.isNotEmpty) setState(() => _sel = 0);
   }
 
   Future<void> _search() async {
@@ -1013,43 +1012,44 @@ class _FindGymScreenState extends State<_FindGymScreen> {
     Navigator.of(context).pop();
   }
 
-  /// The picked gym, big, with one button to save it.
-  Widget _top(int i) {
-    final h = _list[i];
-    final me = _me;
-    final near = me != null && Geolocator.distanceBetween(me.latitude, me.longitude, h.point.latitude, h.point.longitude) <= 200;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(near ? "Looks like you're at" : (i == 0 ? 'Nearest match' : 'Picked'), style: TextStyle(fontSize: 14, color: dim)),
-      SizedBox(height: 4),
-      Text(h.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Oswald', fontSize: 30, fontWeight: FontWeight.w700, color: txt)),
-      Row(children: [
-        Expanded(child: Text(me != null ? _away(me, h.point) : h.address, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: dim))),
-        TextButton.icon(
-          onPressed: () => _directions(context, h.point),
-          icon: Icon(Icons.directions, color: gold, size: 20),
-          label: Text('Go', style: TextStyle(color: gold, fontWeight: FontWeight.w700)),
-        ),
-      ]),
-      SizedBox(height: 8),
-      _wideButton('THIS IS MY GYM', () => _choose(h), filled: true),
-    ]);
-  }
-
   Widget _row(int i) {
     final h = _list[i];
     final me = _me;
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      title: Text(h.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, color: txt)),
-      subtitle: me == null ? null : Text(_away(me, h.point), style: TextStyle(fontSize: 13, color: dim)),
-      trailing: Icon(Icons.chevron_right, color: dim),
-      onTap: () => setState(() => _sel = i),
+    final on = i == _sel;
+    final sub = [if (me != null) _away(me, h.point), if (h.address.isNotEmpty) h.address].join(' · ');
+    return Container(
+      margin: EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: on ? gold : line)),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => setState(() => _sel = i),
+        child: Padding(
+          padding: EdgeInsets.all(12),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(h.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: txt)),
+                  if (sub.isNotEmpty) Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: dim)),
+                ]),
+              ),
+              SizedBox(width: 8),
+              TextButton.icon(
+                onPressed: () => _directions(context, h.point),
+                icon: Icon(Icons.directions, color: gold, size: 20),
+                label: Text('Go', style: TextStyle(color: gold, fontWeight: FontWeight.w700)),
+              ),
+            ]),
+            if (on) Padding(padding: EdgeInsets.only(top: 8), child: _wideButton('SAVE AS MY GYM', () => _choose(h), filled: true)),
+          ]),
+        ),
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final sel = _sel;
+    final keyboard = MediaQuery.of(context).viewInsets.bottom > 0;
     return Scaffold(
       backgroundColor: bg,
       appBar: AppBar(
@@ -1058,17 +1058,11 @@ class _FindGymScreenState extends State<_FindGymScreen> {
         iconTheme: IconThemeData(color: txt),
         title: Text('Find gym', style: TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w600, color: txt)),
       ),
-      body: ListView(
-        padding: EdgeInsets.fromLTRB(16, 4, 16, 24 + MediaQuery.of(context).padding.bottom),
-        children: [
-          if (_loading) Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(color: gold))),
-          if (_msg.isNotEmpty) Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Text(_msg, style: TextStyle(fontSize: 14, color: dim))),
-          if (sel != null && sel < _list.length) _top(sel),
-          if (_list.length > 1) Padding(padding: EdgeInsets.only(top: 22), child: Text('Not it?', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: dim))),
-          for (var i = 0; i < _list.length && i < 6; i++)
-            if (i != sel) _row(i),
-          SizedBox(height: 12),
-          TextField(
+      body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SizedBox(height: MediaQuery.of(context).size.height * (keyboard ? .18 : .38), child: _PinMap(pins: _list, selected: _sel, me: _me, onSelect: (i) => setState(() => _sel = i))),
+        Padding(
+          padding: EdgeInsets.fromLTRB(16, 10, 16, 8),
+          child: TextField(
             controller: _q,
             textInputAction: TextInputAction.search,
             onSubmitted: (_) => _search(),
@@ -1083,10 +1077,17 @@ class _FindGymScreenState extends State<_FindGymScreen> {
               enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: line)),
             ),
           ),
-          SizedBox(height: 14),
-          ClipRRect(borderRadius: BorderRadius.circular(16), child: SizedBox(height: 180, child: _PinMap(pins: _list, selected: _sel, me: _me, onSelect: (i) => setState(() => _sel = i)))),
-        ],
-      ),
+        ),
+        if (_loading) Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator(color: gold))),
+        if (_msg.isNotEmpty) Padding(padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8), child: Text(_msg, style: TextStyle(fontSize: 14, color: dim))),
+        Expanded(
+          child: ListView.builder(
+            padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.of(context).padding.bottom),
+            itemCount: _list.length,
+            itemBuilder: (_, i) => _row(i),
+          ),
+        ),
+      ]),
     );
   }
 }
