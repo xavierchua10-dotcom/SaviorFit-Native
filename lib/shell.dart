@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
@@ -141,6 +143,10 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
     if (d0 != null) {
       Brief.pro = d0.isPro;
       Push.refresh(widget.user.uid, d0.rawDoc);
+      if (!widget.user.isAnonymous && '${d0.rawDoc['email'] ?? ''}'.isEmpty) unawaited(ensureUserDoc(widget.user));
+      unawaited(PlayBilling.watch(askPlay: !d0.paidActive && !d0.isDev, onPro: () async {
+        if (mounted) await reload();
+      }));
     }
     await Future<void>.delayed(Duration(milliseconds: 400));
     if (!mounted) return;

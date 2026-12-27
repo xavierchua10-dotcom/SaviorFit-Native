@@ -51,6 +51,41 @@ extension ProInfo on UserData {
   }
 }
 
+/// Catches purchases that finish while the Pro screen is closed (slow payments, or the app was shut),
+/// so nobody pays without getting Pro. Play refunds a purchase that stays unconfirmed for 3 days.
+class PlayBilling {
+  static bool screenOpen = false; // the Pro screen handles purchases itself while it is open
+  static StreamSubscription<List<PurchaseDetails>>? _sub;
+
+  static Future<void> watch({required bool askPlay, required Future<void> Function() onPro}) async {
+    final u = FirebaseAuth.instance.currentUser;
+    if (u == null || u.isAnonymous) return;
+    try {
+      final iap = InAppPurchase.instance;
+      if (!await iap.isAvailable()) return;
+      await _sub?.cancel();
+      _sub = iap.purchaseStream.listen((list) async {
+        if (screenOpen || FirebaseAuth.instance.currentUser?.uid != u.uid) return;
+        for (final p in list) {
+          if (p.status != PurchaseStatus.purchased && p.status != PurchaseStatus.restored) continue;
+          try {
+            var confirmed = false;
+            try {
+              final res = await FirebaseFunctions.instance.httpsCallable('verifyPlayPurchase').call({'sku': p.productID, 'purchaseToken': p.verificationData.serverVerificationData});
+              confirmed = res.data is Map && (res.data as Map)['ok'] == true;
+              if (confirmed) await onPro();
+            } on FirebaseFunctionsException catch (e) {
+              if (e.code == 'already-exists') confirmed = true;
+            }
+            if (confirmed && p.pendingCompletePurchase) await iap.completePurchase(p);
+          } catch (_) {} // tried again next time the app opens
+        }
+      }, onError: (_) {});
+      if (askPlay) await iap.restorePurchases();
+    } catch (_) {}
+  }
+}
+
 /// Opens the Pro screen. Returns after it closes.
 Future<String?> openPricing(BuildContext context, UserData data, String uid, void Function(UserData) onData, Future<void> Function() onReload) =>
     Navigator.of(context).push<String>(MaterialPageRoute(builder: (_) => PricingScreen(data: data, uid: uid, onData: onData, onReload: onReload)));
@@ -76,12 +111,14 @@ class _PricingState extends State<PricingScreen> {
   @override
   void initState() {
     super.initState();
+    PlayBilling.screenOpen = true;
     _initBilling();
   }
 
   @override
   void dispose() {
     sub?.cancel();
+    PlayBilling.screenOpen = false;
     super.dispose();
   }
 
@@ -171,6 +208,8 @@ class _PricingState extends State<PricingScreen> {
       confirmTrial = false;
       _snack('Free trial started. 30 days of Pro unlocked.');
       unawaited(FirebaseFunctions.instance.httpsCallable('sendTrialEmail').call().then((_) {}, onError: (_) {}));
+    } on FirebaseException catch (e) {
+      _snack(e.code == 'permission-denied' ? 'This free trial was already used.' : 'Could not start the trial. Check your internet.');
     } catch (_) {
       _snack('Could not start the trial. Check your internet.');
     }

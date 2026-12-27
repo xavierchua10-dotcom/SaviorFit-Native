@@ -12,7 +12,17 @@ Future<void> ensureUserDoc(User u) async {
   try {
     final ref = FirebaseFirestore.instance.collection('users').doc(u.uid);
     final snap = await ref.get();
-    if (snap.exists) return;
+    if (snap.exists) {
+      final d = snap.data() ?? <String, dynamic>{};
+      // A guest who made an account keeps the guest profile, which has no email or plan yet. Add only what is missing.
+      if (!u.isAnonymous && '${d['email'] ?? ''}'.isEmpty) {
+        await ref.set({'email': u.email ?? '', 'updatedAt': DateTime.now().millisecondsSinceEpoch}, SetOptions(merge: true));
+        if (d['subscription'] == null) {
+          await ref.set({'tier': 'basic', 'subscription': {'status': 'none', 'plan': null, 'currentPeriodEnd': null, 'startedAt': null}}, SetOptions(merge: true));
+        }
+      }
+      return;
+    }
     final now = DateTime.now().millisecondsSinceEpoch;
     if (u.isAnonymous) {
       // Guests have no email, so they only get a plain doc to save workouts in (no Pro or trial fields).
