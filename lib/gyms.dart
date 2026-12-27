@@ -926,7 +926,9 @@ String _ago(DateTime d) {
 
 /// A map with a marker for each spot. Follows the chosen one.
 class _PinMap extends StatefulWidget {
-  _PinMap({required this.pins, required this.selected, required this.me, required this.onSelect});
+  _PinMap({required this.pins, required this.selected, required this.me, required this.onSelect, this.inset = EdgeInsets.zero, this.recenter = 0});
+  final EdgeInsets inset; // parts of the map covered by the search bar and list
+  final int recenter; // bump to jump back to where you are
   final List<_Hit> pins;
   final int? selected;
   final LatLng? me;
@@ -960,7 +962,7 @@ class _PinMapState extends State<_PinMap> {
   @override
   void didUpdateWidget(_PinMap old) {
     super.didUpdateWidget(old);
-    if (old.selected != widget.selected || old.me != widget.me || old.pins.length != widget.pins.length) _move();
+    if (old.selected != widget.selected || old.me != widget.me || old.pins.length != widget.pins.length || old.recenter != widget.recenter) _move();
   }
 
   @override
@@ -975,6 +977,7 @@ class _PinMapState extends State<_PinMap> {
     if (_google) {
       final f = _focus;
       return gm.GoogleMap(
+        padding: widget.inset,
         initialCameraPosition: gm.CameraPosition(target: gm.LatLng(f.latitude, f.longitude), zoom: 14),
         onMapCreated: (c) {
           _gc = c;
@@ -1017,7 +1020,7 @@ class _PinMapState extends State<_PinMap> {
               ),
             ),
         ]),
-        RichAttributionWidget(attributions: [TextSourceAttribution('OpenStreetMap contributors')]),
+        Padding(padding: widget.inset, child: RichAttributionWidget(attributions: [TextSourceAttribution('OpenStreetMap contributors')])),
       ],
     );
   }
@@ -1035,6 +1038,7 @@ class _FindGymScreenState extends State<_FindGymScreen> {
   LatLng? _me;
   List<_Hit> _list = [];
   int? _sel;
+  int _recenter = 0;
   bool _loading = true;
   String _msg = '';
 
@@ -1117,81 +1121,138 @@ class _FindGymScreenState extends State<_FindGymScreen> {
     Navigator.of(context).pop();
   }
 
+  Widget _go(_Hit h) => OutlinedButton(
+        onPressed: () => _directions(context, h.point),
+        style: OutlinedButton.styleFrom(foregroundColor: gold, side: BorderSide(color: gold), shape: StadiumBorder(), minimumSize: Size(64, 44)),
+        child: Text('Go', style: TextStyle(fontWeight: FontWeight.w700)),
+      );
+
   Widget _row(int i) {
     final h = _list[i];
     final me = _me;
-    final on = i == _sel;
-    final sub = [if (me != null) _away(me, h.point), if (h.address.isNotEmpty) h.address].join(' · ');
     return Container(
-      margin: EdgeInsets.only(bottom: 8),
-      decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: on ? gold : line)),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () => setState(() => _sel = i),
-        child: Padding(
-          padding: EdgeInsets.all(12),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(h.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: txt)),
-                  if (sub.isNotEmpty) Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: dim)),
-                ]),
-              ),
-              SizedBox(width: 8),
-              TextButton.icon(
-                onPressed: () => _directions(context, h.point),
-                icon: Icon(Icons.directions, color: gold, size: 20),
-                label: Text('Go', style: TextStyle(color: gold, fontWeight: FontWeight.w700)),
-              ),
-            ]),
-            if (on) Padding(padding: EdgeInsets.only(top: 8), child: _wideButton('SAVE AS MY GYM', () => _choose(h), filled: true)),
-          ]),
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final keyboard = MediaQuery.of(context).viewInsets.bottom > 0;
-    return Scaffold(
-      backgroundColor: bg,
-      appBar: AppBar(
-        backgroundColor: bg,
-        elevation: 0,
-        iconTheme: IconThemeData(color: txt),
-        title: Text('Find gym', style: TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w600, color: txt)),
-      ),
-      body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SizedBox(height: MediaQuery.of(context).size.height * (keyboard ? .18 : .38), child: _PinMap(pins: _list, selected: _sel, me: _me, onSelect: (i) => setState(() => _sel = i))),
-        Padding(
-          padding: EdgeInsets.fromLTRB(16, 10, 16, 8),
-          child: TextField(
-            controller: _q,
-            textInputAction: TextInputAction.search,
-            onSubmitted: (_) => _search(),
-            style: TextStyle(fontSize: 15, color: txt),
-            decoration: InputDecoration(
-              hintText: 'Not listed? Type the name',
-              hintStyle: TextStyle(color: dim),
-              filled: true,
-              fillColor: panel,
-              suffixIcon: IconButton(tooltip: 'Search', icon: Icon(Icons.search, color: gold), onPressed: _search),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: line)),
-              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: line)),
+      margin: EdgeInsets.symmetric(horizontal: 20),
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: line))),
+      child: Row(children: [
+        Expanded(
+          child: InkWell(
+            onTap: () => setState(() => _sel = i),
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(h.title.split(',').first, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: txt)),
+                if (me != null) Text(_away(me, h.point), style: TextStyle(fontSize: 13, color: dim)),
+              ]),
             ),
           ),
         ),
-        if (_loading) Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator(color: gold))),
-        if (_msg.isNotEmpty) Padding(padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8), child: Text(_msg, style: TextStyle(fontSize: 14, color: dim))),
-        Expanded(
-          child: ListView.builder(
-            padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.of(context).padding.bottom),
-            itemCount: _list.length,
-            itemBuilder: (_, i) => _row(i),
+        SizedBox(width: 12),
+        _go(h),
+      ]),
+    );
+  }
+
+  /// The card for the gym you tapped.
+  Widget _card(int i) {
+    final h = _list[i];
+    final me = _me;
+    final sub = [if (me != null) _away(me, h.point), if (h.address.isNotEmpty) h.address].join(' · ');
+    return Container(
+      padding: EdgeInsets.fromLTRB(20, 16, 20, 16 + MediaQuery.of(context).padding.bottom),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.vertical(top: Radius.circular(28)), boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 16)]),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: Text(h.title.split(',').first, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: txt))),
+          IconButton(tooltip: 'Close', onPressed: () => setState(() => _sel = null), icon: Icon(Icons.close, color: dim)),
+        ]),
+        if (sub.isNotEmpty) Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: dim)),
+        SizedBox(height: 14),
+        Row(children: [
+          _go(h),
+          SizedBox(width: 10),
+          Expanded(child: _wideButton('THIS IS MY GYM', () => _choose(h), filled: true)),
+        ]),
+      ]),
+    );
+  }
+
+  Widget _searchBar() => Material(
+        color: bg,
+        elevation: 6,
+        borderRadius: BorderRadius.circular(28),
+        child: Row(children: [
+          IconButton(tooltip: 'Back', icon: Icon(Icons.arrow_back, color: txt), onPressed: () => Navigator.of(context).pop()),
+          Expanded(
+            child: TextField(
+              controller: _q,
+              textInputAction: TextInputAction.search,
+              onSubmitted: (_) => _search(),
+              style: TextStyle(fontSize: 16, color: txt),
+              decoration: InputDecoration(hintText: 'Search gym name', hintStyle: TextStyle(color: dim), border: InputBorder.none),
+            ),
+          ),
+          IconButton(tooltip: 'Search', icon: Icon(Icons.search, color: gold), onPressed: _search),
+        ]),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final height = media.size.height;
+    final sel = _sel != null && _sel! < _list.length ? _sel : null;
+    final covered = sel == null ? height * .32 : 190 + media.padding.bottom;
+    return Scaffold(
+      backgroundColor: bg,
+      resizeToAvoidBottomInset: false,
+      body: Stack(children: [
+        Positioned.fill(
+          child: _PinMap(
+            pins: _list,
+            selected: sel,
+            me: _me,
+            recenter: _recenter,
+            inset: EdgeInsets.only(top: media.padding.top + 72, bottom: covered),
+            onSelect: (i) => setState(() => _sel = i),
           ),
         ),
+        Positioned(left: 14, right: 14, top: media.padding.top + 8, child: _searchBar()),
+        Positioned(
+          right: 16,
+          bottom: covered + 14,
+          child: FloatingActionButton.small(
+            heroTag: null,
+            tooltip: 'My location',
+            backgroundColor: bg,
+            onPressed: () => setState(() {
+              _sel = null;
+              _recenter++;
+            }),
+            child: Icon(Icons.my_location, color: gold),
+          ),
+        ),
+        if (sel != null)
+          Positioned(left: 0, right: 0, bottom: 0, child: _card(sel))
+        else
+          DraggableScrollableSheet(
+            initialChildSize: .32,
+            minChildSize: .12,
+            maxChildSize: .8,
+            snap: true,
+            snapSizes: [.32],
+            builder: (_, scroll) => Container(
+              decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.vertical(top: Radius.circular(28)), boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 16)]),
+              child: ListView(
+                controller: scroll,
+                padding: EdgeInsets.only(bottom: 16 + media.padding.bottom),
+                children: [
+                  Center(child: Container(width: 40, height: 5, margin: EdgeInsets.symmetric(vertical: 12), decoration: BoxDecoration(color: line, borderRadius: BorderRadius.circular(3)))),
+                  if (_loading) Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator(color: gold))),
+                  if (_msg.isNotEmpty) Padding(padding: EdgeInsets.symmetric(horizontal: 20, vertical: 8), child: Text(_msg, style: TextStyle(fontSize: 14, color: dim))),
+                  for (var i = 0; i < _list.length; i++) _row(i),
+                ],
+              ),
+            ),
+          ),
       ]),
     );
   }
