@@ -1099,7 +1099,7 @@ class _FindGymScreen extends StatefulWidget {
   State<_FindGymScreen> createState() => _FindGymScreenState();
 }
 
-class _FindGymScreenState extends State<_FindGymScreen> {
+class _FindGymScreenState extends State<_FindGymScreen> with WidgetsBindingObserver {
   final TextEditingController _q = TextEditingController();
   LatLng? _me;
   List<_Hit> _list = [];
@@ -1107,17 +1107,38 @@ class _FindGymScreenState extends State<_FindGymScreen> {
   int _recenter = 0;
   bool _loading = true;
   String _msg = '';
+  bool _off = false; // location is switched off or not allowed
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _around();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _q.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // back from the phone's settings: try again
+    if (state == AppLifecycleState.resumed && _off) _around();
+  }
+
+  Future<void> _turnOn() async {
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        await Geolocator.openLocationSettings();
+      } else if (await Geolocator.checkPermission() == LocationPermission.deniedForever) {
+        await Geolocator.openAppSettings();
+      } else {
+        await _around();
+      }
+    } catch (_) {}
   }
 
   Future<void> _run(Future<List<_Hit>> Function() search, String empty) async {
@@ -1149,14 +1170,21 @@ class _FindGymScreenState extends State<_FindGymScreen> {
     final p = await GymLoc.ensure(ask: true) ? await GymLoc.now() : null;
     if (!mounted) return;
     if (p == null) {
+      final allowed = await GymLoc.ensure();
+      if (!mounted) return;
       setState(() {
+        _off = !allowed;
         _loading = false;
         _msg = 'Could not get your location. Turn it on, or type the gym name.';
       });
       return;
     }
     final me = LatLng(p.latitude, p.longitude);
-    setState(() => _me = me);
+    setState(() {
+      _me = me;
+      _off = false;
+      _msg = '';
+    });
     await _run(() => _nearby(me, 3000), 'No gym found near you. Type its name.');
   }
 
@@ -1314,6 +1342,7 @@ class _FindGymScreenState extends State<_FindGymScreen> {
                   Center(child: Container(width: 40, height: 5, margin: EdgeInsets.symmetric(vertical: 12), decoration: BoxDecoration(color: line, borderRadius: BorderRadius.circular(3)))),
                   if (_loading) Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator(color: gold))),
                   if (_msg.isNotEmpty) Padding(padding: EdgeInsets.symmetric(horizontal: 20, vertical: 8), child: Text(_msg, style: TextStyle(fontSize: 14, color: dim))),
+                  if (_off) Padding(padding: EdgeInsets.symmetric(horizontal: 20, vertical: 8), child: _wideButton('TURN ON LOCATION', _turnOn, filled: true)),
                   for (var i = 0; i < _list.length; i++) _row(i),
                 ],
               ),
@@ -1528,41 +1557,49 @@ class _GymHereState extends State<GymHere> with WidgetsBindingObserver {
     final th = (n % 100 >= 11 && n % 100 <= 13) ? 'th' : const ['th', 'st', 'nd', 'rd', 'th', 'th', 'th', 'th', 'th', 'th'][n % 10];
     return Padding(
       padding: EdgeInsets.only(bottom: 12),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Icon(Icons.place, color: gold, size: 20),
-          SizedBox(width: 6),
-          Expanded(child: Text(at ?? 'Your gym', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: txt))),
-          TextButton(onPressed: _find, child: Text('Change gym', style: TextStyle(color: gold, fontWeight: FontWeight.w700))),
-        ]),
-        Padding(
-          padding: EdgeInsets.only(bottom: 8),
-          child: Text('$n$th visit this month', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: gold)),
-        ),
-        Container(
-          padding: EdgeInsets.all(18),
-          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(20)),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (next != null) ...[
-              Text('NEXT HERE', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 2, color: gold)),
-              Text(next.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Oswald', fontSize: 30, fontWeight: FontWeight.w700, color: txt)),
-              Text('Last done here ${_ago(next.when!)}', style: TextStyle(fontSize: 13, color: dim)),
-              SizedBox(height: 14),
-            ],
+      child: Container(
+        padding: EdgeInsets.fromLTRB(14, 4, 14, 14),
+        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(20)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Icon(Icons.place, color: gold, size: 18),
+            SizedBox(width: 6),
+            Expanded(
+              child: Text.rich(
+                TextSpan(children: [
+                  TextSpan(text: at ?? 'Your gym', style: TextStyle(color: txt, fontWeight: FontWeight.w700)),
+                  TextSpan(text: ' · $n$th visit', style: TextStyle(color: gold, fontWeight: FontWeight.w600)),
+                ]),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 14),
+              ),
+            ),
+            TextButton(onPressed: _find, child: Text('Change', style: TextStyle(color: dim, fontSize: 13, fontWeight: FontWeight.w700))),
+          ]),
+          Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(next?.title ?? 'New workout', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w700, color: txt)),
+                if (next != null) Text('Last done here ${_ago(next.when!)}', style: TextStyle(fontSize: 13, color: dim)),
+              ]),
+            ),
+            SizedBox(width: 12),
             PressFx(
               child: GestureDetector(
                 onTap: widget.busy ? null : (next == null ? widget.onStart : () => widget.onRepeat(next)),
                 child: Container(
-                  height: 54,
+                  height: 48,
+                  padding: EdgeInsets.symmetric(horizontal: 24),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(14)),
-                  child: Text(next == null ? 'START WORKOUT' : 'START', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: 1.5, color: Colors.black)),
+                  child: Text('START', style: TextStyle(fontFamily: 'Oswald', fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: 1, color: Colors.black)),
                 ),
               ),
             ),
           ]),
-        ),
-      ]),
+        ]),
+      ),
     );
   }
 }
