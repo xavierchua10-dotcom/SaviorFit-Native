@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
@@ -43,22 +44,56 @@ class Gym {
 
 /// Saved gyms live on the phone only.
 class GymStore {
-  static const _key = 'sf_gyms_v1';
+  static String get _uid => FirebaseAuth.instance.currentUser?.uid ?? 'guest';
+  static String get _key => 'sf_gyms_v1_$_uid';
   static final ValueNotifier<List<Gym>> list = ValueNotifier<List<Gym>>(<Gym>[]);
-  static bool _loaded = false;
+  static String? _owner; // whose gyms are loaded
 
   static Future<void> load() async {
-    if (_loaded) return;
-    _loaded = true;
+    final uid = _uid;
+    if (_owner == uid) return;
+    _owner = uid;
+    var found = <Gym>[];
     try {
       final p = await SharedPreferences.getInstance();
-      final raw = p.getString(_key);
-      if (raw == null || raw.isEmpty) return;
-      final j = jsonDecode(raw);
-      if (j is List) {
-        list.value = [for (final x in j) if (Gym.fromJson(x) != null) Gym.fromJson(x)!];
+      final j = jsonDecode(await _read(p, _key, ['sf_gyms_v1']) ?? '[]');
+      if (j is List) found = [for (final x in j) if (Gym.fromJson(x) != null) Gym.fromJson(x)!];
+    } catch (_) {}
+    list.value = found;
+  }
+
+  /// Saves [g] in place of any saved gym at the same spot, so the newest choice wins.
+  static Future<void> replaceHere(Gym g) async {
+    await load();
+    list.value = [for (final x in list.value) if (Geolocator.distanceBetween(x.lat, x.lng, g.lat, g.lng) > kGymRadius + 30) x, g];
+    await _save();
+  }
+
+  /// Adds gyms from a backup file that are not saved yet. Returns how many.
+  static Future<int> restore(dynamic j) async {
+    await load();
+    if (j is! List) return 0;
+    var n = 0;
+    for (final x in j) {
+      final g = Gym.fromJson(x);
+      if (g == null || list.value.any((o) => Geolocator.distanceBetween(o.lat, o.lng, g.lat, g.lng) <= kGymRadius)) continue;
+      list.value = [...list.value, g];
+      n++;
+    }
+    if (n > 0) await _save();
+    return n;
+  }
+
+  /// Removes everything about gyms for this account from the phone.
+  static Future<void> wipe() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      for (final k in [_key, GymPlaces._key, 'sf_gyms_v1', 'sf_spotsv1', 'sf_places_v1']) {
+        await p.remove(k);
       }
     } catch (_) {}
+    list.value = <Gym>[];
+    GymPlaces.changed.value++;
   }
 
   static Future<void> _save() async {
@@ -69,6 +104,7 @@ class GymStore {
   }
 
   static Future<void> add(Gym g) async {
+    await load();
     list.value = [...list.value, g];
     await _save();
   }
@@ -80,6 +116,23 @@ class GymStore {
     list.value = l;
     await _save();
   }
+}
+
+/// Reads this account's entry. Data saved before it was kept per account moves to the first one that opens it.
+Future<String?> _read(SharedPreferences p, String key, List<String> older) async {
+  final mine = p.getString(key);
+  if (mine != null) return mine;
+  for (final shared in older) {
+    final old = p.getString(shared);
+    if (old != null) {
+      await p.setString(key, old);
+      for (final k in older) {
+        await p.remove(k);
+      }
+      return old;
+    }
+  }
+  return null;
 }
 
 /// A spot where workouts were finished. Kept on the phone only.
@@ -96,14 +149,14 @@ class _Place {
 
 /// The app learns gyms by itself: finish a workout twice at one spot and it is recognised.
 class GymPlaces {
-  static const _key = 'sf_spotsv1';
+  static String get _key => 'sf_places_v1_${GymStore._uid}';
   static const _askedKey = 'sf_spotsasked';
   static final ValueNotifier<int> changed = ValueNotifier<int>(0);
 
   static Future<List<_Place>> _load() async {
     try {
       final p = await SharedPreferences.getInstance();
-      final j = jsonDecode(p.getString(_key) ?? '[]');
+      final j = jsonDecode(await _read(p, _key, ['sf_spotsv1', 'sf_places_v1']) ?? '[]');
       if (j is! List) return <_Place>[];
       return [
         for (final x in j)
@@ -151,6 +204,24 @@ class GymPlaces {
   }
 
   static Future<void> forget() async => _save(<_Place>[]);
+
+  static Future<List<Map<String, dynamic>>> export() async => [for (final x in await _load()) x.toJson()];
+
+  /// Adds visited spots from a backup file that are not here yet. Returns how many.
+  static Future<int> restore(dynamic j) async {
+    if (j is! List) return 0;
+    final l = await _load();
+    var n = 0;
+    for (final x in j) {
+      if (x is! Map || x['lat'] is! num || x['lng'] is! num) continue;
+      final la = (x['lat'] as num).toDouble(), lo = (x['lng'] as num).toDouble();
+      if (_near(l, la, lo) != null) continue;
+      l.add(_Place(la, lo, x['visits'] is int ? x['visits'] as int : 1, '${x['session']}', x['ids'] is List ? [for (final i in x['ids'] as List) '$i'] : null));
+      n++;
+    }
+    if (n > 0) await _save(l);
+    return n;
+  }
 }
 
 class GymLoc {
@@ -214,7 +285,7 @@ class _GymsScreenState extends State<GymsScreen> {
           return ListView(padding: EdgeInsets.fromLTRB(16, 4, 16, 40), children: [
             Padding(
               padding: EdgeInsets.only(bottom: 14),
-              child: Text('Save your gym. When you open SaviorFit there, it asks if you want to start. Saved gyms, and places where you finish workouts, stay on your phone. Map search and finding nearby gyms use ${_google ? 'Google Maps' : 'OpenStreetMap'}.', style: TextStyle(fontSize: 14, height: 1.4, color: dim)),
+              child: Text('Save your gym. When you open SaviorFit there, it asks if you want to start. Saved gyms, and places where you finish workouts, stay on your phone and in backup files you export. Map search and finding nearby gyms use ${_google ? 'Google Maps' : 'OpenStreetMap'}.', style: TextStyle(fontSize: 14, height: 1.4, color: dim)),
             ),
             Align(
               alignment: Alignment.centerLeft,
@@ -1005,8 +1076,14 @@ class _FindGymScreenState extends State<_FindGymScreen> {
     var at = h.point;
     if (me != null && Geolocator.distanceBetween(me.latitude, me.longitude, h.point.latitude, h.point.longitude) <= 300) at = me;
     final name = h.title.split(',').first.trim();
+    final gym = Gym(name: name, lat: at.latitude, lng: at.longitude);
+    final here = me != null && at == me;
     final known = GymStore.list.value.any((g) => g.name == name && Geolocator.distanceBetween(g.lat, g.lng, at.latitude, at.longitude) <= kGymRadius);
-    if (!known) await GymStore.add(Gym(name: name, lat: at.latitude, lng: at.longitude));
+    if (here) {
+      await GymStore.replaceHere(gym);
+    } else if (!known) {
+      await GymStore.add(gym);
+    }
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$name saved to My gyms.')));
     Navigator.of(context).pop();
@@ -1173,6 +1250,8 @@ class GymHere extends StatefulWidget {
   final void Function(WorkoutSession) onRepeat;
   final bool busy;
   final bool active;
+  /// True while this card is showing its own "Next here", so Log hides its other suggestion.
+  static final ValueNotifier<bool> suggesting = ValueNotifier<bool>(false);
   @override
   State<GymHere> createState() => _GymHereState();
 }
@@ -1196,6 +1275,7 @@ class _GymHereState extends State<GymHere> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     GymStore.list.removeListener(_check);
     GymPlaces.changed.removeListener(_check);
+    scheduleMicrotask(() => GymHere.suggesting.value = false);
     super.dispose();
   }
 
@@ -1221,11 +1301,12 @@ class _GymHereState extends State<GymHere> with WidgetsBindingObserver {
     final p = await GymLoc.now();
     if (p == null || !mounted) return;
     String? found;
+    var best = kGymRadius + 30;
     for (final g in gyms) {
       final d = Geolocator.distanceBetween(p.latitude, p.longitude, g.lat, g.lng);
-      if (d <= kGymRadius + 30) {
+      if (d <= best) {
         found = g.name;
-        break;
+        best = d;
       }
     }
     final place = GymPlaces._near(places, p.latitude, p.longitude);
@@ -1264,14 +1345,21 @@ class _GymHereState extends State<GymHere> with WidgetsBindingObserver {
     );
   }
 
+  void _tell(bool on) {
+    if (GymHere.suggesting.value == on) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) => GymHere.suggesting.value = on);
+  }
+
   void _find() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => _FindGymScreen()));
 
   @override
   Widget build(BuildContext context) {
     final at = _at;
+    final shown = !widget.active && (at != null || _known);
+    final next = shown ? _nextHere(widget.data, _ids) : null;
+    _tell(next != null);
     if (widget.active) return SizedBox.shrink();
-    if (at == null && !_known) return _findButton();
-    final next = _nextHere(widget.data, _ids);
+    if (!shown) return _findButton();
     return Padding(
       padding: EdgeInsets.only(bottom: 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

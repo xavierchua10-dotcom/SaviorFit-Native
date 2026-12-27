@@ -24,6 +24,22 @@ jobs:
           sed -i 's#<application#<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>\n    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>\n    <uses-permission android:name="android.permission.VIBRATE"/>\n    <uses-permission android:name="android.permission.RECORD_AUDIO"/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>\n    <queries><intent><action android:name="android.speech.RecognitionService"/></intent></queries>\n    <application#' android/app/src/main/AndroidManifest.xml
           grep -n "uses-permission" android/app/src/main/AndroidManifest.xml
           sed -i 's#android:label="[^"]*"#android:label="SaviorFit"#' android/app/src/main/AndroidManifest.xml
+      - name: Google Maps key (only when the Play key fingerprint is set too)
+        env:
+          MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
+          PLAY_SHA1: ${{ secrets.PLAY_SHA1 }}
+        run: |
+          if [ -z "$MAPS_API_KEY" ] || [ -z "$PLAY_SHA1" ]; then
+            echo "::warning::MAPS_API_KEY or PLAY_SHA1 is missing, so this build uses the free map."
+            exit 0
+          fi
+          python3 - <<'PY'
+          import os
+          f = 'android/app/src/main/AndroidManifest.xml'
+          s = open(f).read()
+          s = s.replace('</application>', '<meta-data android:name="com.google.android.geo.API_KEY" android:value="%s"/>\n    </application>' % os.environ['MAPS_API_KEY'].strip(), 1)
+          open(f, 'w').write(s)
+          PY
       - name: Java desugaring (needed by local notifications)
         run: |
           python3 - <<'PY'
@@ -157,9 +173,15 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
+          PLAY_SHA1: ${{ secrets.PLAY_SHA1 }}
         run: |
           set +e
-          flutter build appbundle --release --build-number=$((1000 + ${{ github.run_number }})) 2>&1 | tee build.log
+          MAPS=()
+          if [ -n "$MAPS_API_KEY" ] && [ -n "$PLAY_SHA1" ]; then
+            MAPS=(--dart-define=MAPS_API_KEY="$MAPS_API_KEY" --dart-define=ANDROID_PKG=com.saviorfitlogger.app --dart-define=ANDROID_CERT="$(echo "$PLAY_SHA1" | tr -d ': \n' | tr a-f A-F)")
+          fi
+          flutter build appbundle --release --build-number=$((1000 + ${{ github.run_number }})) "${MAPS[@]}" 2>&1 | tee build.log
           rc=${PIPESTATUS[0]}
           if [ $rc -ne 0 ]; then
             grep -E "Error|error:|FAILURE|What went wrong|Could not|lib/.*:[0-9]+" build.log | head -40 | while IFS= read -r l; do echo "::error::${l:0:400}"; done

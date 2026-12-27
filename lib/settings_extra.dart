@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'ai.dart';
 import 'export.dart';
+import 'gyms.dart';
 import 'models.dart';
 import 'repo.dart';
 import 'safety.dart';
@@ -138,8 +139,15 @@ class _BackupScreenState extends State<BackupScreen> {
       'range': {'from': _ymd(from), 'to': _ymd(to)},
       'sessions': list,
       'routines': raw.routines,
+      'gyms': await _myGyms(),
+      'gymSpots': await GymPlaces.export(),
     };
     return (list: list, payload: payload, text: lines.join('\n').trim());
+  }
+
+  Future<List<Map<String, dynamic>>> _myGyms() async {
+    await GymStore.load();
+    return [for (final g in GymStore.list.value) g.toJson()];
   }
 
   Future<void> _doExport(bool copy) async {
@@ -227,8 +235,9 @@ class _BackupScreenState extends State<BackupScreen> {
       setState(() => busy = true);
       await Safety.take(widget.uid, 'before-restore');
       final res = await Repo(widget.uid).restoreMissing(ss, rr);
+      final gyms = j is Map ? await GymStore.restore(j['gyms']) + await GymPlaces.restore(j['gymSpots']) : 0;
       if (res.sessions == 0 && res.routines == 0) {
-        _snack(context, 'Nothing to add. Everything in that file is already here.');
+        _snack(context, gyms > 0 ? 'Gyms added back.' : 'Nothing to add. Everything in that file is already here.');
       } else {
         _snack(context, 'Added back ${res.sessions} workout${res.sessions == 1 ? '' : 's'}${res.routines > 0 ? ' and ${res.routines} routine${res.routines == 1 ? '' : 's'}' : ''}.');
         widget.onReload();
@@ -460,6 +469,7 @@ Future<void> eraseAllData(BuildContext context, String uid, VoidCallback onReloa
   try {
     await Safety.take(uid, 'before-erase');
     await Repo(uid).eraseAll();
+    await GymPlaces.forget();
     _snack(context, 'All data erased.');
     onReload();
   } catch (_) {
@@ -501,6 +511,7 @@ Future<void> deleteAccountFlow(BuildContext context, String uid) async {
       await user.reauthenticateWithCredential(EmailAuthProvider.credential(email: user.email!, password: pw.text));
     }
     await Repo(uid).deleteAllData();
+    await GymStore.wipe();
     await user.delete();
     await FirebaseAuth.instance.signOut();
   } on FirebaseAuthException catch (e) {

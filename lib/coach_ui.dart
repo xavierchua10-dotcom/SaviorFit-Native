@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -6,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'coach.dart';
 import 'ex_lib.dart';
 import 'ex_pic.dart';
+import 'gyms.dart';
 import 'models.dart';
 import 'repo.dart';
 import 'rest_timer.dart';
@@ -424,6 +426,7 @@ class _CoachModeState extends State<CoachModeScreen> {
     if (yes != true) return;
     widget.timer.stop();
     final ok = await _run(() => repo.finishSession(ss.id));
+    if (ok) unawaited(GymPlaces.record(ss.id));
     if (ok && mounted) Navigator.pop(context);
   }
 

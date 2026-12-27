@@ -598,7 +598,7 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(hi, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: dim)),
               SizedBox(height: 6),
-              Text.rich(TextSpan(style: bigStyle, children: [big])),
+              ValueListenableBuilder<bool>(valueListenable: GymHere.suggesting, builder: (_, on, __) => Text.rich(TextSpan(style: bigStyle, children: [on ? TextSpan(text: 'Ready to train?') : big]))),
             ]),
           ),
           SizedBox(width: 10),
@@ -624,7 +624,7 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
       ),
       if (_deloadN() > 0) ...[_deloadCard(_deloadN()), SizedBox(height: 12)],
       GymHere(busy: widget.busy, active: widget.data.active?.exercises.isNotEmpty ?? false, onStart: widget.onStartBlank, data: data, onRepeat: widget.onStartRepeat),
-      hero,
+      ValueListenableBuilder<bool>(valueListenable: GymHere.suggesting, builder: (_, on, child) => on ? SizedBox.shrink() : child!, child: hero),
       SizedBox(height: 12),
       PressFx(child: GestureDetector(
         onTap: widget.busy ? null : widget.onStartBlank,
