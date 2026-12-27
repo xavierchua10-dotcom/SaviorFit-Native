@@ -790,6 +790,41 @@ List<String> _bestLifts(UserData data, Iterable<String> ids) {
   return [for (final b in l.take(3)) '${b.key}: ${data.w(b.value.kg)} ${data.unit} × ${b.value.reps}'];
 }
 
+/// What to do next at this gym: the workout not done here for the longest, leaving out
+/// muscles already trained in the last day and a half (anywhere).
+WorkoutSession? _nextHere(UserData data, Iterable<String> ids) {
+  final here = ids.toSet();
+  var mine = [for (final s in data.done) if (here.contains(s.id) && s.exercises.isNotEmpty && s.when != null) s];
+  if (mine.isEmpty) return null;
+  final now = DateTime.now();
+  final fresh = [for (final s in mine) if (now.difference(s.when!).inDays <= 60) s];
+  if (fresh.isNotEmpty) mine = fresh;
+  final latest = <String, WorkoutSession>{};
+  for (final s in mine) {
+    final k = s.title.trim().toLowerCase();
+    final old = latest[k];
+    if (old == null || s.when!.isAfter(old.when!)) latest[k] = s;
+  }
+  final order = latest.values.toList()..sort((a, b) => a.when!.compareTo(b.when!));
+  final tired = <String>{
+    for (final s in data.done)
+      if (s.when != null && now.difference(s.when!).inHours < 36)
+        for (final e in s.exercises) e.muscle
+  };
+  for (final s in order) {
+    final hit = s.exercises.where((e) => tired.contains(e.muscle)).length;
+    if (hit * 2 < s.exercises.length) return s;
+  }
+  return order.first;
+}
+
+String _ago(DateTime d) {
+  final n = DateTime.now();
+  final days = DateTime.utc(n.year, n.month, n.day).difference(DateTime.utc(d.year, d.month, d.day)).inDays;
+  if (days <= 0) return 'today';
+  return days == 1 ? 'yesterday' : '$days days ago';
+}
+
 /// A map with a marker for each spot. Follows the chosen one.
 class _PinMap extends StatefulWidget {
   _PinMap({required this.pins, required this.selected, required this.me, required this.onSelect});
@@ -954,6 +989,7 @@ class _FindGymScreenState extends State<_FindGymScreen> {
     final me = LatLng(p.latitude, p.longitude);
     setState(() => _me = me);
     await _run(() => _nearby(me, 3000), 'No gym found near you. Type its name.');
+    if (mounted && _list.isNotEmpty) setState(() => _sel = 0);
   }
 
   Future<void> _search() async {
@@ -977,44 +1013,43 @@ class _FindGymScreenState extends State<_FindGymScreen> {
     Navigator.of(context).pop();
   }
 
+  /// The picked gym, big, with one button to save it.
+  Widget _top(int i) {
+    final h = _list[i];
+    final me = _me;
+    final near = me != null && Geolocator.distanceBetween(me.latitude, me.longitude, h.point.latitude, h.point.longitude) <= 200;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(near ? "Looks like you're at" : (i == 0 ? 'Nearest match' : 'Picked'), style: TextStyle(fontSize: 14, color: dim)),
+      SizedBox(height: 4),
+      Text(h.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Oswald', fontSize: 30, fontWeight: FontWeight.w700, color: txt)),
+      Row(children: [
+        Expanded(child: Text(me != null ? _away(me, h.point) : h.address, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: dim))),
+        TextButton.icon(
+          onPressed: () => _directions(context, h.point),
+          icon: Icon(Icons.directions, color: gold, size: 20),
+          label: Text('Go', style: TextStyle(color: gold, fontWeight: FontWeight.w700)),
+        ),
+      ]),
+      SizedBox(height: 8),
+      _wideButton('THIS IS MY GYM', () => _choose(h), filled: true),
+    ]);
+  }
+
   Widget _row(int i) {
     final h = _list[i];
     final me = _me;
-    final on = i == _sel;
-    final sub = [if (me != null) _away(me, h.point), if (h.address.isNotEmpty) h.address].join(' · ');
-    return Container(
-      margin: EdgeInsets.only(bottom: 8),
-      decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: on ? gold : line)),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () => setState(() => _sel = i),
-        child: Padding(
-          padding: EdgeInsets.all(12),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(h.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: txt)),
-                  if (sub.isNotEmpty) Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: dim)),
-                ]),
-              ),
-              SizedBox(width: 8),
-              TextButton.icon(
-                onPressed: () => _directions(context, h.point),
-                icon: Icon(Icons.directions, color: gold, size: 20),
-                label: Text('Go', style: TextStyle(color: gold, fontWeight: FontWeight.w700)),
-              ),
-            ]),
-            if (on) Padding(padding: EdgeInsets.only(top: 8), child: _wideButton('SAVE AS MY GYM', () => _choose(h), filled: true)),
-          ]),
-        ),
-      ),
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text(h.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, color: txt)),
+      subtitle: me == null ? null : Text(_away(me, h.point), style: TextStyle(fontSize: 13, color: dim)),
+      trailing: Icon(Icons.chevron_right, color: dim),
+      onTap: () => setState(() => _sel = i),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final keyboard = MediaQuery.of(context).viewInsets.bottom > 0;
+    final sel = _sel;
     return Scaffold(
       backgroundColor: bg,
       appBar: AppBar(
@@ -1023,11 +1058,17 @@ class _FindGymScreenState extends State<_FindGymScreen> {
         iconTheme: IconThemeData(color: txt),
         title: Text('Find gym', style: TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w600, color: txt)),
       ),
-      body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SizedBox(height: MediaQuery.of(context).size.height * (keyboard ? .18 : .38), child: _PinMap(pins: _list, selected: _sel, me: _me, onSelect: (i) => setState(() => _sel = i))),
-        Padding(
-          padding: EdgeInsets.fromLTRB(16, 10, 16, 8),
-          child: TextField(
+      body: ListView(
+        padding: EdgeInsets.fromLTRB(16, 4, 16, 24 + MediaQuery.of(context).padding.bottom),
+        children: [
+          if (_loading) Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(color: gold))),
+          if (_msg.isNotEmpty) Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Text(_msg, style: TextStyle(fontSize: 14, color: dim))),
+          if (sel != null && sel < _list.length) _top(sel),
+          if (_list.length > 1) Padding(padding: EdgeInsets.only(top: 22), child: Text('Not it?', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: dim))),
+          for (var i = 0; i < _list.length && i < 6; i++)
+            if (i != sel) _row(i),
+          SizedBox(height: 12),
+          TextField(
             controller: _q,
             textInputAction: TextInputAction.search,
             onSubmitted: (_) => _search(),
@@ -1042,17 +1083,10 @@ class _FindGymScreenState extends State<_FindGymScreen> {
               enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: line)),
             ),
           ),
-        ),
-        if (_loading) Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator(color: gold))),
-        if (_msg.isNotEmpty) Padding(padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8), child: Text(_msg, style: TextStyle(fontSize: 14, color: dim))),
-        Expanded(
-          child: ListView.builder(
-            padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.of(context).padding.bottom),
-            itemCount: _list.length,
-            itemBuilder: (_, i) => _row(i),
-          ),
-        ),
-      ]),
+          SizedBox(height: 14),
+          ClipRRect(borderRadius: BorderRadius.circular(16), child: SizedBox(height: 180, child: _PinMap(pins: _list, selected: _sel, me: _me, onSelect: (i) => setState(() => _sel = i)))),
+        ],
+      ),
     );
   }
 }
@@ -1144,8 +1178,8 @@ class GymHere extends StatefulWidget {
 
 class _GymHereState extends State<GymHere> with WidgetsBindingObserver {
   String? _at;
-  String? _usualId; // last workout finished at this spot, once it is a known place
   List<String> _ids = []; // workouts finished at this spot
+  bool _known = false; // finished here at least twice
 
   @override
   void initState() {
@@ -1173,9 +1207,10 @@ class _GymHereState extends State<GymHere> with WidgetsBindingObserver {
     final gyms = GymStore.list.value;
     final places = await GymPlaces._load();
     if (gyms.isEmpty && !places.any((x) => x.visits >= 2)) {
-      if ((_at != null || _usualId != null) && mounted) {
+      if ((_at != null || _known) && mounted) {
         setState(() {
-          _at = _usualId = null;
+          _at = null;
+          _known = false;
           _ids = [];
         });
       }
@@ -1193,12 +1228,12 @@ class _GymHereState extends State<GymHere> with WidgetsBindingObserver {
       }
     }
     final place = GymPlaces._near(places, p.latitude, p.longitude);
-    final usual = place != null && place.visits >= 2 ? place.sessionId : null;
+    final known = place != null && place.visits >= 2;
     final ids = place?.ids ?? <String>[];
-    if (mounted && (found != _at || usual != _usualId || ids.length != _ids.length)) {
+    if (mounted && (found != _at || known != _known || ids.length != _ids.length)) {
       setState(() {
         _at = found;
-        _usualId = usual;
+        _known = known;
         _ids = ids;
       });
     }
@@ -1228,47 +1263,47 @@ class _GymHereState extends State<GymHere> with WidgetsBindingObserver {
     );
   }
 
+  void _find() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => _FindGymScreen()));
+
   @override
   Widget build(BuildContext context) {
     final at = _at;
     if (widget.active) return SizedBox.shrink();
-    WorkoutSession? usual;
-    for (final s in widget.data.done) {
-      if (s.id == _usualId) usual = s;
-    }
-    if (at == null && usual == null) return _findButton();
+    if (at == null && !_known) return _findButton();
+    final next = _nextHere(widget.data, _ids);
     return Padding(
       padding: EdgeInsets.only(bottom: 12),
-      child: Container(
-        padding: EdgeInsets.all(16),
-        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(20), border: Border.all(color: gold.withOpacity(.55))),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            Container(width: 44, height: 44, decoration: BoxDecoration(color: gold, shape: BoxShape.circle), child: Icon(Icons.place, color: Colors.black, size: 24)),
-            SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('YOU ARE HERE', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 2, color: gold)),
-                Text(at ?? 'Your gym', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w600, color: txt)),
-                if (usual != null) Text('Usual here: ${usual.title}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: dim)),
-              ]),
-            ),
-          ]),
-          for (final t in _bestLifts(widget.data, _ids)) Padding(padding: EdgeInsets.only(top: 8), child: Text('Best $t', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: txt))),
-          SizedBox(height: 12),
-          PressFx(
-            child: GestureDetector(
-              onTap: widget.busy ? null : (usual == null ? widget.onStart : () => widget.onRepeat(usual!)),
-              child: Container(
-                height: 52,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(14)),
-                child: Text(usual == null ? 'START WORKOUT' : 'START IT', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: 1.5, color: Colors.black)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Icon(Icons.place, color: gold, size: 20),
+          SizedBox(width: 6),
+          Expanded(child: Text(at ?? 'Your gym', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: txt))),
+          TextButton(onPressed: _find, child: Text('Change gym', style: TextStyle(color: gold, fontWeight: FontWeight.w700))),
+        ]),
+        Container(
+          padding: EdgeInsets.all(18),
+          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(20)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (next != null) ...[
+              Text('NEXT HERE', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 2, color: gold)),
+              Text(next.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Oswald', fontSize: 30, fontWeight: FontWeight.w700, color: txt)),
+              Text('Last done here ${_ago(next.when!)}', style: TextStyle(fontSize: 13, color: dim)),
+              SizedBox(height: 14),
+            ],
+            PressFx(
+              child: GestureDetector(
+                onTap: widget.busy ? null : (next == null ? widget.onStart : () => widget.onRepeat(next)),
+                child: Container(
+                  height: 54,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(14)),
+                  child: Text(next == null ? 'START WORKOUT' : 'START', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: 1.5, color: Colors.black)),
+                ),
               ),
             ),
-          ),
-        ]),
-      ),
+          ]),
+        ),
+      ]),
     );
   }
 }
