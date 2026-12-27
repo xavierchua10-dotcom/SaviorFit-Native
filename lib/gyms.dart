@@ -1054,7 +1054,8 @@ String _ago(DateTime d) {
 
 /// A map with a marker for each spot. Follows the chosen one.
 class _PinMap extends StatefulWidget {
-  _PinMap({required this.pins, required this.selected, required this.me, required this.onSelect, this.inset = EdgeInsets.zero, this.recenter = 0, this.route = const []});
+  _PinMap({required this.pins, required this.selected, required this.me, required this.onSelect, this.inset = EdgeInsets.zero, this.recenter = 0, this.route = const [], this.onlySelected = false});
+  final bool onlySelected; // hide the other pins once one is picked
   final List<LatLng> route; // road line to the picked gym
   final EdgeInsets inset; // parts of the map covered by the search bar and list
   final int recenter; // bump to jump back to where you are
@@ -1069,6 +1070,8 @@ class _PinMap extends StatefulWidget {
 class _PinMapState extends State<_PinMap> {
   final MapController _mc = MapController();
   gm.GoogleMapController? _gc;
+
+  bool _shows(int i) => !widget.onlySelected || widget.selected == null || widget.selected == i;
 
   LatLng get _focus {
     final i = widget.selected;
@@ -1135,6 +1138,7 @@ class _PinMapState extends State<_PinMap> {
         },
         markers: {
           for (var i = 0; i < widget.pins.length; i++)
+            if (_shows(i))
             gm.Marker(
               markerId: gm.MarkerId('p$i'),
               position: gm.LatLng(widget.pins[i].point.latitude, widget.pins[i].point.longitude),
@@ -1153,6 +1157,7 @@ class _PinMapState extends State<_PinMap> {
         MarkerLayer(markers: [
           if (me != null) Marker(point: me, width: 20, height: 20, child: Container(decoration: BoxDecoration(color: Color(0xFF3B82F6), shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 3)))),
           for (var i = 0; i < widget.pins.length; i++)
+            if (_shows(i))
             Marker(
               point: widget.pins[i].point,
               width: 40,
@@ -1412,6 +1417,7 @@ class _FindGymScreenState extends State<_FindGymScreen> with WidgetsBindingObser
             inset: EdgeInsets.only(top: media.padding.top + 72, bottom: covered),
             onSelect: _select,
             route: way?.points ?? const [],
+            onlySelected: true,
           ),
         ),
         Positioned(left: 14, right: 14, top: media.padding.top + 8, child: _searchBar()),
