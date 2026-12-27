@@ -122,17 +122,20 @@ class GymStore {
 Future<String?> _read(SharedPreferences p, String key, List<String> older) async {
   final mine = p.getString(key);
   if (mine != null) return mine;
+  final all = <dynamic>[];
   for (final shared in older) {
-    final old = p.getString(shared);
-    if (old != null) {
-      await p.setString(key, old);
-      for (final k in older) {
-        await p.remove(k);
-      }
-      return old;
-    }
+    try {
+      final j = jsonDecode(p.getString(shared) ?? '[]');
+      if (j is List) all.addAll(j);
+    } catch (_) {}
   }
-  return null;
+  if (all.isEmpty) return null;
+  final merged = jsonEncode(all);
+  await p.setString(key, merged);
+  for (final k in older) {
+    await p.remove(k);
+  }
+  return merged;
 }
 
 /// A spot where workouts were finished. Kept on the phone only.
@@ -158,11 +161,21 @@ class GymPlaces {
       final p = await SharedPreferences.getInstance();
       final j = jsonDecode(await _read(p, _key, ['sf_spotsv1', 'sf_places_v1']) ?? '[]');
       if (j is! List) return <_Place>[];
-      return [
-        for (final x in j)
-          if (x is Map && x['lat'] is num && x['lng'] is num)
-            _Place((x['lat'] as num).toDouble(), (x['lng'] as num).toDouble(), x['visits'] is int ? x['visits'] as int : 1, '${x['session']}', x['ids'] is List ? [for (final i in x['ids'] as List) '$i'] : null)
-      ];
+      final out = <_Place>[];
+      for (final x in j) {
+        if (x is! Map || x['lat'] is! num || x['lng'] is! num) continue;
+        final s = _Place((x['lat'] as num).toDouble(), (x['lng'] as num).toDouble(), x['visits'] is int ? x['visits'] as int : 1, '${x['session']}', x['ids'] is List ? [for (final i in x['ids'] as List) '$i'] : null);
+        final same = _near(out, s.lat, s.lng);
+        if (same == null) {
+          out.add(s);
+        } else {
+          // one spot, two records: keep both histories
+          final added = s.ids.where((i) => !same.ids.contains(i)).toList();
+          same.ids.addAll(added);
+          same.visits += added.length;
+        }
+      }
+      return out;
     } catch (_) {
       return <_Place>[];
     }
