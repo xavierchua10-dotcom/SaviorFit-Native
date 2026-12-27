@@ -296,11 +296,11 @@ class GymAnswer {
 
 /// Gym and location questions the assistant answers on the phone itself. Nothing is sent to the AI.
 class GymBrain {
-  static final _find = RegExp(r'(find|nearest|closest|search for)[^.?!]*gyms?|gyms? (near|nearby|around)');
-  static final _where = RegExp(r'(which|what) gym|where am i|am i at (the|my|a) gym');
-  static final _visits = RegExp(r'(how many|how often)[^.?!]*(gym|here)|(gym )?visits?[^.?!]*this month');
-  static final _next = RegExp(r'what (should|do|can) i (do|train)[^.?!]*(here|at (this|the|my) gym)|next here');
-  static final _lifts = RegExp(r'(what did i|my best|best lifts?|last (workout|session)|records?)[^.?!]*(here|at (this|the|my) gym)');
+  static final _find = RegExp(r'\b(find|nearest|closest|search for)\b[^.?!]*\bgyms?\b|\bgyms? (near|nearby|around)\b');
+  static final _where = RegExp(r'\b(which|what) gym\b|\bwhere am i\b|\bam i at (the|my|a) gym\b');
+  static final _visits = RegExp(r'\b(how many|how often)\b[^.?!]*\b(gym|here)\b|\b(gym )?visits?\b[^.?!]*\bthis month\b');
+  static final _next = RegExp(r'\bwhat (should|do|can) i (do|train)\b[^.?!]*\b(here|at (this|the|my) gym)\b|\bnext here\b');
+  static final _lifts = RegExp(r'\b(what did i|my best|best lifts?|last (workout|session)|records?)\b[^.?!]*\b(here|at (this|the|my) gym)\b');
 
   static bool asks(String low) => [_find, _where, _visits, _next, _lifts].any((r) => r.hasMatch(low));
 
