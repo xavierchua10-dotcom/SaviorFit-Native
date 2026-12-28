@@ -1410,6 +1410,29 @@ class _TrainedMapScreenState extends State<_TrainedMapScreen> {
     });
   }
 
+  Future<void> _forget() async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        backgroundColor: panel,
+        title: Text('Forget remembered places?', style: TextStyle(color: txt, fontSize: 18, fontWeight: FontWeight.w700)),
+        content: Text('Your visits to these gyms are cleared. This cannot be undone. Your workouts and saved gyms stay.', style: TextStyle(color: dim, height: 1.4)),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(d).pop(false), child: Text('Cancel', style: TextStyle(color: dim))),
+          TextButton(onPressed: () => Navigator.of(d).pop(true), child: Text('Forget', style: TextStyle(color: Color(0xFFF87171), fontWeight: FontWeight.w700))),
+        ],
+      ),
+    );
+    if (yes != true) return;
+    await GymPlaces.forget();
+    await _load();
+  }
+
+  Widget _foot() => Column(mainAxisSize: MainAxisSize.min, children: [
+        if (_spots.isNotEmpty) TextButton(onPressed: _forget, child: Text('Forget remembered places', style: TextStyle(color: dim, fontSize: 13))),
+        Text('These stay on your phone and in backups you export. Maps use ${_google ? 'Google Maps' : 'OpenStreetMap'}.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, height: 1.4, color: dim)),
+      ]);
+
   @override
   Widget build(BuildContext context) {
     final i = _sel;
@@ -1425,7 +1448,7 @@ class _TrainedMapScreenState extends State<_TrainedMapScreen> {
       body: _loading
           ? Center(child: CircularProgressIndicator(color: gold))
           : i == null
-              ? Padding(padding: EdgeInsets.all(24), child: Text('Nothing here yet. Finish a workout at your gym with location on, and it shows up.', style: TextStyle(fontSize: 15, height: 1.4, color: dim)))
+              ? Padding(padding: EdgeInsets.all(24), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Text('Nothing here yet. Finish a workout at your gym with location on, and it shows up.', style: TextStyle(fontSize: 15, height: 1.4, color: dim)), SizedBox(height: 24), _foot()]))
               : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Expanded(child: _PinMap(pins: _pins, selected: i, me: null, onSelect: (n) => setState(() => _sel = n))),
                   Container(
@@ -1436,6 +1459,7 @@ class _TrainedMapScreenState extends State<_TrainedMapScreen> {
                       for (final t in lifts) Padding(padding: EdgeInsets.only(top: 6), child: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: txt))),
                       SizedBox(height: 12),
                       _wideButton('GO', () => _directions(context, _pins[i].point), filled: true),
+                      _foot(),
                     ]),
                   ),
                 ]),
@@ -1576,15 +1600,6 @@ class _GymHereState extends State<GymHere> with WidgetsBindingObserver {
                 },
                 child: Text('Gym not listed? Drop a pin', style: TextStyle(color: dim, fontSize: 13)),
               ),
-              TextButton(
-                onPressed: () async {
-                  await GymPlaces.forget();
-                  if (sheet.mounted) Navigator.of(sheet).pop();
-                  if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Remembered places cleared.')));
-                },
-                child: Text('Forget remembered places', style: TextStyle(color: dim, fontSize: 13)),
-              ),
-              Text('Your gyms stay on your phone and in backups you export. Maps use ${_google ? 'Google Maps' : 'OpenStreetMap'}.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, height: 1.4, color: dim)),
             ]),
           ),
         ),
