@@ -345,100 +345,6 @@ class GymBrain {
 }
 
 /// "My gyms" list, opened from Profile.
-class GymsScreen extends StatefulWidget {
-  GymsScreen({super.key, required this.data});
-  final UserData data;
-  @override
-  State<GymsScreen> createState() => _GymsScreenState();
-}
-
-class _GymsScreenState extends State<GymsScreen> {
-  @override
-  void initState() {
-    super.initState();
-    GymStore.load();
-  }
-
-  Future<void> _add() async {
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => GymMapScreen()));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: bg,
-      appBar: AppBar(
-        backgroundColor: bg,
-        elevation: 0,
-        iconTheme: IconThemeData(color: txt),
-        title: Text('My gyms', style: TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w600, color: txt)),
-      ),
-      body: ValueListenableBuilder<List<Gym>>(
-        valueListenable: GymStore.list,
-        builder: (context, gyms, _) {
-          return ListView(padding: EdgeInsets.fromLTRB(16, 4, 16, 40), children: [
-            Padding(
-              padding: EdgeInsets.only(bottom: 14),
-              child: Text('Save your gym. When you open SaviorFit there, it asks if you want to start. Saved gyms, and places where you finish workouts, stay on your phone and in backup files you export. Map search and finding nearby gyms use ${_google ? 'Google Maps' : 'OpenStreetMap'}.', style: TextStyle(fontSize: 14, height: 1.4, color: dim)),
-            ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                onPressed: () async {
-                  await GymPlaces.forget();
-                  if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Remembered places cleared.')));
-                },
-                child: Text('Forget remembered places', style: TextStyle(color: dim)),
-              ),
-            ),
-            Padding(
-              padding: EdgeInsets.only(bottom: 14),
-              child: _wideButton("GYMS YOU'VE BEEN TO", () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => _TrainedMapScreen(data: widget.data)))),
-            ),
-            for (var i = 0; i < gyms.length; i++)
-              Container(
-                margin: EdgeInsets.only(bottom: 10),
-                padding: EdgeInsets.fromLTRB(14, 10, 6, 10),
-                decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: line)),
-                child: Row(children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(color: gold.withOpacity(.16), shape: BoxShape.circle),
-                    child: Icon(Icons.place_outlined, color: gold, size: 22),
-                  ),
-                  SizedBox(width: 12),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(gyms[i].name, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: txt)),
-                      Text('Counts as here within ${kGymRadius.round()} m', style: TextStyle(fontSize: 13, color: dim)),
-                    ]),
-                  ),
-                  IconButton(
-                    tooltip: 'Remove gym',
-                    icon: Icon(Icons.delete_outline, color: dim),
-                    onPressed: () => GymStore.removeAt(i),
-                  ),
-                ]),
-              ),
-            PressFx(
-              child: GestureDetector(
-                onTap: _add,
-                child: Container(
-                  height: 56,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: gold.withOpacity(.6))),
-                  child: Text('+ ADD GYM ON MAP', style: TextStyle(fontFamily: 'Oswald', fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: 1.5, color: gold)),
-                ),
-              ),
-            ),
-          ]);
-        },
-      ),
-    );
-  }
-}
-
 class _Hit {
   _Hit(this.title, this.point, [this.address = '']);
   final String title;
@@ -1252,7 +1158,7 @@ class _FindGymScreenState extends State<_FindGymScreen> with WidgetsBindingObser
       found = await search();
       if (found.isEmpty) msg = empty;
     } on _Busy {
-      msg = 'Search is busy today. Add your gym from Profile, My gyms.';
+      msg = 'Search is busy today. Add your gym from My gyms on Log.';
     } catch (_) {
       msg = 'Search needs internet.';
     }
@@ -1618,6 +1524,74 @@ class _GymHereState extends State<GymHere> with WidgetsBindingObserver {
     }
   }
 
+  /// Everything about your gyms, slid up from Log.
+  void _myGyms() {
+    GymStore.load();
+    void open(Widget page) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: panel,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      builder: (sheet) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(sheet).size.height * .8),
+          child: ValueListenableBuilder<List<Gym>>(
+            valueListenable: GymStore.list,
+            builder: (_, gyms, __) => ListView(shrinkWrap: true, padding: EdgeInsets.fromLTRB(20, 12, 20, 16), children: [
+              Center(child: Container(width: 40, height: 5, decoration: BoxDecoration(color: line, borderRadius: BorderRadius.circular(3)))),
+              SizedBox(height: 14),
+              Text('My gyms', style: TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w700, color: txt)),
+              if (gyms.isEmpty) Padding(padding: EdgeInsets.symmetric(vertical: 14), child: Text('No gym saved yet.', style: TextStyle(fontSize: 14, color: dim))),
+              for (var i = 0; i < gyms.length; i++)
+                Container(
+                  padding: EdgeInsets.symmetric(vertical: 10),
+                  decoration: BoxDecoration(border: Border(bottom: BorderSide(color: line))),
+                  child: Row(children: [
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(gyms[i].name, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: txt)),
+                        if (gyms[i].name == _at) Text("You're here", style: TextStyle(fontSize: 13, color: gold)),
+                      ]),
+                    ),
+                    IconButton(tooltip: 'Remove gym', icon: Icon(Icons.delete_outline, color: dim), onPressed: () => GymStore.removeAt(i)),
+                  ]),
+                ),
+              SizedBox(height: 16),
+              _wideButton('FIND A GYM ON MAP', () {
+                Navigator.of(sheet).pop();
+                open(_FindGymScreen());
+              }, filled: true),
+              TextButton(
+                onPressed: () {
+                  Navigator.of(sheet).pop();
+                  open(_TrainedMapScreen(data: widget.data));
+                },
+                child: Text("Gyms you've been to", style: TextStyle(color: txt, fontWeight: FontWeight.w700)),
+              ),
+              TextButton(
+                onPressed: () {
+                  Navigator.of(sheet).pop();
+                  open(GymMapScreen());
+                },
+                child: Text('Gym not listed? Drop a pin', style: TextStyle(color: dim, fontSize: 13)),
+              ),
+              TextButton(
+                onPressed: () async {
+                  await GymPlaces.forget();
+                  if (sheet.mounted) Navigator.of(sheet).pop();
+                  if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Remembered places cleared.')));
+                },
+                child: Text('Forget remembered places', style: TextStyle(color: dim, fontSize: 13)),
+              ),
+              Text('Your gyms stay on your phone and in backups you export. Maps use ${_google ? 'Google Maps' : 'OpenStreetMap'}.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, height: 1.4, color: dim)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _findButton() {
     return Align(
       alignment: Alignment.centerLeft,
@@ -1625,7 +1599,7 @@ class _GymHereState extends State<GymHere> with WidgetsBindingObserver {
         padding: EdgeInsets.only(bottom: 12),
         child: PressFx(
           child: GestureDetector(
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => _FindGymScreen())),
+            onTap: _myGyms,
             child: Container(
               height: 40,
               padding: EdgeInsets.symmetric(horizontal: 14),
@@ -1633,7 +1607,8 @@ class _GymHereState extends State<GymHere> with WidgetsBindingObserver {
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Icon(Icons.place_outlined, size: 18, color: gold),
                 SizedBox(width: 6),
-                Text('Find gym', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: gold)),
+                Text('My gyms', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: gold)),
+                Icon(Icons.arrow_drop_down, size: 20, color: gold),
               ]),
             ),
           ),
@@ -1646,8 +1621,6 @@ class _GymHereState extends State<GymHere> with WidgetsBindingObserver {
     if (GymHere.suggesting.value == on) return;
     WidgetsBinding.instance.addPostFrameCallback((_) => GymHere.suggesting.value = on);
   }
-
-  void _find() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => _FindGymScreen()));
 
   @override
   Widget build(BuildContext context) {
@@ -1669,7 +1642,7 @@ class _GymHereState extends State<GymHere> with WidgetsBindingObserver {
     return Padding(
       padding: EdgeInsets.only(bottom: 12),
       child: Container(
-        padding: EdgeInsets.fromLTRB(14, 4, 14, 14),
+        padding: EdgeInsets.fromLTRB(14, 4, 14, next == null ? 4 : 14),
         decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(20)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
@@ -1686,19 +1659,19 @@ class _GymHereState extends State<GymHere> with WidgetsBindingObserver {
                 style: TextStyle(fontSize: 14),
               ),
             ),
-            TextButton(onPressed: _find, child: Text('Change', style: TextStyle(color: dim, fontSize: 13, fontWeight: FontWeight.w700))),
+            TextButton(onPressed: _myGyms, child: Text('My gyms ▾', style: TextStyle(color: dim, fontSize: 13, fontWeight: FontWeight.w700))),
           ]),
-          Row(children: [
+          if (next != null) Row(children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(next?.title ?? 'New workout', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w700, color: txt)),
-                if (next != null) Text('Last done here ${_ago(next.when!)}', style: TextStyle(fontSize: 13, color: dim)),
+                Text(next.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w700, color: txt)),
+                Text('Last done here ${_ago(next.when!)}', style: TextStyle(fontSize: 13, color: dim)),
               ]),
             ),
             SizedBox(width: 12),
             PressFx(
               child: GestureDetector(
-                onTap: widget.busy ? null : (next == null ? widget.onStart : () => widget.onRepeat(next)),
+                onTap: widget.busy ? null : () => widget.onRepeat(next),
                 child: Container(
                   height: 48,
                   padding: EdgeInsets.symmetric(horizontal: 24),
