@@ -159,7 +159,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         ]));
       }
     }
-    return ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, 130), children: children);
+    return ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, 130), children: rising(children));
   }
 
   List<Widget> _calendar() {

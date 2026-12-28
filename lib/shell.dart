@@ -39,7 +39,7 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMixin {
+class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
   UserData? data;
   Object? error;
   bool loading = true;
@@ -50,6 +50,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
   late final AnimationController slide = AnimationController(vsync: this, duration: Duration(milliseconds: 280));
 
   // Same motion as the web app's tab switch: old page slides out (110 ms), new page slides in (170 ms).
+  late final AnimationController rise = AnimationController(vsync: this, duration: Duration(milliseconds: RiseScope.ms), value: 1);
   static final _out = Cubic(.4, 0, 1, 1);
   static final _in = Cubic(.15, .8, .3, 1);
 
@@ -129,6 +130,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
       if (!swapped && slide.value * 280 >= 110) {
         swapped = true;
         setState(() => shown = tab);
+        rise.forward(from: 0);
       }
     });
     _firstRun();
@@ -212,6 +214,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
       WakelockPlus.disable();
     } catch (_) {}
     slide.dispose();
+    rise.dispose();
     timer.dispose();
     super.dispose();
   }
@@ -303,12 +306,12 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
                     builder: (context, box) => AnimatedBuilder(
                       animation: slide,
                       builder: (context, child) => Transform.translate(offset: Offset(_dx(box.maxWidth), 0), child: child),
-                      child: IndexedStack(index: shown, children: [
+                      child: RiseScope(animation: rise, child: IndexedStack(index: shown, children: [
                         LogScreen(key: logKey, data: cur, uid: widget.user.uid, onData: setData, onReload: reload, timer: timer, onTell: (mic) => _openCoach(cur, mic: mic)),
                         HistoryScreen(data: cur, uid: widget.user.uid, onReload: reload, onGoLog: () => go(0)),
                         InsightsTab(data: cur, uid: widget.user.uid, onData: setData, onStart: () => go(0), onPro: () => _openPricing(cur)),
                         ProfileScreen(data: cur, uid: widget.user.uid, onData: setData, onReload: reload, onPro: () => _openPricing(cur), onBell: () => showBell(context, data ?? cur, () => _openPricing(data ?? cur))),
-                      ]),
+                      ])),
                     ),
                   ),
                 ),

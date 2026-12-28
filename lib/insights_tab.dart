@@ -30,7 +30,7 @@ class InsightsTab extends StatelessWidget {
         final kinds = <String>['Body', 'Strength', if (hasCardioHistory(data)) 'Cardio', if (StepsCtl.I.supported) 'Steps'];
         final sel = kinds.contains(picked) ? picked : 'Strength';
         return Column(children: [
-          Container(
+          Rise(0, child: Container(
             margin: EdgeInsets.fromLTRB(16, 8, 16, 0),
             padding: EdgeInsets.all(3),
             decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(18)),
@@ -49,9 +49,9 @@ class InsightsTab extends StatelessWidget {
                   )),
                 ),
             ]),
-          ),
+          )),
           Expanded(
-            child: IndexedStack(index: sel == 'Body' ? 0 : 1, children: [
+            child: Rise(1, child: IndexedStack(index: sel == 'Body' ? 0 : 1, children: [
               InsightScreen(data: data, uid: uid, onData: onData),
               ProgressScreen(
                 data: data,
@@ -62,7 +62,7 @@ class InsightsTab extends StatelessWidget {
                 kind: sel == 'Body' ? 'Strength' : sel,
                 onKind: (k) => InsightsCtl.seg.value = k,
               ),
-            ]),
+            ])),
           ),
         ]);
       },

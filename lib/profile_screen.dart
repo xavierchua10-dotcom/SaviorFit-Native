@@ -322,7 +322,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Widget _hub() {
     final ach = achSummary(data);
-    return ListView(padding: EdgeInsets.fromLTRB(16, 10, 16, 130), children: [
+    return ListView(padding: EdgeInsets.fromLTRB(16, 10, 16, 130), children: rising([
       ProfileHero(data: data, uid: widget.uid, onData: widget.onData),
       _trainMix(),
       KeyedSubtree(key: TourCtl.key('achCard'), child: _navCard(Icons.workspace_premium_outlined, 'Achievements', '${ach.$1} / ${ach.$2} medals \u00b7 your trophy shelf', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AchievementsScreen(data: data))))),
@@ -334,7 +334,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             _settingsOpen = true;
             _sub = null;
           })),
-    ]);
+    ]));
   }
 
   Widget _headBtn(IconData icon, VoidCallback onTap) => PressFx(child: GestureDetector(

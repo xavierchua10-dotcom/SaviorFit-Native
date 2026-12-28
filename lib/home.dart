@@ -592,7 +592,7 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
     );
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Padding(
+      Rise(0, child: Padding(
         padding: EdgeInsets.only(top: 8, bottom: 12),
         child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
           Expanded(
@@ -611,8 +611,8 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
             )),
           ),
         ]),
-      ),
-      Padding(
+      )),
+      Rise(1, child: Padding(
         padding: EdgeInsets.only(bottom: 16),
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
@@ -622,16 +622,16 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
             if (!fresh && st.prs > 0) _chip('🏆 ${st.prs} PR${st.prs == 1 ? '' : 's'}'),
           ]),
         ),
-      ),
+      )),
       if (_deloadN() > 0) ...[_deloadCard(_deloadN()), SizedBox(height: 12)],
       Builder(builder: (_) {
         LogHomeCtl.repeat = widget.onStartRepeat;
         return SizedBox.shrink();
       }),
-      GymHere(busy: widget.busy, active: widget.data.active?.exercises.isNotEmpty ?? false, onStart: widget.onStartBlank, data: data, onRepeat: widget.onStartRepeat),
-      ValueListenableBuilder<bool>(valueListenable: GymHere.suggesting, builder: (_, on, child) => on ? SizedBox.shrink() : child!, child: hero),
+      Rise(2, child: GymHere(busy: widget.busy, active: widget.data.active?.exercises.isNotEmpty ?? false, onStart: widget.onStartBlank, data: data, onRepeat: widget.onStartRepeat)),
+      Rise(3, child: ValueListenableBuilder<bool>(valueListenable: GymHere.suggesting, builder: (_, on, child) => on ? SizedBox.shrink() : child!, child: hero)),
       SizedBox(height: 12),
-      PressFx(child: GestureDetector(
+      Rise(4, child: PressFx(child: GestureDetector(
         onTap: widget.busy ? null : widget.onStartBlank,
         child: CustomPaint(
           painter: DashedBorderPainter(color: gold.withOpacity(.8), radius: 20, width: 1.6),
@@ -646,11 +646,11 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
             ]),
           ),
         ),
-      )),
-      Padding(
+      ))),
+      Rise(5, child: Padding(
         padding: EdgeInsets.only(top: 12),
         child: KeyedSubtree(key: TourCtl.key('tellBar'), child: TellBar(text: 'Tell me what you did, or ask me\u2026', onTap: () => widget.onTell(false), onMic: () => widget.onTell(true))),
-      ),
+      )),
     ]);
   }
 

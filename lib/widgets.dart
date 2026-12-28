@@ -220,3 +220,39 @@ class _PressFxState extends State<PressFx> {
     );
   }
 }
+
+/// Lets the cards of a tab float up one after another when the tab opens.
+class RiseScope extends InheritedWidget {
+  RiseScope({super.key, required this.animation, required super.child});
+  final Animation<double> animation;
+  static const int ms = 485; // 260 ms each, 45 ms apart
+  @override
+  bool updateShouldNotify(RiseScope old) => animation != old.animation;
+}
+
+class Rise extends StatelessWidget {
+  Rise(this.index, {super.key, required this.child});
+  final int index;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final scope = context.dependOnInheritedWidgetOfExactType<RiseScope>();
+    if (scope == null || MediaQuery.of(context).disableAnimations) return child;
+    return AnimatedBuilder(
+      animation: scope.animation,
+      child: child,
+      builder: (_, child) {
+        final start = (index > 5 ? 5 : index) * 45;
+        final t = Cubic(.15, .8, .3, 1).transform(((scope.animation.value * RiseScope.ms - start) / 260).clamp(0.0, 1.0));
+        return Opacity(opacity: t.clamp(0.0, 1.0), child: Transform.translate(offset: Offset(0, 18 * (1 - t)), child: child));
+      },
+    );
+  }
+}
+
+/// Wraps each card of a list in [Rise]; plain spacers are left as they are.
+List<Widget> rising(List<Widget> children) {
+  var i = 0;
+  return [for (final w in children) w is SizedBox ? w : Rise(i++, child: w)];
+}
