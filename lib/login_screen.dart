@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'widgets.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import 'intro.dart';
 import 'pro.dart';
 import 'theme.dart';
 
@@ -103,9 +104,12 @@ class _LoginScreenState extends State<LoginScreen> {
       error = null;
       info = null;
     });
+    Intro.justLoggedIn = !widget.linking;
     try {
       await f();
+      if (FirebaseAuth.instance.currentUser == null) Intro.justLoggedIn = false;
     } catch (e) {
+      Intro.justLoggedIn = false;
       if (mounted) setState(() => error = authMsg(e));
     }
     if (mounted) setState(() => busy = false);
@@ -187,10 +191,21 @@ class _LoginScreenState extends State<LoginScreen> {
         decoration: BoxDecoration(gradient: RadialGradient(center: Alignment(0, -0.6), radius: 1.1, colors: [Color(0x40F2B134), Color(0x00F2B134)])),
         child: SafeArea(
           child: Center(
-            child: SingleChildScrollView(
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: 1),
+              duration: Duration(milliseconds: 450),
+              curve: Curves.easeOutCubic,
+              builder: (context, v, child) => Opacity(opacity: v, child: Transform.translate(offset: Offset(0, 24 * (1 - v)), child: child)),
+              child: SingleChildScrollView(
               padding: EdgeInsets.all(24),
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Image.asset('assets/logo-mark.png', height: 84, errorBuilder: (_, __, ___) => SizedBox.shrink()),
+                TweenAnimationBuilder<double>(
+                  tween: Tween(begin: .7, end: 1),
+                  duration: Duration(milliseconds: 500),
+                  curve: Curves.easeOutBack,
+                  builder: (context, v, child) => Transform.scale(scale: v, child: child),
+                  child: Image.asset('assets/logo-mark.png', height: 84, errorBuilder: (_, __, ___) => SizedBox.shrink()),
+                ),
                 SizedBox(height: 12),
                 Text('SAVIORFIT', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Oswald', fontSize: 32, fontWeight: FontWeight.w700, letterSpacing: 3, color: gold)),
                 SizedBox(height: 4),
@@ -203,10 +218,14 @@ class _LoginScreenState extends State<LoginScreen> {
                   SizedBox(height: 10),
                   TextField(controller: pass, obscureText: true, decoration: _dec('Password')),
                 ],
-                if (signup && !forgot) ...[
-                  SizedBox(height: 10),
-                  TextField(controller: pass2, obscureText: true, decoration: _dec('Repeat password')),
-                ],
+                AnimatedSize(
+                  duration: Duration(milliseconds: 250),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.topCenter,
+                  child: signup && !forgot
+                      ? Padding(padding: EdgeInsets.only(top: 10), child: TextField(controller: pass2, obscureText: true, decoration: _dec('Repeat password')))
+                      : SizedBox(width: double.infinity),
+                ),
                 if (error != null) Padding(padding: EdgeInsets.only(top: 10), child: Text(error!, style: TextStyle(color: Color(0xFFE5686B)))),
                 if (info != null) Padding(padding: EdgeInsets.only(top: 10), child: Text(info!, style: TextStyle(color: ok))),
                 SizedBox(height: 16),
@@ -241,7 +260,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   Text('Guest: try the app without an account. Sign up later and keep your data.', textAlign: TextAlign.center, style: TextStyle(color: faint, fontSize: 11.5)),
                 ],
               ]),
-            ),
+            )),
           ),
         ),
       ),

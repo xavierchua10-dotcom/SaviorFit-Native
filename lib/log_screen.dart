@@ -1,3 +1,4 @@
+import 'appear.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -50,6 +51,8 @@ class LogScreenState extends State<LogScreen> {
       if (mounted) setState(() {});
     });
   }
+
+  Set<String>? _seen; // exercise cards already shown, so only newly added ones animate in
 
   String? openId; // '' = all closed. null = pick the default one.
   final Set<String> closedIds = {}; // used when the workout has fewer than 3 exercises
@@ -762,9 +765,9 @@ class LogScreenState extends State<LogScreen> {
         ),
         SizedBox(height: hasEx ? 10 : 18),
       ]);
+      final fresh = _seen == null ? <String>[] : [for (final e in s.exercises) if (!_seen!.contains(e.id)) e.id];
       for (final ex in s.exercises) {
-        children.add(ExerciseCard(
-          key: ValueKey(ex.id),
+        children.add(Appear(key: ValueKey(ex.id), animate: fresh.contains(ex.id), order: fresh.indexOf(ex.id), child: ExerciseCard(
           ex: ex,
           factor: data.factor,
           unit: data.unit,
@@ -831,7 +834,7 @@ class LogScreenState extends State<LogScreen> {
       closedIds.clear();
     });
           },
-        ));
+        )));
       }
       children.addAll([
         SizedBox(height: 6),
@@ -877,6 +880,7 @@ class LogScreenState extends State<LogScreen> {
         ))),
       ]);
     }
+    (_seen ??= <String>{}).addAll([for (final e in s?.exercises ?? const <Exercise>[]) e.id]);
     return Stack(children: [
       RefreshIndicator(
         color: gold,
