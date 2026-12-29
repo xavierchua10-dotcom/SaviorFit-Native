@@ -467,15 +467,48 @@ Map<String, dynamic> coachSessionMeta(CoachPlan p) => {
     };
 
 /// First coached exercise that still needs sets.
+/// The coach follows you: it starts from the exercise you logged last and looks forward,
+/// then comes back to anything left over. Exercises added after the guide started count too.
 Exercise? coachCurrent(WorkoutSession s) {
-  for (final e in s.exercises) {
-    final c = e.coach;
-    if (c == null) continue;
-    final skipped = c['skipped'] == true;
-    final n = (c['sets'] is num) ? (c['sets'] as num).toInt() : 3;
-    if (!skipped && e.sets.length < n) return e;
+  final l = s.exercises;
+  if (!l.any((e) => e.coach != null)) return null;
+  var from = 0;
+  DateTime? newest;
+  for (var i = 0; i < l.length; i++) {
+    for (final x in l[i].sets) {
+      final t = x.ts;
+      if (t != null && (newest == null || t.isAfter(newest))) {
+        newest = t;
+        from = i;
+      }
+    }
+  }
+  for (var k = 0; k < l.length; k++) {
+    final e = l[(from + k) % l.length];
+    if (e.cardio || e.coach?['skipped'] == true) continue;
+    final planned = e.coach?['sets'];
+    final n = planned is num ? planned.toInt() : (e.target ?? 3);
+    if (e.sets.length < n) return e.coach?['reps'] != null ? e : _guided(e, n);
   }
   return null;
+}
+
+/// A simple target for an exercise the guide has no plan for: repeat what you just did.
+Exercise _guided(Exercise e, int n) {
+  final last = e.sets.isEmpty ? null : e.sets.last;
+  return Exercise(
+    id: e.id,
+    name: e.name,
+    muscle: e.muscle,
+    target: e.target,
+    sets: e.sets,
+    cardio: e.cardio,
+    cardioCount: e.cardioCount,
+    warmups: e.warmups,
+    cardioList: e.cardioList,
+    supersetWith: e.supersetWith,
+    coach: <String, dynamic>{'auto': true, 'sets': n, 'reps': last?.reps ?? 8, 'kg': last?.kg, ...?e.coach},
+  );
 }
 
 List<Exercise> coachExercises(WorkoutSession s) => [for (final e in s.exercises) if (e.coach != null) e];

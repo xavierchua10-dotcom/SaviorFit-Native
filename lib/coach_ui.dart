@@ -510,6 +510,7 @@ class _CoachModeState extends State<CoachModeScreen> {
       return 'Set $n: ${coachSetTxt(data, p.kg, p.reps, hold)}. $tail';
     }
     final tip = coachTip(ex.name);
+    if (c['auto'] == true) return 'Added by you. Aim for ${c['reps']} clean reps.${tip.isEmpty ? '' : ' $tip'}';
     if (c['isNew'] == true) return 'New one for you — start light and find a weight you can hit for ${c['reps']} clean reps.${tip.isEmpty ? '' : ' $tip'}';
     final base = '${c['here'] == true ? 'Last time here' : 'Last time'}: ${c['lastTxt']}. ';
     final kg = (c['kg'] as num?)?.toDouble();
