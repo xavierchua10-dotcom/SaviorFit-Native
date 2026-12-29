@@ -61,7 +61,10 @@ class LogScreenState extends State<LogScreen> {
   String? _defaultOpen(WorkoutSession s) {
     if (s.exercises.isEmpty) return null;
     for (final e in s.exercises) {
-      if (!e.cardio && e.sets.length < (e.target ?? 3)) return e.id;
+      // the coach's set count wins, so a card never closes while the coach still wants another set
+      final planned = e.coach?['sets'];
+      final need = planned is num ? planned.toInt() : (e.target ?? 3);
+      if (!e.cardio && e.coach?['skipped'] != true && e.sets.length < need) return e.id;
     }
     return s.exercises.last.id;
   }
