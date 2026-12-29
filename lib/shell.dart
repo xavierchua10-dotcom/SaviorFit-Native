@@ -8,7 +8,6 @@ import 'coach.dart';
 import 'tell_bar.dart';
 import 'steps.dart';
 import 'history_screen.dart';
-import 'intro.dart';
 import 'add_sheet.dart';
 import 'insights_tab.dart';
 import 'profile_hero.dart';
@@ -48,9 +47,6 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
   int shown = 0; // page on screen (changes half way through the slide)
   int dir = 1;
   bool swapped = true;
-  bool _intro = true;
-  late final bool _fromLogin;
-  final _introDone = Completer<void>();
   late final AnimationController slide = AnimationController(vsync: this, duration: Duration(milliseconds: 280));
 
   // Same motion as the web app's tab switch: old page slides out (110 ms), new page slides in (170 ms).
@@ -127,8 +123,6 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
 
   @override
   void initState() {
-    _fromLogin = Intro.justLoggedIn;
-    Intro.justLoggedIn = false;
     StepsCtl.I.init().then((_) { if (mounted) setState(() {}); });
     TourCtl.goTab = go;
     super.initState();
@@ -156,7 +150,6 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
         if (mounted) await reload();
       }));
     }
-    await _introDone.future; // dialogs and the tour wait for the logo to land
     await Future<void>.delayed(Duration(milliseconds: 400));
     if (!mounted) return;
     if (!mounted) return;
@@ -266,13 +259,7 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Stack(children: [
-        TweenAnimationBuilder<double>(
-          tween: Tween(begin: 0, end: _intro ? 1 : 0),
-          duration: Duration(milliseconds: _intro ? 0 : 320),
-          curve: Curves.easeOutCubic,
-          builder: (context, v, child) => Transform.translate(offset: Offset(0, 28 * v), child: child),
-          child: Builder(
+      body: Builder(
         builder: (context) {
           if (data == null && loading) {
             return Center(child: CircularProgressIndicator(color: gold));
@@ -372,19 +359,7 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
             ),
           ]);
         },
-      )),
-        if (_intro)
-          Positioned.fill(
-            child: Intro(
-              ready: data != null || !loading,
-              fromLogin: _fromLogin,
-              onDone: () {
-                setState(() => _intro = false);
-                if (!_introDone.isCompleted) _introDone.complete();
-              },
-            ),
-          ),
-      ]),
+      ),
     );
   }
 
@@ -398,7 +373,7 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
         height: 48,
         child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           title == null
-              ? Opacity(opacity: _intro ? 0 : 1, child: Image.asset(Pal.light ? 'assets/logo-mark-light.png' : 'assets/logo-mark.png', height: 46, errorBuilder: (_, __, ___) => SizedBox(height: 46)))
+              ? Image.asset(Pal.light ? 'assets/logo-mark-light.png' : 'assets/logo-mark.png', height: 46, errorBuilder: (_, __, ___) => SizedBox(height: 46))
               : Text(title, style: TextStyle(fontFamily: 'Oswald', fontSize: 30, fontWeight: FontWeight.w600, height: 1.1)),
           AnimatedBuilder(
             animation: timer,

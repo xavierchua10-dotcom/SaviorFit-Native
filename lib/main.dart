@@ -71,7 +71,7 @@ class SaviorFitApp extends StatelessWidget {
               stream: FirebaseAuth.instance.authStateChanges(),
               builder: (context, snap) {
                 if (snap.connectionState == ConnectionState.waiting) {
-                  return Scaffold(backgroundColor: bg);
+                  return const Scaffold(body: Center(child: CircularProgressIndicator(color: gold)));
                 }
                 final user = snap.data;
                 return user == null ? LoginScreen() : HomeShell(user: user);
