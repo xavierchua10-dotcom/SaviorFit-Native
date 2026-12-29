@@ -1,3 +1,4 @@
+import 'rep_counter.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
@@ -330,6 +331,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (data.isDev) _navCard(Icons.groups_outlined, 'Trainer', 'Your clients and invites', () => _toast('Trainer mode is not in the native app yet.')),
       if (widget.onPro != null) _navCard(Icons.star_outline_rounded, 'SaviorFit Pro', data.isPro ? data.planLabel : 'Free trial and plans', widget.onPro!),
       if (widget.onBell != null) KeyedSubtree(key: TourCtl.key('bellRow'), child: _navCard(Icons.notifications_none_rounded, 'Notifications', 'Trial, reminders and updates', widget.onBell!)),
+      _navCard(Icons.directions_run_rounded, 'Rep counter (test)', 'Squats, phone in pocket', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RepCounterScreen()))),
       _navCard(Icons.settings_outlined, 'Settings', 'Account, plan, units, rest timer, data', () => setState(() {
             _settingsOpen = true;
             _sub = null;
