@@ -225,7 +225,7 @@ class _PressFxState extends State<PressFx> {
 class RiseScope extends InheritedWidget {
   RiseScope({super.key, required this.animation, required super.child});
   final Animation<double> animation;
-  static const int ms = 485; // 260 ms each, 45 ms apart
+  static const int ms = 770; // 420 ms each, 70 ms apart
   @override
   bool updateShouldNotify(RiseScope old) => animation != old.animation;
 }
@@ -243,8 +243,8 @@ class Rise extends StatelessWidget {
       animation: scope.animation,
       child: child,
       builder: (_, child) {
-        final start = (index > 5 ? 5 : index) * 45;
-        final t = Cubic(.15, .8, .3, 1).transform(((scope.animation.value * RiseScope.ms - start) / 260).clamp(0.0, 1.0));
+        final start = (index > 5 ? 5 : index) * 70;
+        final t = Cubic(.15, .8, .3, 1).transform(((scope.animation.value * RiseScope.ms - start) / 420).clamp(0.0, 1.0));
         return Opacity(opacity: t.clamp(0.0, 1.0), child: Transform.translate(offset: Offset(0, 18 * (1 - t)), child: child));
       },
     );
