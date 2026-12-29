@@ -1,0 +1,397 @@
+{
+ "sheet-01.jpg": [
+  "barbell-bench-press",
+  "lat-pulldown",
+  "pull-ups",
+  "barbell-row"
+ ],
+ "sheet-02.jpg": [
+  "dumbbell-bench-press",
+  "dumbbell-shoulder-press",
+  "dumbbell-curl",
+  "tricep-pushdown"
+ ],
+ "sheet-03.jpg": [
+  "leg-press",
+  "leg-extension",
+  "lying-leg-curl",
+  "dumbbell-lateral-raise"
+ ],
+ "sheet-04.jpg": [
+  "push-ups",
+  "barbell-romanian-deadlift",
+  "barbell-hip-thrust",
+  "seated-cable-row"
+ ],
+ "sheet-05.jpg": [
+  "barbell-incline-bench-press",
+  "dumbbell-incline-bench-press",
+  "dumbbell-hammer-curl",
+  "face-pull"
+ ],
+ "sheet-06.jpg": [
+  "ab-wheel-rollout",
+  "archer-pull-ups",
+  "archer-push-ups",
+  "arnold-press"
+ ],
+ "sheet-07.jpg": [
+  "assisted-dip-machine",
+  "assisted-pull-up",
+  "back-extension",
+  "banded-lateral-walk"
+ ],
+ "sheet-08.jpg": [
+  "barbell-bulgarian-split-squat",
+  "barbell-decline-bench-press",
+  "barbell-glute-bridge",
+  "barbell-lunges"
+ ],
+ "sheet-09.jpg": [
+  "barbell-preacher-curl",
+  "barbell-reverse-lunge",
+  "barbell-shrug",
+  "barbell-skull-crushers"
+ ],
+ "sheet-10.jpg": [
+  "barbell-standing-calf-raise",
+  "barbell-step-up",
+  "barbell-upright-row",
+  "barbell-wrist-curl"
+ ],
+ "sheet-11.jpg": [
+  "battle-ropes",
+  "bear-crawl",
+  "bench-dips",
+  "bicycle-crunch"
+ ],
+ "sheet-12.jpg": [
+  "bird-dog",
+  "bodyweight-bulgarian-split-squat",
+  "bodyweight-lunges",
+  "bodyweight-squat"
+ ],
+ "sheet-13.jpg": [
+  "box-jump",
+  "box-squat",
+  "burpees",
+  "cable-bayesian-curl"
+ ],
+ "sheet-14.jpg": [
+  "cable-chest-fly-centered",
+  "cable-chest-fly-decline",
+  "cable-chest-fly-incline",
+  "cable-chest-press"
+ ],
+ "sheet-15.jpg": [
+  "cable-crunch",
+  "cable-curl",
+  "cable-double-biceps-curl",
+  "cable-external-rotation"
+ ],
+ "sheet-16.jpg": [
+  "cable-front-raise",
+  "cable-glute-kickback",
+  "cable-hammer-curl",
+  "cable-hip-thrust"
+ ],
+ "sheet-17.jpg": [
+  "cable-lateral-raise",
+  "cable-overhead-extension",
+  "cable-preacher-curl",
+  "cable-pull-through"
+ ],
+ "sheet-18.jpg": [
+  "cable-pullover",
+  "cable-rear-delt-fly",
+  "cable-reverse-grip-pushdown",
+  "cable-shoulder-press"
+ ],
+ "sheet-19.jpg": [
+  "cable-shrug",
+  "cable-tricep-kickback",
+  "cable-woodchop",
+  "cable-wrist-curl"
+ ],
+ "sheet-20.jpg": [
+  "calf-press",
+  "captain-s-chair-leg-raise",
+  "chin-ups",
+  "clamshell"
+ ],
+ "sheet-21.jpg": [
+  "clap-push-ups",
+  "close-grip-barbell-row",
+  "close-grip-bench-press",
+  "close-grip-dumbbell-row"
+ ],
+ "sheet-22.jpg": [
+  "close-grip-lat-pulldown",
+  "concentration-curl",
+  "cossack-squat",
+  "crunches"
+ ],
+ "sheet-23.jpg": [
+  "dead-bug",
+  "decline-crunch",
+  "decline-push-ups",
+  "deficit-deadlift"
+ ],
+ "sheet-24.jpg": [
+  "diamond-push-ups",
+  "dips",
+  "donkey-calf-raise",
+  "donkey-kicks"
+ ],
+ "sheet-25.jpg": [
+  "drag-curl",
+  "dragon-flag",
+  "dumbbell-bulgarian-split-squat",
+  "dumbbell-chest-fly"
+ ],
+ "sheet-26.jpg": [
+  "dumbbell-chest-supported-row",
+  "dumbbell-cross-body-hammer-curl",
+  "dumbbell-curtsy-lunge",
+  "dumbbell-decline-bench-press"
+ ],
+ "sheet-27.jpg": [
+  "dumbbell-floor-press",
+  "dumbbell-front-raise",
+  "dumbbell-goblet-squat",
+  "dumbbell-hip-thrust"
+ ],
+ "sheet-28.jpg": [
+  "dumbbell-incline-bicep-curl",
+  "dumbbell-lunges",
+  "dumbbell-overhead-extension",
+  "dumbbell-preacher-curl"
+ ],
+ "sheet-29.jpg": [
+  "dumbbell-pronation-supination",
+  "dumbbell-pullover",
+  "dumbbell-rear-delt-fly",
+  "dumbbell-rear-delt-row"
+ ],
+ "sheet-30.jpg": [
+  "dumbbell-reverse-lunges",
+  "dumbbell-reverse-wrist-curl",
+  "dumbbell-romanian-deadlift",
+  "dumbbell-row"
+ ],
+ "sheet-31.jpg": [
+  "dumbbell-seated-calf-raise",
+  "dumbbell-seated-lateral-raise",
+  "dumbbell-shrug",
+  "dumbbell-side-bend"
+ ],
+ "sheet-32.jpg": [
+  "dumbbell-single-leg-romanian-deadlift",
+  "dumbbell-skull-crushers",
+  "dumbbell-spider-curl",
+  "dumbbell-standing-calf-raise"
+ ],
+ "sheet-33.jpg": [
+  "dumbbell-step-ups",
+  "dumbbell-sumo-squat",
+  "dumbbell-tricep-kickback",
+  "dumbbell-upright-row"
+ ],
+ "sheet-34.jpg": [
+  "dumbbell-walking-lunges",
+  "dumbbell-wrist-curl",
+  "dumbbell-y-raise",
+  "ez-bar-curl"
+ ],
+ "sheet-35.jpg": [
+  "ez-bar-preacher-curl",
+  "ez-bar-skull-crushers",
+  "fire-hydrants",
+  "flutter-kicks"
+ ],
+ "sheet-36.jpg": [
+  "frog-pumps",
+  "front-squat",
+  "glute-bridge",
+  "glute-ham-raise"
+ ],
+ "sheet-37.jpg": [
+  "good-morning",
+  "hack-squat",
+  "hand-gripper",
+  "handstand-push-ups"
+ ],
+ "sheet-38.jpg": [
+  "hanging-knee-raise",
+  "hanging-leg-raise",
+  "heel-touches",
+  "hip-abduction-machine"
+ ],
+ "sheet-39.jpg": [
+  "hip-adduction-machine",
+  "incline-dumbbell-hammer-curl",
+  "incline-push-ups",
+  "inverted-row"
+ ],
+ "sheet-40.jpg": [
+  "jm-press",
+  "jump-squats",
+  "kettlebell-goblet-squat",
+  "kettlebell-press"
+ ],
+ "sheet-41.jpg": [
+  "kettlebell-romanian-deadlift",
+  "kettlebell-row",
+  "kettlebell-swing",
+  "kroc-row"
+ ],
+ "sheet-42.jpg": [
+  "landmine-press",
+  "landmine-row",
+  "landmine-squat",
+  "landmine-twist"
+ ],
+ "sheet-43.jpg": [
+  "lateral-lunge",
+  "lying-leg-raise",
+  "machine-bench-press",
+  "machine-bicep-curl"
+ ],
+ "sheet-44.jpg": [
+  "machine-chest-fly",
+  "machine-crunch",
+  "machine-glute-kickback",
+  "machine-hip-thrust"
+ ],
+ "sheet-45.jpg": [
+  "machine-incline-chest-press",
+  "machine-lat-pulldown",
+  "machine-lateral-raise",
+  "machine-row"
+ ],
+ "sheet-46.jpg": [
+  "machine-shoulder-press",
+  "machine-standing-calf-raise",
+  "machine-tricep-extension",
+  "meadows-row"
+ ],
+ "sheet-47.jpg": [
+  "medicine-ball-slam",
+  "mountain-climbers",
+  "muscle-up",
+  "neutral-grip-pull-ups"
+ ],
+ "sheet-48.jpg": [
+  "nordic-curl",
+  "overgrip-barbell-row",
+  "overhead-ez-bar-tricep-extension",
+  "pallof-press"
+ ],
+ "sheet-49.jpg": [
+  "pause-squat",
+  "pendlay-row",
+  "pendulum-squat",
+  "pike-push-ups"
+ ],
+ "sheet-50.jpg": [
+  "pistol-squat",
+  "plank-shoulder-taps",
+  "prone-y-raise",
+  "pseudo-planche-push-ups"
+ ],
+ "sheet-51.jpg": [
+  "push-press",
+  "rack-pull",
+  "reverse-crunch",
+  "reverse-curl"
+ ],
+ "sheet-52.jpg": [
+  "reverse-hyperextension",
+  "reverse-nordic-curl",
+  "reverse-pec-deck",
+  "reverse-wrist-curl"
+ ],
+ "sheet-53.jpg": [
+  "ring-dips",
+  "ring-push-ups",
+  "ring-rows",
+  "russian-twist"
+ ],
+ "sheet-54.jpg": [
+  "seal-row",
+  "seated-calf-raise",
+  "seated-leg-curl",
+  "shrimp-squat"
+ ],
+ "sheet-55.jpg": [
+  "single-arm-cable-pushdown",
+  "single-arm-cable-row",
+  "single-arm-lat-pulldown",
+  "single-leg-calf-raise"
+ ],
+ "sheet-56.jpg": [
+  "single-leg-hip-thrust",
+  "single-leg-press",
+  "sissy-squat",
+  "sit-ups"
+ ],
+ "sheet-57.jpg": [
+  "sled-push",
+  "slider-leg-curl",
+  "smith-machine-bench-press",
+  "smith-machine-calf-raise"
+ ],
+ "sheet-58.jpg": [
+  "smith-machine-close-grip-bench-press",
+  "smith-machine-hip-thrust",
+  "smith-machine-incline-bench-press",
+  "smith-machine-romanian-deadlift"
+ ],
+ "sheet-59.jpg": [
+  "smith-machine-row",
+  "smith-machine-shoulder-press",
+  "smith-machine-shrug",
+  "smith-machine-split-squat"
+ ],
+ "sheet-60.jpg": [
+  "smith-machine-squat",
+  "stability-ball-leg-curl",
+  "standing-cable-hip-abduction",
+  "standing-leg-curl"
+ ],
+ "sheet-61.jpg": [
+  "stiff-leg-deadlift",
+  "straight-arm-pulldown",
+  "straight-bar-curl",
+  "sumo-deadlift"
+ ],
+ "sheet-62.jpg": [
+  "t-bar-row",
+  "tate-press",
+  "tibialis-raise",
+  "toes-to-bar"
+ ],
+ "sheet-63.jpg": [
+  "trap-bar-deadlift",
+  "trap-bar-shrug",
+  "tricep-rope-pushdown",
+  "turkish-get-up"
+ ],
+ "sheet-64.jpg": [
+  "undergrip-barbell-row",
+  "undergrip-dumbbell-row",
+  "undergrip-lat-pulldown",
+  "v-ups"
+ ],
+ "sheet-65.jpg": [
+  "weighted-decline-sit-up",
+  "wide-grip-seated-cable-row",
+  "windshield-wipers",
+  "wrist-roller"
+ ],
+ "sheet-66.jpg": [
+  "z-press",
+  "zercher-squat",
+  "zottman-curl"
+ ]
+}
