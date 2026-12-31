@@ -116,11 +116,12 @@ const _searchAliases = {
   'shrugs': 'shrug', 'kickbacks': 'kickback', 'pushdowns': 'pushdown', 'thrusts': 'thrust', 'twists': 'twist',
 };
 
-/// True when every word typed is somewhere in [hay], in any order.
-bool searchHit(String query, String hay) {
-  final h = hay.toLowerCase();
+/// True when every word typed is in the exercise's name, muscle or equipment, in any order. Short forms only look at
+/// the name, so 'ohp' finds shoulder presses and not every shoulder exercise.
+bool searchHit(String query, String name, String rest) {
+  final h = name.toLowerCase(), o = rest.toLowerCase();
   for (final w in query.trim().toLowerCase().split(RegExp(r'\s+'))) {
-    if (w.isNotEmpty && !h.contains(w) && !h.contains(_searchAliases[w] ?? w)) return false;
+    if (w.isNotEmpty && !h.contains(w) && !h.contains(_searchAliases[w] ?? w) && !o.contains(w)) return false;
   }
   return true;
 }
@@ -167,7 +168,7 @@ class _ExerciseSearchState extends State<ExerciseSearchScreen> {
       if (fMuscles.isNotEmpty && !fMuscles.contains(e.muscle)) return false;
       if (fEquip.isNotEmpty && !fEquip.contains(e.equipment)) return false;
       if (calOnly && !_isCal(e)) return false;
-      if (!searchHit(q, '${e.name} ${e.muscle} ${e.equipment}')) return false;
+      if (!searchHit(q, e.name, '${e.muscle} ${e.equipment}')) return false;
       return true;
     }).toList();
   }
@@ -177,7 +178,7 @@ class _ExerciseSearchState extends State<ExerciseSearchScreen> {
     if (fTypes.isNotEmpty && !fTypes.contains('cardio')) return [];
     return [
       for (final c in cardioLibrary)
-        if ((fEquip.isEmpty || fEquip.contains(c.equipment)) && searchHit(q, '${c.name} cardio ${c.equipment}'))
+        if ((fEquip.isEmpty || fEquip.contains(c.equipment)) && searchHit(q, c.name, 'cardio ${c.equipment}'))
           LibEx(c.name, 'Cardio', c.equipment, cardio: true)
     ];
   }
