@@ -1,4 +1,5 @@
 import 'ex_lib.dart';
+import 'outbox.dart';
 import 'repo.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
@@ -396,9 +397,13 @@ class UserData {
 Future<UserData> loadUserData(String uid, String email, {bool cacheOnly = false}) async {
   final db = FirebaseFirestore.instance;
   final opt = cacheOnly ? const GetOptions(source: Source.cache) : null;
+  final box = (await Outbox.of(uid)).now();
   final snap = await db.collection('users').doc(uid).get(opt);
   if (cacheOnly && !snap.exists) throw StateError('nothing saved on this phone yet');
-  final data = snap.data() ?? <String, dynamic>{};
+  final data = {...?snap.data()};
+  for (final n in Outbox.names) {
+    if (box.lists[n]!.isNotEmpty) data[n] = box.over(n, data[n]); // saved here with no internet, not in the cloud yet
+  }
   final settings = (data['settings'] is Map) ? data['settings'] as Map : const {};
   final all = <Map>[];
   final seen = <String>{};

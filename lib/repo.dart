@@ -3,6 +3,8 @@ import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import 'outbox.dart';
+
 dynamic _deep(dynamic v) {
   if (v is Map) return <String, dynamic>{for (final e in v.entries) '${e.key}': _deep(e.value)};
   if (v is List) return <dynamic>[for (final x in v) _deep(x)];
@@ -33,43 +35,85 @@ double roundNice(double v) => (v * 100).round() / 100;
 String isoNow() => '${DateTime.now().toUtc().toIso8601String().substring(0, 23)}Z';
 
 /// Saves run one after another, and work with no internet: the newest copy is read from the server
-/// (or from this phone when offline), and the write is kept on the phone and sent when you are back online.
+/// (or from this phone when offline). Offline, only the workouts that changed are kept (see Outbox) and are
+/// put into the newest list from the server once the phone is back online.
 Future<void> _queue = Future.value();
 
-class _OfflineTx {
-  final List<Future<void> Function()> _writes = [];
+class _Snap {
+  _Snap(this._d);
+  final Map<String, dynamic>? _d;
+  bool get exists => _d != null;
+  Map<String, dynamic>? data() => _d;
+}
 
-  Future<DocumentSnapshot<Map<String, dynamic>>> get(DocumentReference<Map<String, dynamic>> ref) async {
+class _OfflineTx {
+  _OfflineTx(this.main);
+  final DocumentReference<Map<String, dynamic>> main; // users/{uid}
+  final List<Future<void> Function()> _writes = [];
+  bool offline = false;
+  bool _mainWritten = false;
+  Map<String, List<dynamic>> _before = {};
+
+  Future<_Snap> get(DocumentReference<Map<String, dynamic>> ref) async {
+    Map<String, dynamic>? d;
     try {
-      return await ref.get(const GetOptions(source: Source.server)).timeout(const Duration(seconds: 4));
+      d = (await ref.get(const GetOptions(source: Source.server)).timeout(const Duration(seconds: 4))).data();
     } catch (_) {
+      if (ref.path == main.path) offline = true;
       try {
-        return await ref.get(const GetOptions(source: Source.cache));
+        d = (await ref.get(const GetOptions(source: Source.cache))).data();
       } catch (_) {
         throw SaveException('No internet, and this phone has no saved copy yet. Open the app online once.');
       }
     }
+    if (d == null || ref.path != main.path) return _Snap(d);
+    final box = await Outbox.of(main.id);
+    d = {...d, for (final n in Outbox.names) if (d[n] is List || box.lists[n]!.isNotEmpty) n: box.over(n, d[n])};
+    // every change is made on a deep copy, so this stays as it was
+    _before = {for (final n in Outbox.names) n: d[n] is List ? d[n] as List<dynamic> : const <dynamic>[]};
+    return _Snap(d);
   }
 
   void set(DocumentReference<Map<String, dynamic>> ref, Map<String, dynamic> data, [SetOptions? options]) {
-    _writes.add(() => ref.set(data, options));
+    final lists = [for (final n in Outbox.names) if (data[n] is List) n];
+    if (ref.path != main.path || lists.isEmpty) {
+      _writes.add(() => ref.set(data, options));
+      return;
+    }
+    _writes.add(() async {
+      final box = await Outbox.of(main.id);
+      if (offline) {
+        // never the whole list: only what changed
+        for (final n in lists) {
+          await box.keep(n, _before[n] ?? const [], data[n] as List<dynamic>);
+        }
+        return;
+      }
+      // what was waiting goes out together with this save
+      final all = {...data, for (final n in Outbox.names) if (!data.containsKey(n) && box.lists[n]!.isNotEmpty) n: _before[n]};
+      final sent = !box.isEmpty;
+      if (sent) _mainWritten = true;
+      await ref.set(all, options);
+    });
   }
 
   Future<void> flush() async {
+    var sure = true;
     for (final w in _writes) {
       // offline, the write waits on the phone and the future never answers, so do not wait for it
       try {
         await w().timeout(const Duration(milliseconds: 2500));
       } on TimeoutException {
-        // queued on the phone
+        sure = false; // queued on the phone
       }
     }
+    if (_mainWritten && sure) await (await Outbox.of(main.id)).clear(); // the cloud has them now
   }
 }
 
 Future<T> _txn<T>(DocumentReference<Map<String, dynamic>> ref, Future<T> Function(_OfflineTx tx) body) {
   final run = _queue.then((_) async {
-    final tx = _OfflineTx();
+    final tx = _OfflineTx(ref);
     final r = await body(tx);
     await tx.flush();
     return r;
@@ -93,6 +137,21 @@ class Repo {
   final String uid;
 
   DocumentReference<Map<String, dynamic>> get _ref => FirebaseFirestore.instance.collection('users').doc(uid);
+
+  /// Sends what was saved with no internet. True when nothing is left waiting.
+  Future<bool> sendWaiting() async {
+    if ((await Outbox.of(uid)).isEmpty) return true;
+    try {
+      await _txn<void>(_ref, (tx) async {
+        final d = (await tx.get(_ref)).data();
+        if (d == null || tx.offline) return;
+        final box = await Outbox.of(uid);
+        if (box.isEmpty) return;
+        tx.set(_ref, {for (final n in Outbox.names) if (box.lists[n]!.isNotEmpty) n: d[n], 'updatedAt': DateTime.now().millisecondsSinceEpoch}, SetOptions(merge: true));
+      });
+    } catch (_) {}
+    return (await Outbox.of(uid)).isEmpty;
+  }
 
   /// Remember the newest copy of a workout (used to show a change instantly).
   static void remember(Map m) {
@@ -599,8 +658,12 @@ class Repo {
   // ---------- Backup, restore, erase, delete ----------
   /// Every finished workout (main list + archive chunks) and the routines, as the raw saved maps.
   Future<({List<Map<String, dynamic>> sessions, List<Map<String, dynamic>> routines})> fetchRaw() async {
+    final box = (await Outbox.of(uid)).now();
     final snap = await _ref.get();
-    final data = snap.data() ?? <String, dynamic>{};
+    final data = {...?snap.data()};
+    for (final n in Outbox.names) {
+      data[n] = box.over(n, data[n]);
+    }
     final seen = <String>{};
     final out = <Map<String, dynamic>>[];
     void take(dynamic l) {
@@ -664,6 +727,7 @@ class Repo {
 
   /// Erases every workout and routine. Settings and the account stay.
   Future<void> eraseAll() async {
+    await (await Outbox.of(uid)).clear();
     final snap = await _ref.get();
     final data = snap.data() ?? <String, dynamic>{};
     final ids = data['archiveIds'] is List ? [for (final e in data['archiveIds'] as List) '$e'] : <String>[];
@@ -677,6 +741,7 @@ class Repo {
 
   /// Deletes the account's data (the login itself is deleted by the caller).
   Future<void> deleteAllData() async {
+    await (await Outbox.of(uid)).clear();
     final snap = await _ref.get();
     final data = snap.data() ?? <String, dynamic>{};
     final ids = data['archiveIds'] is List ? [for (final e in data['archiveIds'] as List) '$e'] : <String>[];

@@ -26,6 +26,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'local_notif.dart';
 import 'push.dart';
+import 'repo.dart';
 import 'settings_extra.dart';
 import 'tour.dart';
 import 'rest_clock.dart';
@@ -105,8 +106,12 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin, Wi
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _widgetTaps();
+    if (state != AppLifecycleState.resumed) return;
+    _widgetTaps();
+    Repo(widget.user.uid).sendWaiting();
   }
+
+  Timer? _sender; // sends workouts saved with no internet, as soon as there is a connection again
 
   /// Text in the slim bar during a workout: the coach's next move when a plan is running, else the hint.
   ({String text, bool hot}) _pillText(UserData cur) {
@@ -149,6 +154,8 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin, Wi
     super.initState();
     Brief.use(widget.user.uid);
     WidgetsBinding.instance.addObserver(this);
+    Repo(widget.user.uid).sendWaiting();
+    _sender = Timer.periodic(Duration(seconds: 30), (_) => Repo(widget.user.uid).sendWaiting());
     slide.addListener(() {
       if (!swapped && slide.value * 280 >= 110) {
         swapped = true;
@@ -255,6 +262,7 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin, Wi
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _sender?.cancel();
     try {
       WakelockPlus.disable();
     } catch (_) {}
