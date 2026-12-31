@@ -231,7 +231,7 @@ class Repo {
       'exercises': [for (final e in exercises) {'id': _id(), 'sets': <dynamic>[], 'done': false, ...e}],
     };
     return _mutate(id, (s) {
-      if (reuseId != null) s.addAll(fields);
+      if (reuseId != null) _refill(s, fields);
     }, create: {'id': id, 'date': isoNow(), 'status': 'active', ...fields});
   }
 
@@ -267,7 +267,10 @@ class Repo {
     });
   }
 
-  Future<Map<String, dynamic>> renameSession(String sid, String name) => _mutate(sid, (s) => s['name'] = name);
+  Future<Map<String, dynamic>> renameSession(String sid, String name) => _mutate(sid, (s) {
+        if (s['exercises'] is! List || (s['exercises'] as List).isEmpty) s['date'] = isoNow(); // named before the first exercise: the clock starts now
+        s['name'] = name;
+      });
 
   Future<Map<String, dynamic>> addExercise(String sid, String exId, String name, String muscle, {bool cardio = false}) {
     return _mutate(sid, (s) {
@@ -282,6 +285,7 @@ class Repo {
     return _mutate(sid, (s) {
       _ex(s, exId);
       s['exercises'] = (s['exercises'] as List).where((e) => !(e is Map && '${e['id']}' == exId)).toList();
+      _unpair(s, exId);
     });
   }
 
@@ -299,10 +303,37 @@ class Repo {
     });
   }
 
-  /// "Change exercise": swaps the name (and muscle) of an exercise that is already in the workout.
-  Future<Map<String, dynamic>> renameExercise(String sid, String exId, String name, String muscle) {
+  /// Fills a workout that was already open. If it sat empty until now, its clock starts now.
+  void _refill(Map<String, dynamic> s, Map<String, dynamic> fields) {
+    if (s['exercises'] is! List || (s['exercises'] as List).isEmpty) s['date'] = isoNow();
+    s.addAll(fields);
+  }
+
+  /// Frees the superset partner of an exercise that is going away.
+  void _unpair(Map<String, dynamic> s, String exId) {
+    for (final x in (s['exercises'] as List)) {
+      if (x is Map && '${x['supersetWith'] ?? ''}' == exId) x.remove('supersetWith');
+    }
+  }
+
+  /// "Change exercise": swaps the exercise that is already in the workout, also between strength and cardio
+  /// (only while nothing is logged on it, so a set or a cardio entry is never lost).
+  Future<Map<String, dynamic>> renameExercise(String sid, String exId, String name, String muscle, {bool cardio = false}) {
     return _mutate(sid, (s) {
       final ex = _ex(s, exId);
+      bool has(String k) => ex[k] is List && (ex[k] as List).isNotEmpty;
+      if (cardio && ex['kind'] != 'cardio') {
+        if (has('sets') || has('warmups')) throw SaveException('This exercise already has sets. Add the cardio as a new exercise.');
+        ex['kind'] = 'cardio';
+        if (ex['cardio'] is! List) ex['cardio'] = <dynamic>[];
+        ex.remove('supersetWith');
+        ex.remove('coach');
+        _unpair(s, exId);
+      } else if (!cardio && ex['kind'] == 'cardio') {
+        if (has('cardio')) throw SaveException('This exercise already has cardio logged. Add the other one as a new exercise.');
+        ex.remove('kind');
+        ex.remove('cardio');
+      }
       ex['name'] = name;
       ex['muscle'] = muscle.isEmpty ? null : muscle;
     });
@@ -382,9 +413,13 @@ class Repo {
         if (l is! List) continue;
         for (final x in l) {
           if (x is Map && '${x['id']}' == setId) {
-            x['weightKg'] = roundNice(kg);
-            x['reps'] = reps;
-            if (key == 'sets') {
+            final old = x['weightKg'], same = old is num && roundNice(old.toDouble()) == roundNice(kg) && x['reps'] == reps;
+            if (!same) {
+              x['weightKg'] = roundNice(kg);
+              x['reps'] = reps;
+            }
+            // only a real change of weight or reps takes the PR badge away, not a note
+            if (key == 'sets' && !same) {
               x['isPR'] = false;
               x.remove('prType');
             }
@@ -519,7 +554,7 @@ class Repo {
       ],
     };
     return _mutate(id, (s) {
-      if (reuseId != null) s.addAll(build());
+      if (reuseId != null) _refill(s, build());
     }, create: {'id': id, 'date': isoNow(), 'status': 'active', ...build()});
   }
 

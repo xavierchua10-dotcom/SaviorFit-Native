@@ -329,7 +329,8 @@ class _SessionEditState extends State<SessionEditScreen> {
     if (ok != true) return;
     // Saved without changing anything: keep the set (and its PR badge) as it was.
     if (st != null && kgC.text == _fmt(_kg(st['weightKg'])) && repsC.text == '${st['reps'] ?? ''}') return;
-    final w = double.parse(kgC.text.trim().replaceAll(',', '.')) / d.factor;
+    // weight text not touched: keep the exact saved weight
+    final w = st != null && kgC.text == _fmt(_kg(st['weightKg'])) ? _kg(st['weightKg']) : double.parse(kgC.text.trim().replaceAll(',', '.')) / d.factor;
     final r = int.parse(repsC.text.trim());
     _touch(() {
       if (st != null) {

@@ -295,12 +295,15 @@ class _CoachModeState extends State<CoachModeScreen> {
     });
   }
 
+  double _filledKg = 0; // the exact weight the box was filled with
+
   void _fillFields() {
     final ex = coachCurrent(s!);
     if (ex == null) return;
     final c = ex.coach!;
     final kg = prefill?.kg ?? (c['kg'] as num?)?.toDouble() ?? 0;
     final reps = prefill?.reps ?? ((c['reps'] as num?)?.toInt() ?? 8);
+    _filledKg = kg;
     wCtl.text = kg > 0 ? _fmtW(kg) : '';
     rCtl.text = '$reps';
   }
@@ -366,7 +369,7 @@ class _CoachModeState extends State<CoachModeScreen> {
     if (reps > 999) reps = 999;
     var kg = (c['kg'] as num?)?.toDouble() ?? 0;
     final tw = double.tryParse(wCtl.text.trim().replaceAll(',', '.'));
-    if (!hold && tw != null && tw > 0 && tw < 2000) kg = _toKg(tw);
+    if (!hold && tw != null && tw > 0 && tw < 2000) kg = _filledKg > 0 && wCtl.text.trim() == _fmtW(_filledKg) ? _filledKg : roundNice(_toKg(tw));
     if (hold) kg = 0;
     final prKind = (c['isNew'] == true) ? null : data.prKind(ex.name, kg, reps);
     final ok = await _run(() => repo.addSet(s!.id, ex.id, newId(), kg, reps, prType: prKind));

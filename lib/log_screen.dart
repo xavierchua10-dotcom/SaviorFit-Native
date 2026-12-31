@@ -372,7 +372,9 @@ class LogScreenState extends State<LogScreen> {
   }
 
   Future<void> _linkSuperset(WorkoutSession s, Exercise ex) async {
-    final cands = [for (final e in s.exercises) if (e.id != ex.id && !e.cardio && e.supersetWith == null) e];
+    // a pair whose other half was deleted counts as free
+    final linked = _ssMap(s);
+    final cands = [for (final e in s.exercises) if (e.id != ex.id && !e.cardio && !linked.containsKey(e.id)) e];
     if (cands.isEmpty) {
       _toast('Add another exercise first, then link the two.');
       return;
@@ -784,7 +786,10 @@ class LogScreenState extends State<LogScreen> {
           onChange: () async {
             final pick = await pickExercise(context);
             if (pick == null || !mounted) return;
-            final ok = await run(() => repo.renameExercise(s.id, ex.id, pick.name, pick.muscle));
+            // sets cannot become cardio (or the other way round)
+            if (pick.cardio && !ex.cardio && (ex.sets.isNotEmpty || ex.warmups.isNotEmpty)) return _toast('This exercise already has sets. Add the cardio as a new exercise.');
+            if (!pick.cardio && ex.cardio && ex.cardioCount > 0) return _toast('This exercise already has cardio logged. Add the other one as a new exercise.');
+            final ok = await run(() => repo.renameExercise(s.id, ex.id, pick.name, pick.muscle, cardio: pick.cardio));
             if (ok) Brief.log('Changed exercise "${ex.name}" to "${pick.name}"');
           },
           onLink: () => _linkSuperset(s, ex),
@@ -1005,14 +1010,11 @@ class _ExerciseCardState extends State<ExerciseCard> {
     super.dispose();
   }
 
-  String _fmt(double kg) {
-    final v = kg * widget.factor;
-    final r = (v * 10).round() / 10;
-    return r == r.roundToDouble() ? r.toStringAsFixed(0) : r.toString();
-  }
+  String _fmt(double kg) => fmtW(kg, widget.unit);
 
   /// Returns kg and reps, or null (with a message) when the numbers are not sensible.
-  (double, int)? _parse(String w, String r) {
+  /// [was] is the weight the box was filled with: if its text was not changed, that exact weight is kept.
+  (double, int)? _parse(String w, String r, {double? was}) {
     final wv = double.tryParse(w.trim().replaceAll(',', '.'));
     final rv = int.tryParse(r.trim());
     if (wv == null || wv < 0) {
@@ -1023,7 +1025,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
       _msg('Enter reps between 1 and 500.');
       return null;
     }
-    final kg = wv / widget.factor;
+    final kg = was != null && w.trim() == _fmt(was) ? was : roundNice(wv / widget.factor);
     if (kg > 1000) {
       _msg('That weight looks too high.');
       return null;
@@ -1037,7 +1039,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
   }
 
   Future<void> _add() async {
-    final p = _parse(wCtl.text, rCtl.text);
+    final p = _parse(wCtl.text, rCtl.text, was: widget.prefill?.kg);
     if (p == null) return;
     await widget.onAddSet(p.$1, p.$2, warm); // keeps the numbers so the next set is one tap
   }
@@ -1070,7 +1072,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
     if (res == 'del') {
       await widget.onDeleteSet(s);
     } else if (res == 'save') {
-      final p = _parse(w.text, r.text);
+      final p = _parse(w.text, r.text, was: s.kg);
       if (p != null) await widget.onEditSet(s, p.$1, p.$2, n.text);
     }
   }
@@ -1593,7 +1595,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
                     PressFx(child: GestureDetector(
                       onTap: widget.busy ? null : () async {
                         final w = warm;
-                        final p = _parse(wCtl.text, rCtl.text);
+                        final p = _parse(wCtl.text, rCtl.text, was: widget.prefill?.kg);
                         if (p == null) return;
                         final setNo = ex.sets.length + 1;
                         final added = await widget.onAddSet(p.$1, p.$2, w);

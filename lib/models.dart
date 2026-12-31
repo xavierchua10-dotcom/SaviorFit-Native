@@ -20,6 +20,15 @@ String fmtClock(Duration d) {
 }
 String monthLabel(DateTime d) => '${_months[d.month - 1]} ${d.year}';
 
+/// A weight as text: one decimal, but small plates (21.25, 8.75) are shown in full.
+String fmtW(double kg, String unit) {
+  if (unit != 'lb' && (kg * 4 - (kg * 4).roundToDouble()).abs() < 1e-6) {
+    return kg == kg.roundToDouble() ? kg.toStringAsFixed(0) : kg.toString();
+  }
+  final r = (kg * (unit == 'lb' ? 2.2046226 : 1.0) * 10).round() / 10;
+  return r == r.roundToDouble() ? r.toStringAsFixed(0) : r.toString();
+}
+
 class SetEntry {
   SetEntry(this.kg, this.reps, [this.id = '', this.isPR = false, this.prType, this.note, this.ts]);
   double kg; // always kg, same as the web app
@@ -259,6 +268,7 @@ class UserData {
   /// Same PR rules as the web app (weight / reps / e1RM). Warm-ups never count.
   /// Not handled yet: bodyweight-adjusted load and timed holds.
   String? prKind(String name, double kg, int reps) {
+    kg = roundNice(kg); // saved sets are rounded, so compare like with like (135 lb must equal 135 lb)
     final key = name.trim().toLowerCase();
     final floor = goal == 'strength' ? 1 : 5;
     double e1(double w, int r) => r <= 1 ? w : w * (1 + r / 30);
@@ -290,11 +300,7 @@ class UserData {
   }
 
   double get factor => unit == 'lb' ? 2.2046226 : 1.0;
-  String w(double kg) {
-    final v = kg * factor;
-    final r = (v * 10).round() / 10;
-    return r == r.roundToDouble() ? r.toStringAsFixed(0) : r.toString();
-  }
+  String w(double kg) => fmtW(kg, unit);
 
   String vol(double kg) {
     final r = (kg * factor).round().toString();
