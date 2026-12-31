@@ -60,6 +60,7 @@ class StepsCtl extends ChangeNotifier {
     try {
       final p = await SharedPreferences.getInstance();
       await p.setBool('steps_on', false);
+      await _ch.invokeMethod('cancel');
     } catch (_) {}
     notifyListeners();
   }

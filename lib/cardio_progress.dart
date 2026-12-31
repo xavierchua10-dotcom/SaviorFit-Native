@@ -417,7 +417,7 @@ class _CardioChart extends CustomPainter {
     for (int i = 0; i < 4; i++) {
       final v = lo + (hi - lo) * i / 3;
       canvas.drawLine(Offset(L, y(v)), Offset(size.width, y(v)), grid);
-      final lab = metric == 'pace' ? '${v ~/ 60}:${(v % 60).round().toString().padLeft(2, '0')}' : (v >= 100 ? v.round().toString() : (v * 10).round() / 10 == (v).roundToDouble() ? v.round().toString() : '${(v * 10).round() / 10}');
+      final lab = metric == 'pace' ? '${v.round() ~/ 60}:${(v.round() % 60).toString().padLeft(2, '0')}' : (v >= 100 ? v.round().toString() : (v * 10).round() / 10 == (v).roundToDouble() ? v.round().toString() : '${(v * 10).round() / 10}');
       _text(canvas, lab, Offset(L - 6, y(v)), right: true);
     }
     final pts = <Offset>[];

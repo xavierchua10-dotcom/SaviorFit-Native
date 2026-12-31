@@ -32,6 +32,7 @@ import 'rest_clock.dart';
 import 'rest_timer.dart';
 import 'safety.dart';
 import 'theme.dart';
+import 'widget_sync.dart';
 import 'widgets.dart';
 
 class HomeShell extends StatefulWidget {
@@ -41,7 +42,7 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
+class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin, WidgetsBindingObserver {
   UserData? data;
   Object? error;
   bool loading = true;
@@ -84,9 +85,27 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
   /// The slim chat bar shows during a workout, but hides while the keyboard is open (so it never covers what you type).
   bool _showPill(UserData cur) => tab == 0 && cur.active != null && cur.active!.exercises.isNotEmpty && View.of(context).viewInsets.bottom == 0;
 
-  void _openCoach(UserData cur, {bool mic = false}) {
+  bool _coachOpen = false;
+  Future<void> _openCoach(UserData cur, {bool mic = false}) async {
     final latest = data ?? cur;
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => AssistantScreen(data: latest, uid: widget.user.uid, onData: setData, onReload: reload, onGoTab: _goFromAssistant, startMic: mic)));
+    _coachOpen = true;
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => AssistantScreen(data: latest, uid: widget.user.uid, onData: setData, onReload: reload, onGoTab: _goFromAssistant, startMic: mic)));
+    _coachOpen = false;
+  }
+
+  /// Taps on the home screen widgets. Read here because the Log home page is not on screen during a workout.
+  Future<void> _widgetTaps() async {
+    final cur = data;
+    if (cur == null) return;
+    // Start, while a workout is already open: just show that workout, and do not keep the tap for later.
+    if ((cur.active?.exercises.isNotEmpty ?? false) && await WidgetSync.consumeStart() && mounted) go(0);
+    if (!await WidgetSync.consumeCoach() || !mounted || _coachOpen) return;
+    _openCoach(cur, mic: true);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _widgetTaps();
   }
 
   /// Text in the slim bar during a workout: the coach's next move when a plan is running, else the hint.
@@ -128,6 +147,8 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
     StepsCtl.I.init().then((_) { if (mounted) setState(() {}); });
     TourCtl.goTab = go;
     super.initState();
+    Brief.use(widget.user.uid);
+    WidgetsBinding.instance.addObserver(this);
     slide.addListener(() {
       if (!swapped && slide.value * 280 >= 110) {
         swapped = true;
@@ -142,10 +163,9 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
     if (widget.user.isAnonymous) await ensureUserDoc(widget.user);
     await reload();
     if (!mounted) return;
+    _widgetTaps();
     final d0 = data;
-    Brief.uid = widget.user.uid;
     if (d0 != null) {
-      Brief.pro = d0.isPro;
       Push.refresh(widget.user.uid, d0.rawDoc);
       if (!widget.user.isAnonymous && '${d0.rawDoc['email'] ?? ''}'.isEmpty) unawaited(ensureUserDoc(widget.user));
       unawaited(PlayBilling.watch(askPlay: !d0.paidActive && !d0.isDev, onPro: () async {
@@ -154,15 +174,7 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
     }
     await Future<void>.delayed(Duration(milliseconds: 400));
     if (!mounted) return;
-    if (!mounted) return;
-    final prefs = await SharedPreferences.getInstance();
-    final d = data;
-    if (d != null && !(prefs.getBool('wizard_done_v1') ?? false)) {
-      await prefs.setBool('wizard_done_v1', true);
-      if (d.rawSettings['experienceLevel'] == null && d.done.isEmpty && !d.isGuest && mounted) {
-        await Navigator.of(context).push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => SetupWizard(data: d, uid: widget.user.uid, onData: setData, onReload: reload)));
-      }
-    }
+    await _offerWizard();
     if (!mounted) return;
     // Only brand-new accounts (no workouts yet) are offered the tour, after setup. Everyone can replay it from Settings > Help & about.
     final dn = data;
@@ -171,6 +183,18 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
     await askNotificationsOnce(context, uid: widget.user.uid, guest: data?.isGuest ?? false);
     final dr = data;
     if (dr != null) Reminder.sync(dr, force: true);
+  }
+
+  /// The setup wizard, once per account (a guest gets it after signing up).
+  Future<void> _offerWizard() async {
+    final d = data;
+    if (d == null || d.isGuest || d.rawSettings['experienceLevel'] != null || d.done.isNotEmpty) return;
+    final key = 'wizard_done_v1_${widget.user.uid}';
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool(key) ?? false) return;
+    await prefs.setBool(key, true);
+    if (!mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => SetupWizard(data: d, uid: widget.user.uid, onData: setData, onReload: reload)));
   }
 
   bool _safetyChecked = false;
@@ -198,6 +222,7 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
             data = c;
             loading = false;
           });
+          Brief.pro = c.isPro;
           _syncAwake(c);
         }
       } catch (_) {}
@@ -210,6 +235,7 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
         error = null;
         loading = false;
       });
+      Brief.pro = d.isPro;
       _syncAwake(d);
       Reminder.sync(d);
       _markActive();
@@ -228,6 +254,7 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     try {
       WakelockPlus.disable();
     } catch (_) {}
@@ -239,15 +266,16 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
 
   void setData(UserData d) {
     setState(() => data = d);
+    Brief.pro = d.isPro;
     _syncAwake(d);
     Reminder.sync(d);
   }
 
   bool _awake = false;
 
-  // screen stays on while a workout is open
+  // screen stays on while a workout is open (an empty one does not count)
   void _syncAwake(UserData d) {
-    final want = d.active != null;
+    final want = d.active?.exercises.isNotEmpty ?? false;
     if (want == _awake) return;
     _awake = want;
     try {
@@ -265,6 +293,7 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
     if (ok == true) {
       await FirebaseAuth.instance.currentUser?.reload();
       await reload();
+      if (mounted) await _offerWizard();
     }
   }
 
@@ -294,7 +323,7 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
                     Text('$error', style: TextStyle(color: dim, fontSize: 12), textAlign: TextAlign.center),
                     SizedBox(height: 16),
                     PressFx(child: FilledButton(onPressed: reload, child: Text('Try again'))),
-                    PressFx(child: TextButton(onPressed: () => FirebaseAuth.instance.signOut(), child: Text('Sign out'))),
+                    PressFx(child: TextButton(onPressed: () => confirmLogOut(context), child: Text('Sign out'))),
                   ]),
                 ),
               ),
@@ -303,6 +332,7 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
           final cur = this.data!;
           timer.sound = cur.restSound;
           timer.vibrate = cur.restVibrate;
+          timer.alerts = cur.rawDoc['fcmTokenUpdatedAt'] != 0; // 0 = switched off on purpose in Settings
           return Column(children: [
             ValueListenableBuilder<bool>(valueListenable: fullPage, builder: (c, full, _) => full ? SizedBox(height: MediaQuery.of(c).padding.top) : _topBar(c, cur)),
             if (cur.isGuest)

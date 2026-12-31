@@ -24,7 +24,7 @@ class NextWorkoutWidget : AppWidgetProvider() {
 
         fun save(context: Context, title: String, sub: String) {
             try {
-                context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("t", title).putString("s", sub).apply()
+                context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("t", title).putString("s", sub).putString("d", StepStore.dayStr(System.currentTimeMillis())).apply()
                 val mgr = AppWidgetManager.getInstance(context)
                 val ids = mgr.getAppWidgetIds(ComponentName(context, NextWorkoutWidget::class.java))
                 for (id in ids) {
@@ -40,8 +40,10 @@ class NextWorkoutWidget : AppWidgetProvider() {
         private fun build(context: Context): RemoteViews {
             val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val v = RemoteViews(context.packageName, R.layout.next_workout_widget)
-            v.setTextViewText(R.id.nw_title, p.getString("t", null) ?: "Open SaviorFit")
-            v.setTextViewText(R.id.nw_sub, p.getString("s", null) ?: "Tap to pick a workout")
+            // the pick is only right on the day it was made
+            val fresh = p.getString("d", null) == StepStore.dayStr(System.currentTimeMillis())
+            v.setTextViewText(R.id.nw_title, (if (fresh) p.getString("t", null) else null) ?: "Open SaviorFit")
+            v.setTextViewText(R.id.nw_sub, (if (fresh) p.getString("s", null) else null) ?: "Tap to see today's workout")
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             val start = Intent(context, MainActivity::class.java).apply {
                 putExtra("nw_start", true)

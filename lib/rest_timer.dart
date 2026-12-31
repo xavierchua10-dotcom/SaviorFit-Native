@@ -13,6 +13,7 @@ class RestTimer extends ChangeNotifier {
   int total = 0;
   bool sound = true;
   bool vibrate = true;
+  bool alerts = true; // false when Notifications is switched off in Settings
   Timer? _t;
   Timer? _doneT;
   DateTime? _finishedAt;
@@ -63,7 +64,15 @@ class RestTimer extends ChangeNotifier {
   // The phone's own alarm first; the server ping only if the phone can't do it.
   Future<void> _alert() async {
     final at = endsAtMs;
-    final ok = await LocalNotif.scheduleRest(at, ex: Push.ex, setNo: Push.setNo);
+    if (!alerts) {
+      _localOk = false;
+      return;
+    }
+    final ok = await LocalNotif.scheduleRest(at, ex: Push.ex, setNo: Push.setNo, sound: sound, vibrate: vibrate);
+    if (_endsAt == null && ok) {
+      LocalNotif.cancelRest(); // stopped while the alert was being set
+      return;
+    }
     _localOk = ok;
     if (!ok && _endsAt != null && endsAtMs == at) Push.scheduleRest(at);
   }

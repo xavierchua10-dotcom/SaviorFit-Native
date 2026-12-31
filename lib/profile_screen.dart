@@ -404,7 +404,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         if (data.isGuest)
           SettingsRow(label: 'Guest mode', sub: 'Sign up free to sync and keep your workouts', trailing: SrAction('Sign up', onTap: _linkGuest))
         else
-          SettingsRow(label: data.email.isEmpty ? 'Signed in' : data.email, sub: 'Synced to your account', trailing: SrAction('Log out', onTap: () => FirebaseAuth.instance.signOut())),
+          SettingsRow(label: data.email.isEmpty ? 'Signed in' : data.email, sub: 'Synced to your account', trailing: SrAction('Log out', onTap: Push.logOut)),
         if (!data.isGuest)
           SettingsRow(
             label: 'Profile icon',
@@ -415,7 +415,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               SrAction('Change', onTap: () => pickAvatar(context, data, widget.uid, widget.onData)),
             ]),
           ),
-        if (data.isGuest) SettingsRow(label: 'Leave guest mode', sub: 'Log out of this guest session', trailing: SrAction('Log out', onTap: () => FirebaseAuth.instance.signOut())),
+        if (data.isGuest) SettingsRow(label: 'Leave guest mode', sub: 'Log out of this guest session', trailing: SrAction('Log out', onTap: () => confirmLogOut(context, onSignUp: _linkGuest))),
         if (!data.isGuest && (FirebaseAuth.instance.currentUser?.providerData.any((p) => p.providerId == 'password') ?? false))
           SettingsRow(label: 'Change password', sub: 'Needs your current password', trailing: SrAction('Change', onTap: _changePassword)),
       ]), ];
@@ -494,7 +494,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           sub: data.isGuest ? 'Create an account to turn this on' : 'A ping when your rest timer ends, even with the app closed',
           trailing: Seg(options: ['ON', 'OFF'], selected: (data.rawDoc['fcmToken'] is String && '${data.rawDoc['fcmToken']}'.isNotEmpty) ? 0 : 1, onChanged: (i) => _togglePush(i == 0)),
         ),
-        SettingsRow(label: 'Workout reminder', sub: 'Only on days you usually train. Skipped if you already worked out.', trailing: Seg(options: ['ON', 'OFF'], selected: _on('workoutReminder', def: true) ? 0 : 1, onChanged: (i) async {
+        SettingsRow(label: 'Workout reminder', sub: 'On days you usually train (every other day until we know them). Skipped if you already worked out.', trailing: Seg(options: ['ON', 'OFF'], selected: _on('workoutReminder', def: true) ? 0 : 1, onChanged: (i) async {
           if (i == 0) await LocalNotif.ask();
           await _save('workoutReminder', i == 0, data.copyWith(settingsPatch: {'workoutReminder': i == 0}));
         })),

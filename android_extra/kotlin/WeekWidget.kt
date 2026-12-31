@@ -22,9 +22,16 @@ class WeekWidget : AppWidgetProvider() {
     companion object {
         private const val PREFS = "wk_prefs"
 
+        /** The date of this week's Monday. */
+        private fun monday(): String {
+            val c = java.util.Calendar.getInstance()
+            c.add(java.util.Calendar.DAY_OF_YEAR, -((c.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7))
+            return StepStore.dayStr(c.timeInMillis)
+        }
+
         fun save(context: Context, count: Int, goal: Int) {
             try {
-                context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt("c", count).putInt("g", goal).apply()
+                context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt("c", count).putInt("g", goal).putString("w", monday()).apply()
                 val mgr = AppWidgetManager.getInstance(context)
                 for (id in mgr.getAppWidgetIds(ComponentName(context, WeekWidget::class.java))) {
                     try {
@@ -38,7 +45,8 @@ class WeekWidget : AppWidgetProvider() {
 
         private fun build(context: Context): RemoteViews {
             val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            val c = p.getInt("c", 0)
+            // a count saved in an earlier week is not this week's count
+            val c = if (p.getString("w", null) == monday()) p.getInt("c", 0) else 0
             val g = p.getInt("g", 0)
             val v = RemoteViews(context.packageName, R.layout.week_widget)
             if (g > 0) {

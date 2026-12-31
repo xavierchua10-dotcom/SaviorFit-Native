@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 
 import 'ai.dart';
@@ -45,13 +48,38 @@ class Push {
       final cur = doc['fcmToken'];
       final at = doc['fcmTokenUpdatedAt'];
       on = cur is String && cur.isNotEmpty;
-      if (!on) return;
-      if (at is num && DateTime.now().millisecondsSinceEpoch - at < 6 * 3600 * 1000) return;
+      // no address but a real date = it was on, and logging out cleared it: turn it back on for this account
+      final again = !on && at is num && at > 0;
+      if (!on && !again) return;
+      if (on && at is num && DateTime.now().millisecondsSinceEpoch - at < 6 * 3600 * 1000) return;
       final t = await FirebaseMessaging.instance.getToken();
       if (t != null && t != cur) {
         await _ref(uid).set({'fcmToken': t, 'fcmTokenUpdatedAt': DateTime.now().millisecondsSinceEpoch}, SetOptions(merge: true));
+        on = true;
       }
     } catch (_) {}
+  }
+
+  /// Logs out, and first takes this phone off the account so its notifications stop coming here.
+  static Future<void> logOut() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid != null && on) {
+      try {
+        await _forget(uid).timeout(const Duration(seconds: 5));
+      } catch (_) {
+        // no internet: make the address itself stop working instead (the server then clears it)
+        unawaited(FirebaseMessaging.instance.deleteToken().catchError((_) {}));
+      }
+    }
+    on = false;
+    await FirebaseAuth.instance.signOut();
+  }
+
+  static Future<void> _forget(String uid) async {
+    final mine = await FirebaseMessaging.instance.getToken();
+    final snap = await _ref(uid).get(const GetOptions(source: Source.server));
+    // only this phone's address: another phone or browser on the account keeps its own
+    if (mine != null && snap.data()?['fcmToken'] == mine) await _ref(uid).update({'fcmToken': null});
   }
 
   // ---- "rest is over" ping, asked from the server so it works with the app closed ----

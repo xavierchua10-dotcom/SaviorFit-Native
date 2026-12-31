@@ -44,6 +44,18 @@ Future<void> ensureUserDoc(User u) async {
   } catch (_) {}
 }
 
+/// The phone's own Google account chooser. Null = they closed it.
+Future<AuthCredential?> googleCredential() async {
+  final g = GoogleSignIn(scopes: ['email'], serverClientId: '978680753798-do7gibjom81ie9qf87a63e6f7tm17pbb.apps.googleusercontent.com');
+  try {
+    await g.signOut();
+  } catch (_) {}
+  final acc = await g.signIn();
+  if (acc == null) return null;
+  final au = await acc.authentication;
+  return GoogleAuthProvider.credential(idToken: au.idToken, accessToken: au.accessToken);
+}
+
 String authMsg(Object e) {
   if (e is FirebaseAuthException) {
     switch (e.code) {
@@ -145,14 +157,8 @@ class _LoginScreenState extends State<LoginScreen> {
 
   // The phone's own account chooser (no browser page).
   Future<void> _google() => _run(() async {
-        final g = GoogleSignIn(scopes: ['email'], serverClientId: '978680753798-do7gibjom81ie9qf87a63e6f7tm17pbb.apps.googleusercontent.com');
-        try {
-          await g.signOut();
-        } catch (_) {}
-        final acc = await g.signIn();
-        if (acc == null) return; // they closed the chooser
-        final au = await acc.authentication;
-        final gc = GoogleAuthProvider.credential(idToken: au.idToken, accessToken: au.accessToken);
+        final gc = await googleCredential();
+        if (gc == null) return; // they closed the chooser
         final a = FirebaseAuth.instance;
         final cur = a.currentUser;
         UserCredential cred;

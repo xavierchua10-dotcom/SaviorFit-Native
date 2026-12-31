@@ -51,23 +51,24 @@ class LocalNotif {
     }
   }
 
-  static final _details = NotificationDetails(
+  // Android fixes sound and vibration per channel, so each choice in Settings has its own channel.
+  static NotificationDetails _restDetails(bool sound, bool vibrate) => NotificationDetails(
     android: AndroidNotificationDetails(
-      'rest_over_bell',
-      'Rest timer',
+      sound && vibrate ? 'rest_over_bell' : (sound ? 'rest_over_sound' : (vibrate ? 'rest_over_vibrate' : 'rest_over_quiet')),
+      sound && vibrate ? 'Rest timer' : (sound ? 'Rest timer (sound only)' : (vibrate ? 'Rest timer (vibrate only)' : 'Rest timer (quiet)')),
       channelDescription: 'Tells you when your rest is over',
-      sound: RawResourceAndroidNotificationSound('bell'),
+      sound: sound ? RawResourceAndroidNotificationSound('bell') : null,
       importance: Importance.high,
       priority: Priority.high,
       category: AndroidNotificationCategory.alarm,
-      playSound: true,
-      enableVibration: true,
+      playSound: sound,
+      enableVibration: vibrate,
       visibility: NotificationVisibility.public,
     ),
   );
 
   /// True if the phone will show the alert itself (then the server ping is not needed).
-  static Future<bool> scheduleRest(int endsAtMs, {String? ex, int setNo = 0}) async {
+  static Future<bool> scheduleRest(int endsAtMs, {String? ex, int setNo = 0, bool sound = true, bool vibrate = true}) async {
     if (!await enabled()) {
       // Android 13+: the permission box may never have been answered; ask once per app start.
       if (_askedNow || !_ready) return false;
@@ -82,7 +83,7 @@ class LocalNotif {
           'Rest over',
           body,
           when,
-          _details,
+          _restDetails(sound, vibrate),
           androidScheduleMode: mode,
           uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
         );

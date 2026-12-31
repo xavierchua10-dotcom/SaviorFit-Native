@@ -7,9 +7,12 @@ class WidgetSync {
   static const _ch = MethodChannel('saviorfit/widget');
   static String _last = '';
 
+  // part of the 'already sent' check, so the widgets get a fresh date every day
+  static String _today() => DateTime.now().toString().substring(0, 10);
+
   static Future<void> push(String title, String sub) async {
     if (!Platform.isAndroid) return;
-    final k = '$title|$sub';
+    final k = '$title|$sub|${_today()}';
     if (k == _last) return;
     _last = k;
     try {
@@ -22,7 +25,7 @@ class WidgetSync {
   /// Workouts done this week (and the weekly goal, 0 if none) for the "This week" widget.
   static Future<void> pushWeek(int count, int goal) async {
     if (!Platform.isAndroid) return;
-    final k = '$count|$goal';
+    final k = '$count|$goal|${_today()}';
     if (k == _lastWeek) return;
     _lastWeek = k;
     try {

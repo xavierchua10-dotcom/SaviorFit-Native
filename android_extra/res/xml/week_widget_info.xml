@@ -4,7 +4,7 @@
     android:minHeight="110dp"
     android:targetCellWidth="2"
     android:targetCellHeight="2"
-    android:updatePeriodMillis="0"
+    android:updatePeriodMillis="3600000"
     android:initialLayout="@layout/week_widget"
     android:previewLayout="@layout/week_widget"
     android:resizeMode="horizontal|vertical"

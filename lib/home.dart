@@ -152,7 +152,6 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _widgetStart();
-      _widgetCoach();
     });
   }
 
@@ -167,15 +166,8 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _widgetStart();
-      _widgetCoach();
       StepsCtl.I.refresh();
     }
-  }
-
-  // The "Tell Coach" widget opens the app here and starts listening.
-  Future<void> _widgetCoach() async {
-    if (!await WidgetSync.consumeCoach() || !mounted) return;
-    widget.onTell(true);
   }
 
   // The widget's Start button opens the app here and starts the top pick.
@@ -305,7 +297,7 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
       if (s.when == null) continue;
       days.add(_day(s.when!));
       if (!s.when!.isBefore(ws)) week++;
-      if (now.difference(s.when!).inDays < 7 && s.exercises.any((e) => e.sets.any((x) => x.isPR))) prs++;
+      if (now.difference(s.when!).inDays < 7) prs += s.exercises.fold(0, (a, e) => a + e.sets.where((x) => x.isPR).length);
     }
     var d = _day(now);
     if (!days.contains(d)) d = d.subtract(Duration(days: 1));

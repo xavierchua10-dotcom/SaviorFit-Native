@@ -73,7 +73,8 @@ class Reminder {
     final at = minutes(d);
     final days = _days(d);
     bool today(DateTime? t) => t != null && t.year == now.year && t.month == now.month && t.day == now.day;
-    final trainedToday = d.active != null || d.done.any((s) => today(s.started ?? s.when));
+    // an open workout only counts once it has an exercise in it
+    final trainedToday = (d.active?.exercises.isNotEmpty ?? false) || d.done.any((s) => today(s.started ?? s.when));
     final usualTime = days.isNotEmpty && d.rawSettings['workoutReminderAt'] is! num;
     final plan = <(DateTime, String, String)>[];
     for (var i = 0; i < 14; i++) {

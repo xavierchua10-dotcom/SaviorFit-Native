@@ -25,11 +25,22 @@ class Brief {
   static const _max = 300;
 
   static String get _key => 'brief_v1_$uid';
+
+  /// Points the Brief at this account. A different account never sees the last one's entries.
+  static void use(String id) {
+    if (uid == id) return;
+    uid = id;
+    _cache = null;
+  }
+
   static Duration get window => pro ? Duration(days: 7) : Duration(hours: 24);
 
   static Future<List<BriefEntry>> load() async {
     if (_cache != null) return _purge(_cache!);
+    final who = uid;
     final p = await SharedPreferences.getInstance();
+    if (who != uid) return load(); // the account changed while waiting
+    if (_cache != null) return _purge(_cache!);
     final raw = p.getString(_key);
     final out = <BriefEntry>[];
     if (raw != null) {
@@ -51,8 +62,10 @@ class Brief {
   }
 
   static Future<void> _save() async {
+    final key = _key;
+    final body = jsonEncode([for (final e in _cache ?? <BriefEntry>[]) e.toJson()]);
     final p = await SharedPreferences.getInstance();
-    await p.setString(_key, jsonEncode([for (final e in _cache ?? <BriefEntry>[]) e.toJson()]));
+    await p.setString(key, body);
   }
 
   /// Fire and forget. Never throws.

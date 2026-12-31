@@ -97,7 +97,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
           final ld = Eff.load(e.name, st.kg);
           final v = hold ? st.reps.toDouble() : _e1rm(ld, st.reps);
           if (v > best) best = v;
-          if (!hold && ld > top) top = ld;
+          if (hold ? v > top : ld > top) top = hold ? v : ld; // a hold's top set is its longest one, in seconds
         }
         out.add(_Pt(s.when!, best, top, '${s.when!.day}/${s.when!.month}'));
       }
@@ -325,13 +325,13 @@ class _ProgressScreenState extends State<ProgressScreen> {
       )),
       SizedBox(height: 12),
       Row(children: [
-        block('EST. BEST 1RM', Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+        block(hold ? 'BEST HOLD' : 'EST. BEST 1RM', Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
           Text(d(bestE), style: TextStyle(fontFamily: 'Oswald', fontSize: 26, fontWeight: FontWeight.w700, color: gold, height: 1)),
           Padding(padding: EdgeInsets.only(left: 4, bottom: 2), child: Text(unit, style: TextStyle(fontSize: 11, color: faint))),
           if (last != null && prev != null) delta(last.e1rm, prev.e1rm),
         ])),
         SizedBox(width: 10),
-        block('LATEST TOP SET', Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+        block(hold ? 'LATEST BEST HOLD' : 'LATEST TOP SET', Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
           Text(last == null ? '-' : d(last.top), style: TextStyle(fontFamily: 'Oswald', fontSize: 26, fontWeight: FontWeight.w700, height: 1)),
           Padding(padding: EdgeInsets.only(left: 4, bottom: 2), child: Text(unit, style: TextStyle(fontSize: 11, color: faint))),
           if (last != null && prev != null) delta(last.top, prev.top),
@@ -340,7 +340,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
       SizedBox(height: 14),
       if (all.length >= 2) _rangeRow(),
       Row(children: [
-        Expanded(child: Text(page == 0 ? 'Est. 1RM trend' : 'Weight & 1RM bars', style: TextStyle(fontSize: 12, color: dim, fontWeight: FontWeight.w600))),
+        Expanded(child: Text(page == 0 ? (hold ? 'Hold time trend' : 'Est. 1RM trend') : 'Weight & 1RM bars', style: TextStyle(fontSize: 12, color: dim, fontWeight: FontWeight.w600))),
         if (last != null)
           PressFx(child: GestureDetector(
             onTap: () {
@@ -355,7 +355,9 @@ class _ProgressScreenState extends State<ProgressScreen> {
                 return;
               }
               final dtxt = prev == null ? '' : ' (${last.e1rm >= prev.e1rm ? '+' : '-'}${d((last.e1rm - prev.e1rm).abs())} $unit vs last time)';
-              Share.share('My $name progress: top set ${d(last.top)} $unit, est. 1RM ${d(bestE)} $unit$dtxt. Tracked with SaviorFit Logger.');
+              Share.share(hold
+                  ? 'My $name progress: latest hold ${d(last.top)} s, best ${d(bestE)} s$dtxt. Tracked with SaviorFit Logger.'
+                  : 'My $name progress: top set ${d(last.top)} $unit, est. 1RM ${d(bestE)} $unit$dtxt. Tracked with SaviorFit Logger.');
             },
             child: Container(
               margin: EdgeInsets.only(right: 8),
@@ -541,7 +543,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
       }
       rows.add((p: p, chip: chip));
     }
-    var shown = rows.reversed.take(8).toList();
+    var shown = rows.reversed.toList();
     final total = shown.length;
     if (can && !open) shown = shown.take(1).toList();
     return [

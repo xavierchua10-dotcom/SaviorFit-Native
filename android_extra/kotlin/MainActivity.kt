@@ -82,6 +82,11 @@ class MainActivity : FlutterActivity() {
                         StepStore.scheduleMidnight(applicationContext)
                         result.success(true)
                     }
+                    "cancel" -> {
+                        StepStore.turnedOff(applicationContext)
+                        StepsWidget.refresh(applicationContext)
+                        result.success(true)
+                    }
                     else -> result.notImplemented()
                 }
             } catch (_: Throwable) {

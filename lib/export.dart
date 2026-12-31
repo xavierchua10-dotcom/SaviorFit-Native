@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:share_plus/share_plus.dart';
 
+import 'ex_lib.dart';
 import 'models.dart';
 
 String _cell(dynamic v, {bool text = false}) {
@@ -34,14 +35,15 @@ Future<bool> exportCsv(UserData data) async {
         }
         continue;
       }
+      final hold = Eff.isHold(e.name); // planks and other holds: the number is seconds, not reps
       for (int i = 0; i < e.warmups.length; i++) {
         final x = e.warmups[i];
-        rows.add(line([...base('W${i + 1}', 'Warm-up'), (x.kg * data.factor * 100).round() / 100, x.reps, '', '', '', '', x.note ?? '']));
+        rows.add(line([...base('W${i + 1}', 'Warm-up'), (x.kg * data.factor * 100).round() / 100, hold ? '' : x.reps, hold ? x.reps : '', '', '', '', x.note ?? '']));
         n++;
       }
       for (int i = 0; i < e.sets.length; i++) {
         final x = e.sets[i];
-        rows.add(line([...base(i + 1, 'Working'), (x.kg * data.factor * 100).round() / 100, x.reps, '', '', '', x.isPR ? 'Yes' : '', x.note ?? '']));
+        rows.add(line([...base(i + 1, 'Working'), (x.kg * data.factor * 100).round() / 100, hold ? '' : x.reps, hold ? x.reps : '', '', '', x.isPR ? 'Yes' : '', x.note ?? '']));
         n++;
       }
     }

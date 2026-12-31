@@ -14,6 +14,8 @@ import 'models.dart';
 import 'repo.dart';
 import 'safety.dart';
 import 'templates_screen.dart';
+import 'login_screen.dart';
+import 'push.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -477,6 +479,26 @@ Future<void> eraseAllData(BuildContext context, String uid, VoidCallback onReloa
   }
 }
 
+/// Log out. A guest's workouts cannot be opened again after this, so a guest is always asked first.
+Future<void> confirmLogOut(BuildContext context, {VoidCallback? onSignUp}) async {
+  if (!(FirebaseAuth.instance.currentUser?.isAnonymous ?? false)) return Push.logOut();
+  final pick = await showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      backgroundColor: panel,
+      title: Text('Lose your guest workouts?'),
+      content: Text('Guest workouts have no account to come back to. If you log out, they are gone for good. Sign up free to keep them.', style: TextStyle(fontSize: 13, color: dim, height: 1.4)),
+      actions: [
+        PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Cancel'))),
+        PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, 'out'), child: Text('Log out and lose them', style: TextStyle(color: Color(0xFFE5686B))))),
+        if (onSignUp != null) PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, 'signup'), child: Text('Sign up'))),
+      ],
+    ),
+  );
+  if (pick == 'signup') onSignUp?.call();
+  if (pick == 'out') await Push.logOut();
+}
+
 Future<void> deleteAccountFlow(BuildContext context, String uid) async {
   final user = FirebaseAuth.instance.currentUser;
   if (user == null) return;
@@ -509,13 +531,18 @@ Future<void> deleteAccountFlow(BuildContext context, String uid) async {
   try {
     if (hasPw && user.email != null) {
       await user.reauthenticateWithCredential(EmailAuthProvider.credential(email: user.email!, password: pw.text));
+    } else if (user.providerData.any((p) => p.providerId == 'google.com')) {
+      // Firebase only deletes a login that was just checked, so check it BEFORE anything is erased.
+      final gc = await googleCredential();
+      if (gc == null) return; // closed the Google box: nothing is deleted
+      await user.reauthenticateWithCredential(gc);
     }
     await Repo(uid).deleteAllData();
     await GymStore.wipe();
     await user.delete();
     await FirebaseAuth.instance.signOut();
   } on FirebaseAuthException catch (e) {
-    _snack(context, e.code == 'requires-recent-login' ? 'Sign out and back in, then try deleting again.' : (e.code == 'wrong-password' || e.code == 'invalid-credential' ? 'That password is not right.' : 'Could not delete the account. Try again.'));
+    _snack(context, e.code == 'requires-recent-login' ? 'Sign out and back in, then try deleting again.' : (e.code == 'user-mismatch' ? 'That is a different Google account. Nothing was deleted.' : e.code == 'wrong-password' || e.code == 'invalid-credential' ? 'That password is not right.' : 'Could not delete the account. Try again.'));
   } catch (_) {
     _snack(context, 'Could not delete the account. Check your internet and try again.');
   }

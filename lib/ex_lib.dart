@@ -107,6 +107,24 @@ class ExerciseSearchScreen extends StatefulWidget {
   State<ExerciseSearchScreen> createState() => _ExerciseSearchState();
 }
 
+/// Short forms, plurals and common typos people type. Same list as the web app.
+const _searchAliases = {
+  'dumbell': 'dumbbell', 'dumbells': 'dumbbell', 'dumbbells': 'dumbbell', 'barbel': 'barbell', 'barbels': 'barbell', 'barbells': 'barbell',
+  'ohp': 'shoulder', 'rdl': 'romanian', 'db': 'dumbbell', 'bb': 'barbell', 'dl': 'deadlift', 'sldl': 'stiff-leg', 'sdl': 'sumo', 'bss': 'bulgarian', 'cgbp': 'close',
+  'flys': 'fly', 'flyes': 'fly', 'pushups': 'push-ups', 'pullups': 'pull-ups', 'ezbar': 'ez-bar',
+  'curls': 'curl', 'presses': 'press', 'rows': 'row', 'raises': 'raise', 'extensions': 'extension', 'lunges': 'lunge', 'squats': 'squat',
+  'shrugs': 'shrug', 'kickbacks': 'kickback', 'pushdowns': 'pushdown', 'thrusts': 'thrust', 'twists': 'twist',
+};
+
+/// True when every word typed is somewhere in [hay], in any order.
+bool searchHit(String query, String hay) {
+  final h = hay.toLowerCase();
+  for (final w in query.trim().toLowerCase().split(RegExp(r'\s+'))) {
+    if (w.isNotEmpty && !h.contains(w) && !h.contains(_searchAliases[w] ?? w)) return false;
+  }
+  return true;
+}
+
 class _ExerciseSearchState extends State<ExerciseSearchScreen> {
   final ctl = TextEditingController();
   String q = '';
@@ -140,7 +158,6 @@ class _ExerciseSearchState extends State<ExerciseSearchScreen> {
   bool _isCal(LibEx e) => e.equipment == 'Bodyweight';
 
   List<LibEx> _strength() {
-    final ql = q.trim().toLowerCase();
     final pm = _pillMuscles();
     final showStrength = fTypes.isEmpty || fTypes.contains('strength') || fTypes.contains('calisthenics');
     if (!showStrength) return [];
@@ -150,7 +167,7 @@ class _ExerciseSearchState extends State<ExerciseSearchScreen> {
       if (fMuscles.isNotEmpty && !fMuscles.contains(e.muscle)) return false;
       if (fEquip.isNotEmpty && !fEquip.contains(e.equipment)) return false;
       if (calOnly && !_isCal(e)) return false;
-      if (ql.isNotEmpty && !(e.name.toLowerCase().contains(ql) || e.muscle.toLowerCase().contains(ql) || e.equipment.toLowerCase().contains(ql))) return false;
+      if (!searchHit(q, '${e.name} ${e.muscle} ${e.equipment}')) return false;
       return true;
     }).toList();
   }
@@ -158,10 +175,9 @@ class _ExerciseSearchState extends State<ExerciseSearchScreen> {
   List<LibEx> _cardio() {
     if (pill.isNotEmpty || fMuscles.isNotEmpty) return [];
     if (fTypes.isNotEmpty && !fTypes.contains('cardio')) return [];
-    final ql = q.trim().toLowerCase();
     return [
       for (final c in cardioLibrary)
-        if ((fEquip.isEmpty || fEquip.contains(c.equipment)) && (ql.isEmpty || c.name.toLowerCase().contains(ql) || 'cardio'.contains(ql) || c.equipment.toLowerCase().contains(ql)))
+        if ((fEquip.isEmpty || fEquip.contains(c.equipment)) && searchHit(q, '${c.name} cardio ${c.equipment}'))
           LibEx(c.name, 'Cardio', c.equipment, cardio: true)
     ];
   }

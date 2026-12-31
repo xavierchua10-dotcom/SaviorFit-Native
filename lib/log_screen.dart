@@ -478,6 +478,7 @@ class LogScreenState extends State<LogScreen> {
       ),
     );
     if (ok != true) return;
+    widget.timer.stop();
     // Finish instantly (like the web app): show the summary now, save in the background.
     final kept = s.exercises.where((e) => e.sets.isNotEmpty || e.cardioCount > 0).toList();
     if (kept.isEmpty) {
@@ -708,7 +709,7 @@ class LogScreenState extends State<LogScreen> {
         onOpenTemplates: openTemplates,
       ));
     } else {
-      final started = s.started ?? DateTime.now();
+      final started = s.started ?? s.when ?? DateTime.now(); // an open workout keeps its start time in 'when'
       final hasEx = s.exercises.isNotEmpty;
       final canFin = hasEx && !busy;
       children.addAll([
@@ -799,7 +800,8 @@ class LogScreenState extends State<LogScreen> {
             if (ok) Brief.log('Moved set ${data.w(set.kg)} \u00d7 ${set.reps} on "${ex.name}" between warm-up and working');
             return ok;
           },
-          prefill: data.rawSettings['prefillSets'] == false ? null : data.lastSetFor(ex.name),
+          // Pro: set 1 starts at your last best, like the web app. Later sets repeat the one you just logged.
+          prefill: data.rawSettings['prefillSets'] == false ? null : (data.isPro && ex.sets.isEmpty ? data.lastBestFor(ex.name) : null) ?? data.lastSetFor(ex.name),
           prevSets: data.prevSetsFor(ex.name),
           lastBest: data.lastBestFor(ex.name),
           here: data.isFromHere(ex.name),

@@ -182,7 +182,7 @@ class _BodyViewState extends State<BodyView> with SingleTickerProviderStateMixin
         final neg = d1 < 0 || d2 < 0 || d3 < 0, pos = d1 > 0 || d2 > 0 || d3 > 0;
         if (!(neg && pos)) {
           final name = BodyMesh.zoneNames[m.tzone[t]];
-          if (mgCaps.containsKey(name)) hit = name;
+          if (_shown.contains(name)) hit = name;
           break;
         }
       }
@@ -190,6 +190,8 @@ class _BodyViewState extends State<BodyView> with SingleTickerProviderStateMixin
     v.sel = (hit != null && v.sel != hit) ? hit : null;
     _wake();
   }
+
+  Set<String> _shown = {}; // muscles that are tracked
 
   void _bannerSheet(Map<String, MgStat> stats) {
     final list = stats.values.toList();
@@ -222,7 +224,10 @@ class _BodyViewState extends State<BodyView> with SingleTickerProviderStateMixin
 
   @override
   Widget build(BuildContext context) {
-    final stats = weeklyMuscleVolume(widget.data);
+    // muscles switched off in Custom mode are left out everywhere, like the web app
+    final stats = {for (final e in weeklyMuscleVolume(widget.data).entries) if (e.value.on) e.key: e.value};
+    _shown = stats.keys.toSet();
+    if (!_shown.contains(_v.sel)) _v.sel = null;
     final height = math.min(MediaQuery.of(context).size.height * .62, 560.0);
     final hasFooter = widget.footer != null;
     // the colour key and cardio strip must not cover the feet
