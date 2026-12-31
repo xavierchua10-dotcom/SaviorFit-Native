@@ -594,7 +594,8 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
     for (final e in s.exercises) {
       if (!e.cardio && e.name.toLowerCase() == low) ex = e;
     }
-    if (ex == null) {
+    // A real library name that is not in today's workout is its own exercise, not a look-alike.
+    if (ex == null && !ExLib.all.any((x) => !x.cardio && x.name.toLowerCase() == low)) {
       for (final e in s.exercises) {
         if (!e.cardio && e.name.isNotEmpty && (e.name.toLowerCase().contains(low) || low.contains(e.name.toLowerCase()))) {
           ex = e;

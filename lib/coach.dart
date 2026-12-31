@@ -444,7 +444,18 @@ void coachSwap(UserData d, CoachPlan plan, int idx, CoachOpts o) {
   final ache = o.ache;
   final avoid = _aches.containsKey(ache) ? _aches[ache]!.$2 : null;
   final used = plan.items.map((e) => _pattern(e.name)).toSet();
-  final cands = ExLib.all.where((e) => keys.contains(e.muscle) && !used.contains(_pattern(e.name)) && (avoid == null || !avoid.hasMatch(e.name))).toList();
+  final lvl = coachLevel(d);
+  final easy = lvl == 'beginner' || plan.focus == 'general' || plan.focus == 'endurance';
+  final avoided = [for (final a in (d.rawSettings['coachAvoid'] is List ? d.rawSettings['coachAvoid'] as List : const [])) '$a'.toLowerCase()];
+  bool ok(LibEx e) =>
+      keys.contains(e.muscle) &&
+      !used.contains(_pattern(e.name)) &&
+      (avoid == null || !avoid.hasMatch(e.name)) &&
+      !avoided.contains(e.name.toLowerCase()) &&
+      !RegExp('carry', caseSensitive: false).hasMatch(e.name) &&
+      !(easy && _easySkip.hasMatch(e.name)) &&
+      (plan.focus != 'calisthenics' || (e.equipment == 'Bodyweight' && (lvl == 'advanced' || !_caliAdv.hasMatch(e.name))));
+  final cands = ExLib.all.where(ok).toList();
   if (cands.isEmpty) return;
   final c = cands[math.Random().nextInt(math.min(cands.length, 6))];
   final t = _focusAdjust(d, coachTarget(d, c.name, plan.energy), plan.focus, plan.energy, idx, c.name);

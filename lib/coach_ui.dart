@@ -694,7 +694,11 @@ class _CoachModeState extends State<CoachModeScreen> {
           _primary('FINISH WORKOUT', _finish),
           _ghost('Add another exercise', () async {
             final pick = await pickExercise(context);
-            if (pick == null || pick.cardio) return;
+            if (pick == null) return;
+            if (pick.cardio) {
+              if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Add cardio from the Log screen.')));
+              return;
+            }
             final t = coachTarget(data, pick.name, 'normal');
             final co = {'sets': 3, 'reps': t['reps'], 'kg': t['kg'], 'hold': t['hold'] == true, 'bw': t['bw'] == true, 'isNew': t['isNew'] == true, 'tag': t['tag'] ?? '', 'here': t['here'] == true, 'light': false, 'lastTxt': t['lastTxt'] ?? '', 'lastReps': t['lastReps'] ?? 0};
             final ok2 = await _run(() => repo.addCoachExercise(ss.id, pick.name, pick.muscle, co));

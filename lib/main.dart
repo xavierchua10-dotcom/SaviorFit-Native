@@ -8,6 +8,7 @@ import 'ex_lib.dart';
 import 'ex_pic.dart';
 import 'fit_scale.dart';
 import 'local_notif.dart';
+import 'reminder.dart';
 import 'login_screen.dart';
 import 'templates_screen.dart';
 import 'season.dart';
@@ -74,7 +75,12 @@ class SaviorFitApp extends StatelessWidget {
                   return const Scaffold(body: Center(child: CircularProgressIndicator(color: gold)));
                 }
                 final user = snap.data;
-                return user == null ? LoginScreen() : HomeShell(user: user);
+                if (user == null) {
+                  Reminder.cancel();
+                  return LoginScreen();
+                }
+                // a different account gets a fresh screen, never the previous account's data
+                return HomeShell(key: ValueKey(user.uid), user: user);
               },
             ),
           );

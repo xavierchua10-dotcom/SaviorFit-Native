@@ -249,13 +249,7 @@ class _PricingState extends State<PricingScreen> {
       await launchUrl(Uri.parse('https://play.google.com/store/account/subscriptions?sku=$sku&package=com.saviorfitlogger.app'), mode: LaunchMode.externalApplication);
       return;
     }
-    try {
-      final res = await FirebaseFunctions.instance.httpsCallable('createPortalSession').call({'returnUrl': 'https://saviorfit.app'});
-      final url = res.data is Map ? (res.data as Map)['url'] : null;
-      if (url != null) await launchUrl(Uri.parse('$url'), mode: LaunchMode.externalApplication);
-    } catch (_) {
-      _snack('Could not open subscription management.');
-    }
+    _snack('This plan was not bought through Google Play, so it cannot be changed here.');
   }
 
   String _price(String sku, double fallback, String per) {

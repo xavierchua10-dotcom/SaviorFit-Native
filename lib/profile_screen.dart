@@ -1,3 +1,5 @@
+import 'local_notif.dart';
+import 'reminder.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
@@ -101,6 +103,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _onOff(String key, {bool def = true}) => Seg(options: ['ON', 'OFF'], selected: _on(key, def: def) ? 0 : 1, onChanged: (i) => _save(key, i == 0, data.copyWith(settingsPatch: {key: i == 0})));
+
+  Future<void> _pickReminder() async {
+    final auto = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        backgroundColor: panel,
+        title: Text('Reminder time'),
+        children: [
+          SimpleDialogOption(onPressed: () => Navigator.pop(ctx, true), child: Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('Auto (from your gym times)'))),
+          SimpleDialogOption(onPressed: () => Navigator.pop(ctx, false), child: Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('Pick a time'))),
+        ],
+      ),
+    );
+    if (auto == null || !mounted) return;
+    int? at;
+    if (!auto) {
+      final m = Reminder.minutes(data);
+      final t = await showTimePicker(context: context, initialTime: TimeOfDay(hour: m ~/ 60, minute: m % 60));
+      if (t == null || !mounted) return;
+      at = t.hour * 60 + t.minute;
+    }
+    await _save('workoutReminderAt', at, data.copyWith(settingsPatch: {'workoutReminderAt': at}));
+  }
 
   bool _dangerOpen = false;
   bool _pushBusy = false;
@@ -469,6 +494,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
           sub: data.isGuest ? 'Create an account to turn this on' : 'A ping when your rest timer ends, even with the app closed',
           trailing: Seg(options: ['ON', 'OFF'], selected: (data.rawDoc['fcmToken'] is String && '${data.rawDoc['fcmToken']}'.isNotEmpty) ? 0 : 1, onChanged: (i) => _togglePush(i == 0)),
         ),
+        SettingsRow(label: 'Workout reminder', sub: 'Only on days you usually train. Skipped if you already worked out.', trailing: Seg(options: ['ON', 'OFF'], selected: _on('workoutReminder', def: true) ? 0 : 1, onChanged: (i) async {
+          if (i == 0) await LocalNotif.ask();
+          await _save('workoutReminder', i == 0, data.copyWith(settingsPatch: {'workoutReminder': i == 0}));
+        })),
+        if (_on('workoutReminder', def: true))
+          SettingsRow(
+            label: 'Reminder time',
+            sub: data.rawSettings['workoutReminderAt'] is num ? 'Your own time' : (Reminder.hasHabit(data) ? 'Auto: 1 hour before your usual gym time' : 'Auto: 9:00 AM until the app learns your days'),
+            trailing: SrAction(Reminder.label(data), onTap: _pickReminder),
+          ),
         if (!data.isGuest) ...[
           SettingsRow(label: 'Weekly summary', sub: 'Sunday evening: your sessions, volume and PRs for the week', trailing: _onOff('notifWeekly')),
           SettingsRow(label: 'Plan & trial reminders', sub: 'A heads-up shortly before your trial or plan ends', trailing: _onOff('notifPlan')),

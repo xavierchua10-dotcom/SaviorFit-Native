@@ -133,6 +133,35 @@ class LocalNotif {
     } catch (_) {}
   }
 
+  static const int _planId = 7100; // 7100..7113: the next 14 days of workout reminders
+
+  static Future<void> cancelPlan() async {
+    if (!_ready) return;
+    for (var i = 0; i < 14; i++) {
+      try {
+        await _p.cancel(_planId + i);
+      } catch (_) {}
+    }
+  }
+
+  /// Puts one workout reminder on the phone for a future time.
+  static Future<void> schedulePlan(int slot, DateTime at, String title, String body) async {
+    if (!_ready || slot < 0 || slot >= 14) return;
+    try {
+      await _p.zonedSchedule(
+        _planId + slot,
+        title,
+        body,
+        tz.TZDateTime.fromMillisecondsSinceEpoch(tz.UTC, at.millisecondsSinceEpoch),
+        const NotificationDetails(
+          android: AndroidNotificationDetails('workout_reminder', 'Workout reminder', channelDescription: 'A nudge on the days you usually train'),
+        ),
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
+      );
+    } catch (_) {}
+  }
+
   /// Removes the waiting alert, and the one already in the shade.
   static Future<void> cancelRest() async {
     if (!_ready) return;
@@ -160,7 +189,7 @@ Future<void> askNotificationsOnce(BuildContext context, {required String uid, re
       builder: (ctx) => AlertDialog(
         backgroundColor: panel,
         title: Text('Turn on notifications?', style: TextStyle(fontFamily: 'Oswald', fontSize: 20, fontWeight: FontWeight.w600)),
-        content: Text('Get a ping the moment your rest timer ends, even with the app closed. You can change this any time in Settings.', style: TextStyle(color: dim, height: 1.4)),
+        content: Text('Get a ping when your rest timer ends, and a reminder on the days you usually train. You can change this any time in Settings.', style: TextStyle(color: dim, height: 1.4)),
         actions: [
           PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Not now', style: TextStyle(color: dim)))),
           PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Turn on', style: TextStyle(color: gold, fontWeight: FontWeight.w700)))),

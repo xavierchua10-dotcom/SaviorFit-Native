@@ -16,6 +16,7 @@ class RestTimer extends ChangeNotifier {
   Timer? _t;
   Timer? _doneT;
   DateTime? _finishedAt;
+  bool _localOk = false;
 
   /// True for a few seconds after a rest runs out (the top bar shows a green GO).
   bool get justDone => _finishedAt != null && DateTime.now().difference(_finishedAt!).inMilliseconds < 3000;
@@ -34,6 +35,7 @@ class RestTimer extends ChangeNotifier {
     _t?.cancel();
     _doneT?.cancel();
     _finishedAt = null;
+    _localOk = false;
     total = seconds;
     _endsAt = DateTime.now().add(Duration(seconds: seconds));
     _t = Timer.periodic(Duration(milliseconds: 250), (_) {
@@ -62,6 +64,7 @@ class RestTimer extends ChangeNotifier {
   Future<void> _alert() async {
     final at = endsAtMs;
     final ok = await LocalNotif.scheduleRest(at, ex: Push.ex, setNo: Push.setNo);
+    _localOk = ok;
     if (!ok && _endsAt != null && endsAtMs == at) Push.scheduleRest(at);
   }
 
@@ -92,7 +95,19 @@ class RestTimer extends ChangeNotifier {
   }
 
   void _ring() {
+    final late = DateTime.now().difference(_endsAt!).inSeconds;
+    final state = WidgetsBinding.instance.lifecycleState;
+    final front = state == null || state == AppLifecycleState.resumed;
+    if (!front && _localOk) {
+      // In the background the phone's own alert is the alert: do not remove it.
+      _t?.cancel();
+      _t = null;
+      _endsAt = null;
+      notifyListeners();
+      return;
+    }
     stop();
+    if (late > 10) return; // came back long after the rest ended: no late chime
     _finishedAt = DateTime.now();
     _doneT?.cancel();
     _doneT = Timer(Duration(milliseconds: 3100), notifyListeners);

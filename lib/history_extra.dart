@@ -327,6 +327,8 @@ class _SessionEditState extends State<SessionEditScreen> {
       ),
     );
     if (ok != true) return;
+    // Saved without changing anything: keep the set (and its PR badge) as it was.
+    if (st != null && kgC.text == _fmt(_kg(st['weightKg'])) && repsC.text == '${st['reps'] ?? ''}') return;
     final w = double.parse(kgC.text.trim().replaceAll(',', '.')) / d.factor;
     final r = int.parse(repsC.text.trim());
     _touch(() {
@@ -431,7 +433,9 @@ class _SessionEditState extends State<SessionEditScreen> {
                     TextField(
                       controller: name,
                       maxLength: 60,
-                      onChanged: (_) => dirty = true,
+                      onChanged: (_) {
+                        if (!dirty) setState(() => dirty = true);
+                      },
                       decoration: InputDecoration(hintText: 'Untitled session', counterText: '', filled: true, fillColor: panel, enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: line)), focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: gold))),
                     ),
                     SizedBox(height: 6),

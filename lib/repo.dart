@@ -457,36 +457,48 @@ class Repo {
     });
   }
 
-  /// Replaces one FINISHED workout with an edited copy (History > Edit session). Everything else is untouched.
-  Future<void> replaceSession(String sid, Map<String, dynamic> edited) {
+  /// Runs [change] on the list that holds workout [sid]: the main document, or an older archive chunk.
+  Future<void> _changeFinished(String sid, String nothing, void Function(List<dynamic> list, int idx) change) {
     return _txn<void>(_ref, (tx) async {
       final snap = await tx.get(_ref);
-      if (!snap.exists) throw SaveException('Account data not found. Nothing was saved.');
-      final raw = snap.data()?['sessions'];
+      if (!snap.exists) throw SaveException('Account data not found. $nothing');
+      final data = snap.data() ?? <String, dynamic>{};
+      bool isIt(dynamic x) => x is Map && '${x['id']}' == sid;
+      final raw = data['sessions'];
       final list = raw is List ? (_deep(raw) as List<dynamic>) : <dynamic>[];
-      final idx = list.indexWhere((x) => x is Map && '${x['id']}' == sid);
-      if (idx < 0) throw SaveException('That workout was not found. Pull down to refresh.');
-      final before = list.length;
-      list[idx] = edited;
-      if (list.length != before) throw SaveException('Safety stop: nothing was saved.');
-      tx.set(_ref, {'sessions': list, 'updatedAt': DateTime.now().millisecondsSinceEpoch}, SetOptions(merge: true));
+      final idx = list.indexWhere(isIt);
+      final now = DateTime.now().millisecondsSinceEpoch;
+      if (idx >= 0) {
+        change(list, idx);
+        tx.set(_ref, {'sessions': list, 'updatedAt': now}, SetOptions(merge: true));
+        return;
+      }
+      final ids = data['archiveIds'] is List ? [for (final e in data['archiveIds'] as List) '$e'] : <String>[];
+      for (final k in ids) {
+        final ref = _ref.collection('archive').doc(k);
+        final c = await tx.get(ref);
+        final cr = c.data()?['sessions'];
+        if (cr is! List) continue;
+        final cl = _deep(cr) as List<dynamic>;
+        final i = cl.indexWhere(isIt);
+        if (i < 0) continue;
+        change(cl, i);
+        tx.set(ref, {'sessions': cl, 'updatedAt': now}, SetOptions(merge: true));
+        tx.set(_ref, {'updatedAt': now}, SetOptions(merge: true));
+        return;
+      }
+      throw SaveException('That workout was not found. Pull down to refresh.');
     });
   }
 
+  /// Replaces one FINISHED workout with an edited copy (History > Edit session). Everything else is untouched.
+  Future<void> replaceSession(String sid, Map<String, dynamic> edited) => _changeFinished(sid, 'Nothing was saved.', (list, i) => list[i] = edited);
+
   /// Deletes ONE finished workout (History > Delete session, after the confirm). Never the active one.
-  Future<void> deleteSession(String sid) {
-    return _txn<void>(_ref, (tx) async {
-      final snap = await tx.get(_ref);
-      if (!snap.exists) throw SaveException('Account data not found. Nothing was deleted.');
-      final raw = snap.data()?['sessions'];
-      final list = raw is List ? (_deep(raw) as List<dynamic>) : <dynamic>[];
-      final idx = list.indexWhere((x) => x is Map && '${x['id']}' == sid);
-      if (idx < 0) throw SaveException('That workout was not found. Pull down to refresh.');
-      if ((list[idx] as Map)['status'] == 'active') throw SaveException('Finish or reset today\u2019s workout first.');
-      list.removeAt(idx);
-      tx.set(_ref, {'sessions': list, 'updatedAt': DateTime.now().millisecondsSinceEpoch}, SetOptions(merge: true));
-    });
-  }
+  Future<void> deleteSession(String sid) => _changeFinished(sid, 'Nothing was deleted.', (list, i) {
+        if ((list[i] as Map)['status'] == 'active') throw SaveException('Finish or reset today\u2019s workout first.');
+        list.removeAt(i);
+      });
 
   /// Starts a workout with exercises already in it (a routine or a template).
   Future<Map<String, dynamic>> startWith(String name, List<Map<String, dynamic>> exercises, {String? reuseId}) {
@@ -569,10 +581,9 @@ class Repo {
     take(data['sessions']);
     final ids = data['archiveIds'] is List ? [for (final e in data['archiveIds'] as List) '$e'] : <String>[];
     for (final k in ids) {
-      try {
-        final c = await _ref.collection('archive').doc(k).get();
-        take(c.data()?['sessions']);
-      } catch (_) {}
+      // A chunk that cannot be read is an error: a backup must never look complete when it is not.
+      final c = await _ref.collection('archive').doc(k).get();
+      take(c.data()?['sessions']);
     }
     final r = data['routines'];
     return (sessions: out, routines: [if (r is List) for (final x in r) if (x is Map) _deep(x) as Map<String, dynamic>]);

@@ -1,3 +1,5 @@
+import 'reminder.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
@@ -167,9 +169,23 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
     if (dn != null && dn.done.isEmpty && !await tourSeen() && mounted) await offerTour(context);
     if (!mounted) return;
     await askNotificationsOnce(context, uid: widget.user.uid, guest: data?.isGuest ?? false);
+    final dr = data;
+    if (dr != null) Reminder.sync(dr, force: true);
   }
 
   bool _safetyChecked = false;
+  bool _markedActive = false;
+
+  /// Same two fields the web app writes, so the "Still here?" nudge never goes to someone who uses this app.
+  Future<void> _markActive() async {
+    if (_markedActive) return;
+    _markedActive = true;
+    try {
+      await FirebaseFirestore.instance.collection('users').doc(widget.user.uid).update({'lastActiveAt': DateTime.now().millisecondsSinceEpoch, 'inactivityPushSentAt': null});
+    } catch (_) {
+      _markedActive = false;
+    }
+  }
 
   Future<void> reload() async {
     if (data == null) {
@@ -195,6 +211,8 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
         loading = false;
       });
       _syncAwake(d);
+      Reminder.sync(d);
+      _markActive();
       if (!_safetyChecked) {
         _safetyChecked = true;
         Safety.maybeDaily(widget.user.uid, d.rawSettings['autoSafetyCopy'] != false);
@@ -222,6 +240,7 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
   void setData(UserData d) {
     setState(() => data = d);
     _syncAwake(d);
+    Reminder.sync(d);
   }
 
   bool _awake = false;
