@@ -501,7 +501,10 @@ class _ProgressScreenState extends State<ProgressScreen> {
     if (tip == null) return [];
     // the first sentence says why; a tap shows the rest
     final cutAt = RegExp(r'\.\s+[A-Z]').firstMatch(tip.detail);
-    final short = cutAt == null ? tip.detail : tip.detail.substring(0, cutAt.start + 1);
+    var short = cutAt == null ? tip.detail : tip.detail.substring(0, cutAt.start + 1);
+    final rest = cutAt == null ? '' : tip.detail.substring(cutAt.start + 1);
+    final did = RegExp(r'^Top set: (.+)\.$').firstMatch(short);
+    if (did != null) short = 'You did ${did.group(1)} last time.';
     var target = tip.target.replaceFirst(RegExp(r'^(Target:|Maintain)\s*'), '').replaceFirst(' next session', '');
     final exact = RegExp(r'^([\d.]+ (?:kg|lb)), aim for (\d+) reps$').firstMatch(target);
     if (exact != null) target = '${exact.group(1)} \u00d7 ${exact.group(2)}';
@@ -536,7 +539,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
                   ),
                 ),
               SizedBox(height: 10),
-              Text(whyOpen ? tip.detail : short, style: TextStyle(fontSize: 14.5, height: 1.45, color: dim)),
+              Text(whyOpen ? short + rest : short, style: TextStyle(fontSize: 14.5, height: 1.45, color: dim)),
             ]),
           ),
         ),
