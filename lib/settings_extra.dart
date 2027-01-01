@@ -301,7 +301,7 @@ class _BackupScreenState extends State<BackupScreen> {
           SettingsRow(
             label: 'Auto safety copy',
             sub: 'Once a day, and before a restore or erase that changes your history',
-            trailing: Seg(options: ['ON', 'Off'], selected: auto ? 0 : 1, onChanged: (i) async {
+            trailing: Seg(options: ['On', 'Off'], selected: auto ? 0 : 1, onChanged: (i) async {
               setState(() => auto = i == 0);
               try {
                 await Repo(widget.uid).setSetting('autoSafetyCopy', i == 0);
@@ -441,7 +441,7 @@ class _BackupScreenState extends State<BackupScreen> {
           backgroundColor: bg,
           elevation: 0,
           leading: view == 'hub' ? null : PressFx(child: IconButton(icon: Icon(Icons.arrow_back), onPressed: () => setState(() => view = 'hub'))),
-          title: Text(title, style: TextStyle(fontFamily: 'Figtree', fontSize: 18, fontWeight: FontWeight.w600)),
+          title: Text(title),
         ),
         body: ListView(padding: EdgeInsets.fromLTRB(16, 6, 16, 30), children: view == 'copies' ? _copies() : (view == 'export' ? _exportPage() : _hub())),
       ),

@@ -169,7 +169,7 @@ class _CardioOverviewState extends State<CardioOverview> {
             height: 130,
             child: CustomPaint(painter: _Ring(pct, 11), child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
               Text('$mins', style: TextStyle(fontFamily: 'Figtree', fontSize: 32, fontWeight: FontWeight.w700, color: txt, height: 1)),
-              Text('OF $goal MIN', style: TextStyle(fontFamily: 'Figtree', fontSize: 12, color: dim)),
+              Text('of $goal min', style: TextStyle(fontFamily: 'Figtree', fontSize: 12, color: dim)),
             ]))),
           ),
           SizedBox(height: 16),

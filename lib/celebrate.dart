@@ -317,11 +317,7 @@ class _TrophyCardState extends State<_TrophyCard> with SingleTickerProviderState
           child: Container(
             width: math.min(330, MediaQuery.of(context).size.width - 48),
             padding: EdgeInsets.fromLTRB(24, 18, 24, 24),
-            decoration: BoxDecoration(
-              color: panel,
-              borderRadius: BorderRadius.circular(28),
-              border: Border.all(color: col.withOpacity(.55)),
-              boxShadow: [BoxShadow(color: col.withOpacity(.3), blurRadius: 40, spreadRadius: 2)],
+            decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(28)
             ),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Align(
@@ -355,7 +351,7 @@ class _TrophyCardState extends State<_TrophyCard> with SingleTickerProviderState
                 SizedBox(height: 14),
                 Container(
                   padding: EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                  decoration: BoxDecoration(color: col.withOpacity(.14), borderRadius: BorderRadius.circular(20), border: Border.all(color: col.withOpacity(.5))),
+                  decoration: BoxDecoration(color: col.withOpacity(.14), borderRadius: BorderRadius.circular(20)),
                   child: Text(widget.chip!, style: TextStyle(fontFamily: 'Figtree', fontSize: 13, fontWeight: FontWeight.w700, color: col)),
                 ),
               ],
@@ -448,17 +444,16 @@ class _AchBannerState extends State<_AchBanner> {
             child: Container(
               padding: EdgeInsets.fromLTRB(14, 12, 14, 12),
               decoration: BoxDecoration(
-                gradient: LinearGradient(colors: [col.withOpacity(.28), panel]),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: col.withOpacity(.7)),
-                boxShadow: [BoxShadow(color: Colors.black.withOpacity(.4), blurRadius: 20, offset: Offset(0, 8))],
+                color: panel2,
+                borderRadius: BorderRadius.circular(26),
+                boxShadow: [BoxShadow(color: Colors.black.withOpacity(.35), blurRadius: 20, offset: Offset(0, 8))],
               ),
               child: Row(children: [
                 Container(width: 46, height: 46, decoration: BoxDecoration(shape: BoxShape.circle, color: col.withOpacity(.18), border: Border.all(color: col, width: 2)), child: Icon(Icons.military_tech_rounded, color: col, size: 28)),
                 SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    Text('Achievement unlocked${more > 0 ? '  +$more MORE' : ''}', style: TextStyle(fontFamily: 'Figtree', fontSize: 12, fontWeight: FontWeight.w700, color: col)),
+                    Text('Achievement unlocked${more > 0 ? '  +$more more' : ''}', style: TextStyle(fontFamily: 'Figtree', fontSize: 12, fontWeight: FontWeight.w700, color: col)),
                     SizedBox(height: 2),
                     Text('${b.name} · ${tn[0]}${tn.substring(1).toLowerCase()}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Figtree', fontSize: 18, fontWeight: FontWeight.w600)),
                     Text(b.desc.replaceAll('{n}', b.fmt(need)), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: dim)),

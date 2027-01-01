@@ -50,7 +50,7 @@ class _View {
   BodyMesh? mesh;
 }
 
-const _top = 12.0, _bot = 30.0, _gutter = 42.0;
+const _top = 52.0, _bot = 30.0, _gutter = 42.0;
 
 class BodyView extends StatefulWidget {
   BodyView({super.key, required this.data, this.footer, this.expand = false, this.onDotTap, this.onInfo});
@@ -569,23 +569,23 @@ class _BodyPainter extends CustomPainter {
     final big = TextStyle(fontFamily: 'Figtree', fontSize: 24, fontWeight: FontWeight.w700, color: (st.sets > st.cap ? Color(0xFFFF6B66) : txt).withValues(alpha: a), height: 1);
     _text(canvas, '${st.sets}', big, Offset(cx + 11, cy + 26));
     final bw = _textW('${st.sets}', big);
-    _text(canvas, '/${st.cap}', TextStyle(fontSize: 13, color: dim.withValues(alpha: a)), Offset(cx + 12 + bw, cy + 38));
+    _text(canvas, '/${st.cap}', TextStyle(fontFamily: 'Figtree', fontSize: 13, color: dim.withValues(alpha: a)), Offset(cx + 12 + bw, cy + 38));
     final bar = Rect.fromLTWH(cx + 11, cy + 57, cw - 22, 5);
     canvas.drawRRect(RRect.fromRectAndRadius(bar, Radius.circular(3)), Paint()..color = panel2.withValues(alpha: a));
     canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(bar.left, bar.top, bar.width * math.min(1.0, st.sets / st.cap), bar.height), Radius.circular(3)), Paint()..color = col.withValues(alpha: a));
-    _text(canvas, st.statusText, TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: col.withValues(alpha: a)), Offset(cx + 11, cy + 66));
+    _text(canvas, st.statusText, TextStyle(fontFamily: 'Figtree', fontSize: 12, fontWeight: FontWeight.w800, color: col.withValues(alpha: a)), Offset(cx + 11, cy + 66));
   }
 
   void _paintZoom(Canvas canvas, Size size) {
     if (v.tzoom <= 1.02 && v.zoom <= 1.02) return;
     final x = size.width - 30, top = size.height * .38;
-    final zt = TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: v.tzoom >= 1.999 ? gold : dim);
+    final zt = TextStyle(fontFamily: 'Figtree', fontSize: 12, fontWeight: FontWeight.w700, color: v.tzoom >= 1.999 ? gold : dim);
     _text(canvas, '${v.zoom.toStringAsFixed(1)}×', zt, Offset(x - 2, top));
     final trackTop = top + 16, trackH = 70.0;
     canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x + 8, trackTop, 4, trackH), Radius.circular(2)), Paint()..color = txt.withValues(alpha: .13));
     final fh = trackH * (.06 + (v.zoom - 1) * .94);
     canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x + 8, trackTop + trackH - fh, 4, fh), Radius.circular(2)), Paint()..color = gold);
-    _text(canvas, 'Max 2×', TextStyle(fontSize: 12, color: faint), Offset(x - 4, trackTop + trackH + 4));
+    _text(canvas, 'Max 2×', TextStyle(fontFamily: 'Figtree', fontSize: 12, color: faint), Offset(x - 4, trackTop + trackH + 4));
   }
 
   @override

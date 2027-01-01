@@ -189,9 +189,9 @@ class _CardioProgressState extends State<CardioProgress> {
             onTap: () => setState(() => metric = k),
             child: Container(
               padding: EdgeInsets.symmetric(vertical: 9),
-              decoration: BoxDecoration(color: mt == k ? gold : Colors.transparent, borderRadius: BorderRadius.circular(10)),
+              decoration: BoxDecoration(color: mt == k ? panel : Colors.transparent, borderRadius: BorderRadius.circular(11)),
               alignment: Alignment.center,
-              child: Text(t, style: TextStyle(fontFamily: 'Figtree', fontSize: 13, fontWeight: FontWeight.w600, color: mt == k ? ink : dim)),
+              child: Text(t, style: TextStyle(fontFamily: 'Figtree', fontSize: 14.5, fontWeight: FontWeight.w600, color: mt == k ? txt : dim)),
             ),
           )),
         );
@@ -336,8 +336,8 @@ class _CardioProgressState extends State<CardioProgress> {
                   child: Container(
                     margin: EdgeInsets.symmetric(horizontal: 4),
                     padding: EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                    decoration: BoxDecoration(color: rg == r ? gold.withOpacity(.16) : Colors.transparent, borderRadius: BorderRadius.circular(12), border: Border.all(color: rg == r ? gold : line)),
-                    child: Text(r == 'session' ? 'Session' : r == 'week' ? 'Week' : 'Month', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: rg == r ? gold : dim)),
+                    decoration: BoxDecoration(color: rg == r ? txt : panel2, borderRadius: BorderRadius.circular(18)),
+                    child: Text(r == 'session' ? 'Session' : r == 'week' ? 'Week' : 'Month', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: rg == r ? bg : dim)),
                   ),
                 )),
             ])
@@ -346,7 +346,7 @@ class _CardioProgressState extends State<CardioProgress> {
               onTap: widget.onPro,
               child: Container(
                 padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: line)),
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), color: panel2),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.lock_outline, size: 12, color: gold), SizedBox(width: 6), Text('Pro views', style: TextStyle(fontSize: 13, color: goldTxt, fontWeight: FontWeight.w700))]),
               ),
             )),
@@ -361,7 +361,7 @@ class _CardioProgressState extends State<CardioProgress> {
         SizedBox(width: 8),
         statBlock('Total dist', tKm > 0 ? '${(kmD(tKm) * 100).round() / 100} $u' : '–'),
       ]),
-      SectionTitle('Personal Bests'),
+      SectionTitle('Personal bests'),
       if (pbs.isNotEmpty) Row(children: pbs),
     ]);
   }
@@ -375,7 +375,7 @@ class _CardioChart extends CustomPainter {
   final bool session;
 
   void _text(Canvas c, String t, Offset o, {bool right = false, bool center = false}) {
-    final tp = TextPainter(text: TextSpan(text: t, style: TextStyle(color: faint, fontSize: 12)), textDirection: TextDirection.ltr)..layout();
+    final tp = TextPainter(text: TextSpan(text: t, style: TextStyle(fontFamily: 'Figtree', color: faint, fontSize: 12)), textDirection: TextDirection.ltr)..layout();
     var dx = o.dx;
     if (right) dx -= tp.width;
     if (center) dx -= tp.width / 2;

@@ -141,20 +141,20 @@ class _BodyStageState extends State<BodyStage> with SingleTickerProviderStateMix
   }
 
   void _tick(Duration el) {
-    final dt = _last == Duration.zero ? 1 / 60 : math.min(.05, (el - _last).inMicroseconds / 1e6);
+    final gap = _last == Duration.zero ? 1 / 60 : math.min(.25, (el - _last).inMicroseconds / 1e6), dt = math.min(.05, gap);
     if (widget.reel != null) {
       // the slow part is fine at half speed, so a phone that sits on the login page stays cool
       _half = !_half;
       if (_half && !_drag && !_calm && _t % (_hold + _go) < _hold - 60) return;
       _last = el;
-      _t += dt * 1000;
+      _t += gap * 1000;
       _reel(dt);
       _cam.ease(dt, _calm);
       _paint.value++;
       return;
     }
     _last = el;
-    _t += dt * 1000;
+    _t += gap * 1000;
     var moving = _t < 800;
     final l = widget.look, c = _cam;
     if (_drag) {

@@ -575,7 +575,7 @@ class _GymMapScreenState extends State<GymMapScreen> {
         backgroundColor: bg,
         elevation: 0,
         iconTheme: IconThemeData(color: txt),
-        title: Text('Add gym', style: TextStyle(fontFamily: 'Figtree', fontSize: 24, fontWeight: FontWeight.w600, color: txt)),
+        title: Text('Add gym'),
       ),
       body: Column(children: [
         Expanded(
@@ -886,8 +886,8 @@ Widget _wideButton(String label, VoidCallback onTap, {bool filled = false}) {
       child: Container(
         height: 52,
         alignment: Alignment.center,
-        decoration: filled ? goldDeco(18) : raisedDeco(18),
-        child: Text(label[0] + label.substring(1).toLowerCase(), style: disp(20, color: filled ? inkOnGold : txt, w: filled ? FontWeight.w700 : FontWeight.w600)),
+        decoration: filled ? goldDeco(26) : raisedDeco(26),
+        child: Text(label, style: TextStyle(fontSize: 17, fontWeight: filled ? FontWeight.w700 : FontWeight.w600, color: filled ? inkOnGold : txt)),
       ),
     ),
   );
@@ -1445,7 +1445,7 @@ class _TrainedMapScreenState extends State<_TrainedMapScreen> {
         backgroundColor: bg,
         elevation: 0,
         iconTheme: IconThemeData(color: txt),
-        title: Text("Gyms you've been to", style: TextStyle(fontFamily: 'Figtree', fontSize: 24, fontWeight: FontWeight.w600, color: txt)),
+        title: Text("Gyms you've been to"),
       ),
       body: _loading
           ? Center(child: CircularProgressIndicator(color: gold))
@@ -1482,6 +1482,9 @@ class GymHere extends StatefulWidget {
 
   /// Height of the big tile on Home, so this card is the same size when it takes its place.
   static double height = 380;
+
+  /// True while only the one-line gym note shows above the big tile.
+  static final ValueNotifier<bool> note = ValueNotifier<bool>(false);
 
   /// Opens "My gyms" (the button on Log calls this).
   static VoidCallback? openGyms;
@@ -1573,10 +1576,8 @@ class _GymHereState extends State<GymHere> with WidgetsBindingObserver {
           constraints: BoxConstraints(maxHeight: MediaQuery.of(sheet).size.height * .8),
           child: ValueListenableBuilder<List<Gym>>(
             valueListenable: GymStore.list,
-            builder: (_, gyms, __) => ListView(shrinkWrap: true, padding: EdgeInsets.fromLTRB(20, 12, 20, 16), children: [
-              Center(child: Container(width: 40, height: 5, decoration: BoxDecoration(color: line, borderRadius: BorderRadius.circular(3)))),
-              SizedBox(height: 14),
-              Text('My gyms', style: TextStyle(fontFamily: 'Figtree', fontSize: 24, fontWeight: FontWeight.w700, color: txt)),
+            builder: (_, gyms, __) => ListView(shrinkWrap: true, padding: EdgeInsets.fromLTRB(20, 24, 20, 16), children: [
+              Text('My gyms', style: disp(25)),
               if (gyms.isEmpty) Padding(padding: EdgeInsets.symmetric(vertical: 14), child: Text('No gym saved yet.', style: TextStyle(fontSize: 14, color: dim))),
               for (var i = 0; i < gyms.length; i++)
                 Container(
@@ -1629,6 +1630,8 @@ class _GymHereState extends State<GymHere> with WidgetsBindingObserver {
     final shown = !widget.active && (at != null || _known);
     final next = shown && !_passed ? _nextHere(widget.data, _ids) : null;
     _tell(next != null);
+    final line1 = shown && next == null;
+    if (GymHere.note.value != line1) WidgetsBinding.instance.addPostFrameCallback((_) => GymHere.note.value = line1);
     if (widget.active) return SizedBox.shrink();
     if (!shown) return SizedBox.shrink(); // the "My gyms" button sits under the big card
     // today counts as a visit too

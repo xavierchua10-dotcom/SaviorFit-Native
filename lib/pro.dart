@@ -335,7 +335,7 @@ class _PricingState extends State<PricingScreen> {
         Container(
           width: double.infinity,
           padding: EdgeInsets.all(18),
-          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(20), border: Border.all(color: gold.withOpacity(.5))),
+          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(20)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('Pro member', style: TextStyle(fontFamily: 'Figtree', fontSize: 12.5, color: goldTxt, fontWeight: FontWeight.w700)),
             SizedBox(height: 8),
@@ -380,7 +380,7 @@ class _PricingState extends State<PricingScreen> {
         if (trial && confirmTrial) ...[
           Container(
             padding: EdgeInsets.all(14),
-            decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(16), border: Border.all(color: gold.withOpacity(.4))),
+            decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(16)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Start your free trial?', style: TextStyle(fontWeight: FontWeight.w800, color: txt)),
               SizedBox(height: 4),
@@ -408,7 +408,7 @@ class _PricingState extends State<PricingScreen> {
     }
     return Scaffold(
       backgroundColor: bg,
-      appBar: AppBar(backgroundColor: bg, elevation: 0, leading: PressFx(child: IconButton(icon: Icon(Icons.close, color: txt), onPressed: () => Navigator.pop(context))), title: Text('SaviorFit Pro', style: TextStyle(fontFamily: 'Figtree', fontWeight: FontWeight.w600, color: txt))),
+      appBar: AppBar(backgroundColor: bg, elevation: 0, leading: PressFx(child: IconButton(icon: Icon(Icons.close, color: txt), onPressed: () => Navigator.pop(context))), title: Text('SaviorFit Pro')),
       body: ListView(padding: EdgeInsets.fromLTRB(18, 4, 18, 40), children: [body]),
     );
   }

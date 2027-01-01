@@ -330,10 +330,10 @@ class LogScreenState extends State<LogScreen> {
           Future.delayed(Duration(milliseconds: 350), () {
             if (!mounted) return;
             Celebrate.showTrophy(context,
-                kick: 'New PR',
+                kick: 'New record',
                 title: ex.name,
                 sub: kg > 0 ? '${widget.data.w(kg)} ${widget.data.unit} \u00d7 $reps' : '$reps reps',
-                chip: dlt > 0.05 ? '+${widget.data.w(dlt)} ${widget.data.unit} EST. 1RM' : 'Personal best');
+                chip: dlt > 0.05 ? '+${widget.data.w(dlt)} ${widget.data.unit} on your likely max' : 'Personal best');
           });
         }
       }
@@ -498,7 +498,7 @@ class LogScreenState extends State<LogScreen> {
       builder: (ctx) => AlertDialog(
         backgroundColor: panel,
         title: Text('Finish workout?'),
-        content: Text('${s.setCount} sets across ${s.exerciseCount} exercises. Exercises with no sets are left out.'),
+        content: Text('${s.setCount} set${s.setCount == 1 ? '' : 's'}, ${s.exercises.where((e) => e.sets.isNotEmpty || e.cardioCount > 0).length} of ${s.exercises.length} exercises done. Exercises with no sets are left out.'),
         actions: [
           PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Not yet'))),
           PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Finish'))),
@@ -1875,42 +1875,34 @@ class _ExerciseCardState extends State<ExerciseCard> {
         child: ConstrainedBox(
           constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * .85),
           child: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(18, 18, 18, 22),
+            padding: EdgeInsets.fromLTRB(20, 22, 20, 20),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                if (ExPic.has(ex.name)) ...[ExPic(name: ex.name, size: 58), SizedBox(width: 12)],
-                Expanded(child: Text(calm(ex.name), style: TextStyle(fontFamily: 'Figtree', fontSize: 19, fontWeight: FontWeight.w700))),
+                if (ExPic.has(ex.name)) ...[ExPic(name: ex.name, size: 84), SizedBox(width: 14)],
+                Expanded(child: Text(ex.name, style: disp(25))),
               ]),
               SizedBox(height: 14),
-              Text('How to', style: TextStyle(fontFamily: 'Figtree', fontSize: 12, color: goldTxt, fontWeight: FontWeight.w700)),
-              SizedBox(height: 8),
               for (int i = 0; i < steps.length; i++)
                 Padding(
-                  padding: EdgeInsets.only(bottom: 10),
+                  padding: EdgeInsets.symmetric(vertical: 7),
                   child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    CircleAvatar(radius: 11, backgroundColor: gold.withOpacity(.18), child: Text('${i + 1}', style: TextStyle(fontSize: 12.5, color: goldTxt, fontWeight: FontWeight.w800))),
-                    SizedBox(width: 10),
-                    Expanded(child: Text(steps[i], style: TextStyle(fontSize: 14, height: 1.4))),
+                    SizedBox(width: 28, child: Text('${i + 1}', style: TextStyle(fontSize: 16, height: 1.4, fontWeight: FontWeight.w700, color: goldTxt))),
+                    Expanded(child: Text(steps[i], style: TextStyle(fontSize: 16, height: 1.4, color: txt))),
                   ]),
                 ),
-              if (h['start'] != null) ...[
-                SizedBox(height: 4),
-                Container(
-                  width: double.infinity,
-                  padding: EdgeInsets.all(12),
-                  decoration: BoxDecoration(color: ok.withOpacity(.10), borderRadius: BorderRadius.circular(12), border: Border.all(color: ok.withOpacity(.4))),
-                  child: Text.rich(TextSpan(children: [TextSpan(text: 'Starting out: ', style: TextStyle(fontWeight: FontWeight.w800)), TextSpan(text: '${h['start']}')]), style: TextStyle(fontSize: 13.5, height: 1.4)),
-                ),
-              ],
-              if (h['avoid'] != null) ...[
-                SizedBox(height: 8),
-                Container(
-                  width: double.infinity,
-                  padding: EdgeInsets.all(12),
-                  decoration: BoxDecoration(color: Color(0xFFE5686B).withOpacity(.10), borderRadius: BorderRadius.circular(12), border: Border.all(color: Color(0xFFE5686B).withOpacity(.4))),
-                  child: Text.rich(TextSpan(children: [TextSpan(text: 'Avoid: ', style: TextStyle(fontWeight: FontWeight.w800)), TextSpan(text: '${h['avoid']}')]), style: TextStyle(fontSize: 13.5, height: 1.4)),
-                ),
-              ],
+              for (final b in [('Starting out', h['start'], okTxt), ('Avoid', h['avoid'], Pal.light ? Color(0xFFB93A30) : Color(0xFFF0776E))])
+                if (b.$2 != null)
+                  Container(
+                    width: double.infinity,
+                    margin: EdgeInsets.only(top: 12),
+                    padding: EdgeInsets.fromLTRB(16, 13, 16, 14),
+                    decoration: raisedDeco(20),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(b.$1, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: b.$3)),
+                      SizedBox(height: 2),
+                      Text('${b.$2}', style: TextStyle(fontSize: 15.5, height: 1.4, color: txt)),
+                    ]),
+                  ),
             ]),
           ),
         ),
@@ -1986,10 +1978,10 @@ class _ExerciseCardState extends State<ExerciseCard> {
               height: 45,
               child: Row(children: [
                 SizedBox(width: isWarm ? 78 : 56, child: Text(isWarm ? 'Warm-up' : 'Set $label', maxLines: 1, style: TextStyle(fontSize: 15, color: dim))),
+                Expanded(child: Row(children: [
                 Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(_hold ? holdSet(st.kg, st.reps, widget.unit) : '${_fmt(st.kg)} ${widget.unit} \u00d7 ${st.reps}', maxLines: 1, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: isWarm ? dim : txt)))),
                 if (up) PressFx(child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => _upInfo(int.tryParse(label) == null ? 0 : int.parse(label) - 1, st, prev), child: Padding(padding: EdgeInsets.all(8), child: Icon(Icons.arrow_upward_rounded, size: 16, color: okTxt)))),
-                SizedBox(width: 8),
-                Spacer(),
+                ])),
                 if (st.isPR) ...[PrTag(setId: st.id, onTap: () => _prInfo(st)), SizedBox(width: 10)],
                 Icon(isWarm ? Icons.local_fire_department_outlined : Icons.check_rounded, size: 22, color: isWarm ? dim : okTxt),
               ]),
@@ -2295,6 +2287,6 @@ class _ElapsedTextState extends State<_ElapsedText> {
     final secs = DateTime.now().difference(widget.start).inSeconds.clamp(0, 86400 * 2);
     final h = secs ~/ 3600;
     final txtv = h > 0 ? '$h:${((secs % 3600) ~/ 60).toString().padLeft(2, '0')}:${(secs % 60).toString().padLeft(2, '0')}' : fmtMMSS(secs);
-    return Text(txtv, style: TextStyle(color: txt, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()]));
+    return Text(txtv, style: TextStyle(fontFeatures: [FontFeature.tabularFigures()]));
   }
 }

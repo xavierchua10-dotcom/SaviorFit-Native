@@ -19,7 +19,7 @@ Widget _chipSel(String t, bool on, VoidCallback f) => PressFx(child: GestureDete
       onTap: f,
       child: Container(
         padding: EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-        decoration: BoxDecoration(color: on ? gold : panel2, borderRadius: BorderRadius.circular(99), border: Border.all(color: on ? gold : line)),
+        decoration: BoxDecoration(color: on ? gold : panel2, borderRadius: BorderRadius.circular(99)),
         child: Text(t, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: on ? ink : dim)),
       ),
     ));
@@ -28,7 +28,7 @@ Widget _lbl(String t) => Padding(padding: EdgeInsets.only(top: 16, bottom: 8), c
 
 Widget coachSay(String text) => Container(
       padding: EdgeInsets.all(14),
-      decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(16), border: Border.all(color: gold.withOpacity(.3))),
+      decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(16)),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Container(width: 30, height: 30, alignment: Alignment.center, decoration: BoxDecoration(shape: BoxShape.circle, color: gold), child: Text('✦', style: TextStyle(fontSize: 15, color: ink))),
         SizedBox(width: 12),
@@ -93,7 +93,7 @@ class _CoachPlanState extends State<CoachPlanScreen> {
     final fullFocus = o.focus == 'general' || o.focus == 'endurance' || o.focus == 'calisthenics';
     return Scaffold(
       backgroundColor: bg,
-      appBar: AppBar(backgroundColor: bg, elevation: 0, leading: PressFx(child: IconButton(icon: Icon(Icons.close, color: txt), onPressed: () => Navigator.pop(context))), title: Text('Coach me', style: TextStyle(fontFamily: 'Figtree', fontWeight: FontWeight.w600, color: txt))),
+      appBar: AppBar(backgroundColor: bg, elevation: 0, leading: PressFx(child: IconButton(icon: Icon(Icons.close, color: txt), onPressed: () => Navigator.pop(context))), title: Text('Coach me')),
       body: ListView(padding: EdgeInsets.fromLTRB(16, 0, 16, 120), children: [
         coachSay('Tell me how you feel and I build today’s workout from your own numbers.'),
         _lbl('Training for'),
@@ -144,7 +144,7 @@ class _CoachPlanState extends State<CoachPlanScreen> {
         SizedBox(height: 22),
         Container(
           padding: EdgeInsets.all(16),
-          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(20), border: Border.all(color: gold.withOpacity(.4))),
+          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(20)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(plan.title, style: TextStyle(fontFamily: 'Figtree', fontSize: 22, fontWeight: FontWeight.w700, color: txt)),
             SizedBox(height: 2),
@@ -641,7 +641,7 @@ class _CoachModeState extends State<CoachModeScreen> {
         final bw = (c['kg'] as num?)?.toDouble() == 0 && c['bw'] == true;
         final running = hold && HoldStore.exId == ex.id;
         return _scroll([
-          Text('SET ${ex.sets.length + 1} OF $n', style: TextStyle(fontFamily: 'Figtree', fontSize: 13, fontWeight: FontWeight.w700, color: goldTxt)),
+          Text('Set ${ex.sets.length + 1} of $n', style: TextStyle(fontFamily: 'Figtree', fontSize: 13, fontWeight: FontWeight.w700, color: goldTxt)),
           SizedBox(height: 6),
           Text(calm(ex.name), style: TextStyle(fontFamily: 'Figtree', fontSize: 24, fontWeight: FontWeight.w700, color: txt)),
           SizedBox(height: 14),
@@ -716,9 +716,9 @@ class _CoachModeState extends State<CoachModeScreen> {
           Center(child: Text('Plan complete', style: TextStyle(fontFamily: 'Figtree', fontSize: 28, fontWeight: FontWeight.w700, color: txt))),
           SizedBox(height: 16),
           Row(children: [
-            _stat('${ss.setCount}', 'SETS'),
-            _stat('${ss.exerciseCount}', 'EXERCISES'),
-            _stat(data.vol(vol), '${data.unit} VOL'),
+            _stat('${ss.setCount}', 'sets'),
+            _stat('${ss.exerciseCount}', 'exercises'),
+            _stat(data.vol(vol), '${data.unit} total'),
             if (prs > 0) _stat('$prs', 'PRs'),
           ]),
           SizedBox(height: 16),
