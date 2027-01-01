@@ -9,6 +9,7 @@ import 'brief.dart';
 import 'celebrate.dart';
 import 'push.dart';
 import 'session_summary.dart';
+import 'coach.dart';
 import 'coach_ui.dart';
 import 'content.dart';
 import 'pro.dart';
@@ -812,7 +813,7 @@ class LogScreenState extends State<LogScreen> {
           lastBest: data.lastBestFor(ex.name),
           here: data.isFromHere(ex.name),
           holdBest: Eff.isHold(ex.name) ? (kg) => data.holdBest(ex.name, kg) : null,
-          range: data.repRange,
+          range: data.goal == 'strength' && coachIsIso(ex.name) ? (8, 12) : data.repRange,
           onToggle: () => _toggleCard(s, ex),
           distUnit: data.unit == 'lb' ? 'mi' : 'km',
           onAddSet: (kg, reps, warm) => addSetAndRest(s, ex, kg, reps, warm),

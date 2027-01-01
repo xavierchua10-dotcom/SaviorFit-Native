@@ -13,7 +13,8 @@ final _isoRx = RegExp(r'curl|raise|extension|pushdown|fly\b|flye|crunch|calf|shr
 final _holdRx = RegExp(r'plank|hold|dead hang|wall sit|l-sit|plate pinch|planche|front lever', caseSensitive: false);
 final _bwNameRx = RegExp(r'push-?ups?|pull-?ups?|chin-?ups?|\bdips?\b|plank|sit-?ups?|crunch|burpee|bodyweight|leg raise|mountain climber', caseSensitive: false);
 bool coachIsIso(String n) => _isoRx.hasMatch(n);
-bool coachIsHold(String n) => _holdRx.hasMatch(n);
+/// A library exercise goes by the library (Plank Shoulder Taps are reps), your own one by its name.
+bool coachIsHold(String n) => ExLib.all.any((e) => e.name.toLowerCase() == n.trim().toLowerCase()) ? Eff.isHold(n) : _holdRx.hasMatch(n);
 bool coachIsBw(String n) => ExLib.all.any((e) => e.name.toLowerCase() == n.toLowerCase() && e.equipment == 'Bodyweight');
 
 const coachOrder = ['Quads', 'Hamstrings', 'Glutes', 'Chest', 'Back', 'Shoulders', 'Triceps', 'Biceps', 'Calves', 'Forearms', 'Core'];
@@ -135,7 +136,7 @@ String coachSetTxt(UserData d, double? kg, int reps, bool hold) {
 /// Next target for one exercise from your last numbers (add a rep each time, add weight at the top of the range).
 Map<String, dynamic> coachTarget(UserData d, String name, String energy) {
   final hold = coachIsHold(name), bw = coachIsBw(name) || _bwNameRx.hasMatch(name);
-  var range = d.repRange;
+  final range = d.goal == 'strength' && coachIsIso(name) ? (8, 12) : d.repRange; // small moves are not trained for 1-5 reps
   final base = math.max(range.$1, (range.$2 * 0.6).ceil());
   final last = _lastOf(d, name);
   if (last == null) return {'hold': hold, 'bw': bw, 'isNew': true, 'kg': (bw || hold) ? 0.0 : null, 'reps': hold ? 25 : base, 'lastTxt': '', 'tag': 'New'};
@@ -147,7 +148,7 @@ Map<String, dynamic> coachTarget(UserData d, String name, String energy) {
     if (s.kg > top.kg + .001 || ((s.kg - top.kg).abs() <= .001 && s.reps > top.reps)) top = s;
   }
   final res = <String, dynamic>{'hold': hold, 'bw': bw, 'isNew': false, 'lastTxt': coachSetTxt(d, top.kg, top.reps, hold), 'here': UserData.hereIds.contains(last.sess.id), 'lastReps': top.reps, 'lastKg': top.kg};
-  if (hold) return res..addAll({'kg': 0.0, 'reps': top.reps + 5, 'tag': '+5s'});
+  if (hold) return res..addAll({'kg': top.kg, 'reps': top.reps + 5, 'tag': '+5s'});
   if (!(top.kg > 0)) return res..addAll({'kg': 0.0, 'reps': top.reps + 1, 'tag': 'Add a rep'});
   final inc = d.unit == 'lb' ? (top.kg < 20 ? 2.5 : 5) / 2.2046226 : (top.kg < 20 ? 1.0 : 2.5);
   double kg;

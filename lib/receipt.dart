@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 
 import 'ex_lib.dart';
 import 'models.dart';
+import 'tips.dart';
 
 /// One set as plain text (the PDF fonts have no × sign).
 String _set(UserData d, String name, SetEntry x) => Eff.isHold(name) ? holdSet(x.kg, x.reps, d.unit).replaceAll('\u00d7', 'x') : '${d.w(x.kg)} ${d.unit} x ${x.reps}';
@@ -120,26 +121,8 @@ Future<void> printSessionPdf(BuildContext context, UserData d, WorkoutSession s,
                 if (!e.cardio && e.sets.isNotEmpty)
                   () {
                     final prev = _before(d, s, e.name);
-                    final top = e.sets.reduce((a, b) => (a.kg * (1 + a.reps / 30)) >= (b.kg * (1 + b.reps / 30)) ? a : b);
-                    String tip;
-                    if (prev != null && Eff.isHold(e.name)) {
-                      final now = e.sets.map((x) => x.reps).reduce((a, b) => a > b ? a : b), was = prev.sets.map((x) => x.reps).reduce((a, b) => a > b ? a : b);
-                      tip = now > was
-                          ? 'Longer than last time (${holdTxt(was)} -> ${holdTxt(now)}). Try 5 more seconds next time.'
-                          : now < was
-                              ? 'A bit shorter than last time (${holdTxt(was)}). Fine on an off day - aim to match it next session.'
-                              : 'Same as last time (${holdTxt(was)}). Try 5 more seconds next time.';
-                    } else if (prev == null) {
-                      tip = 'First time logged - this is your baseline for next time.';
-                    } else {
-                      final pt = prev.sets.reduce((a, b) => (a.kg * (1 + a.reps / 30)) >= (b.kg * (1 + b.reps / 30)) ? a : b);
-                      final dv = top.kg * top.reps - pt.kg * pt.reps;
-                      tip = dv > 0
-                          ? 'Up from last time (${d.w(pt.kg)} x ${pt.reps} -> ${d.w(top.kg)} x ${top.reps}). Keep the form and try one more rep next time.'
-                          : dv < 0
-                              ? 'A bit below last time (${d.w(pt.kg)} x ${pt.reps}). Fine on an off day - aim to match it next session.'
-                              : 'Same as last time (${d.w(pt.kg)} x ${pt.reps}). Add a rep or a small weight jump next time.';
-                    }
+                    final t = prev == null ? null : overloadTip(d, e);
+                    final tip = t == null ? 'First time logged - this is your baseline for next time.' : '${t.headline}: ${t.target}';
                     return pw.Padding(padding: pw.EdgeInsets.only(top: 6), child: pw.Text(_ascii(tip), style: pw.TextStyle(font: sans, fontSize: 9, color: PdfColors.grey700)));
                   }(),
               ]),

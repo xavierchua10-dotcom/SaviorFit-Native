@@ -1,81 +1,28 @@
 import 'dart:math' as math;
 
+import 'coach.dart';
 import 'ex_lib.dart';
 import 'models.dart';
 import 'pro.dart';
+import 'repo.dart' show roundNice;
 
-/// Progression tips ("Tips & Target"): ported line by line from the web app's overloadTipForExercise.
+/// Progression tips ("Tips & Target").
 class RepRange {
   const RepRange(this.min, this.max, this.overshoot, this.extreme, this.label);
   final int min, max, overshoot, extreme;
   final String label;
 }
 
-RepRange repRangeOf(UserData d) {
-  final g = (d.rawSettings['goal'] ?? 'hypertrophy').toString();
-  if (g == 'strength') return const RepRange(1, 5, 8, 15, 'strength');
-  if (g == 'endurance') return const RepRange(15, 20, 25, 40, 'endurance');
-  return const RepRange(8, 12, 15, 25, 'hypertrophy');
-}
+RepRange repRangeOf(UserData d) => repRangeBy('${d.rawSettings['goal'] ?? 'hypertrophy'}');
 
 double e1rm(double w, int reps) {
   final r = math.max(1, reps);
   return r == 1 ? w : w * (1 + r / 30);
 }
 
-double roundNiceKg(double v) => (v * 100).round() / 100;
-
 int prRepFloor(UserData d) => math.max(1, math.min(5, repRangeOf(d).min));
 
 const _smallMuscles = ['Shoulders', 'Shoulder/Trap', 'Biceps', 'Triceps', 'Calves', 'Forearms', 'Traps', 'Abs'];
-
-double stepKgFor(UserData d, double w, String? muscle) {
-  var base = w >= 60 ? 2.5 : (w >= 20 ? 1.25 : 0.5);
-  if (muscle != null && _smallMuscles.contains(muscle)) base = math.min(base, 1.25);
-  final goal = (d.rawSettings['goal'] ?? 'hypertrophy').toString();
-  final mult = goal == 'strength' ? 1.5 : (goal == 'endurance' ? 0.5 : 1.0);
-  return roundNiceKg(base * mult);
-}
-
-double smallIncrementKg(UserData d, double w, String? muscle) => roundNiceKg(w + stepKgFor(d, w, muscle));
-
-double loadScaledJumpKg(UserData d, double w, int reps, String? muscle, int repMin) {
-  final e1 = e1rm(w, math.min(reps, 20));
-  final raw = e1 / (1 + repMin / 30);
-  final step = stepKgFor(d, w, muscle);
-  final snapped = (raw / step).round() * step;
-  final capped = math.min(snapped, w * 1.2);
-  return roundNiceKg(math.max(capped, smallIncrementKg(d, w, muscle)));
-}
-
-({double lo, double hi}) nextWeightRangeKg(UserData d, double eff, String? muscle) {
-  final step = stepKgFor(d, eff, muscle);
-  final plate = d.unit == 'lb' ? 5 / 2.20462 : 2.5;
-  double lo, hi;
-  if (eff >= 20) {
-    lo = math.max(plate, (step / plate).round() * plate);
-    hi = lo + plate;
-  } else {
-    lo = step;
-    hi = step * 2;
-  }
-  return (lo: roundNiceKg(eff + lo), hi: roundNiceKg(eff + hi));
-}
-
-String describeLoad(UserData d, String name, double loggedKg) {
-  if (Eff.bw > 0 && Eff.isBw(name)) {
-    final eff = loggedKg + Eff.bw;
-    return loggedKg > 0 ? '${d.w(eff)} ${d.unit} (bodyweight + ${d.w(loggedKg)} ${d.unit})' : '${d.w(eff)} ${d.unit} (bodyweight)';
-  }
-  return '${d.w(loggedKg)} ${d.unit}';
-}
-
-String describeLoadRange(UserData d, String name, double lo, double hi) {
-  final a = d.w(lo), b = d.w(hi);
-  final rng = a == b ? a : '$a–$b';
-  if (Eff.bw > 0 && Eff.isBw(name)) return 'bodyweight + $rng ${d.unit}';
-  return '$rng ${d.unit}';
-}
 
 class Tip {
   Tip(this.headline, this.target, this.detail);
@@ -96,108 +43,172 @@ Exercise? mostRecentEntry(UserData d, String name) {
   return null;
 }
 
-class _PrState {
-  double bestE = 0, bestW = 0, bestQualW = 0;
-  final Map<String, int> repsAt = {};
+/// The rep range of a goal. [iso]: curls, raises and other small moves are never trained for 1-5 heavy reps.
+RepRange repRangeBy(String goal, {bool iso = false}) {
+  if (goal == 'strength' && !iso) return const RepRange(1, 5, 8, 15, 'strength');
+  if (goal == 'endurance') return const RepRange(15, 20, 25, 40, 'endurance');
+  return const RepRange(8, 12, 15, 25, 'hypertrophy');
 }
 
-String _key(double w) => (w * 1000).round().toString();
-
-Tip? overloadTip(UserData d, Exercise ex) {
-  final sets = ex.sets;
+/// The next target. The same rule as IL_LOGIC.nextTarget in the web app (js/logic/calc.js): change both together.
+/// [prior] = everything logged before these sets. [hold]: reps are seconds. [bodyweight] 0 = not set.
+Tip? nextTarget({
+  required List<({double kg, int reps})> sets,
+  required List<({double kg, int reps})> prior,
+  required bool hold,
+  required bool bwMove,
+  required double bodyweight,
+  required String goal,
+  required bool iso,
+  required String muscle,
+  required String unit,
+}) {
   if (sets.isEmpty) return null;
-  final r = repRangeOf(d);
-  final bwOffset = Eff.load(ex.name, 0);
-  SetEntry best = sets.first;
-  for (final st in sets) {
-    if (e1rm(Eff.load(ex.name, st.kg), st.reps) > e1rm(Eff.load(ex.name, best.kg), best.reps)) best = st;
+  final u = ' $unit', lb = unit == 'lb', plate = lb ? 5 / 2.20462 : 2.5;
+  String fmt(double kg) => fmtW(kg, unit);
+  ({double kg, int reps})? top;
+  void heavier(({double kg, int reps}) s) {
+    final t = top;
+    if (t == null || s.kg > t.kg + 0.001 || ((s.kg - t.kg).abs() <= 0.001 && s.reps > t.reps)) top = s;
   }
-  final hold = Eff.isHold(ex.name);
-  if (!hold) {
-    final floor = prRepFloor(d);
-    SetEntry? top;
-    double topW = 0;
-    for (final st in sets) {
-      if (st.reps < floor) continue;
-      final w = Eff.load(ex.name, st.kg);
-      if (top == null || w > topW + 0.001 || ((w - topW).abs() <= 0.001 && st.reps > top.reps)) {
-        top = st;
-        topW = w;
-      }
+
+  if (hold) {
+    // the heaviest hold that was a real one (10 seconds), then the longest
+    final pool = [for (final s in sets) if (s.reps >= 10) s];
+    (pool.isEmpty ? sets : pool).forEach(heavier);
+    final t = top!;
+    var was = 0;
+    for (final s in prior) {
+      if (s.kg >= t.kg - 0.001 && s.reps > was) was = s.reps;
     }
-    if (top != null) best = top;
+    final held = holdSet(t.kg, t.reps, unit);
+    if (t.reps < was) return Tip('Match your best hold', 'Aim for ${holdTxt(was)} next session', 'You held $held, below your best of ${holdTxt(was)}. Get back to that first, then go longer.');
+    if (t.reps >= 120) return Tip('Make it harder', 'Add a little weight or pick a harder version, and hold 30–45 sec', 'You held $held. Past 2 minutes, a harder hold builds more strength than a longer one.');
+    return Tip('Hold it longer', 'Aim for ${holdTxt(t.reps + 5)} next session', 'You held $held. Add 5 seconds at a time and keep your form tight.');
   }
-  final bestEff = Eff.load(ex.name, best.kg);
-  final ids = {for (final s in sets) s.id};
-  // Everything logged before these sets, same name.
-  final key = ex.name.trim().toLowerCase();
-  double prior = 0;
-  final ps = _PrState();
-  for (final s in d.sessions) {
-    for (final e in s.exercises) {
-      if (e.name.trim().toLowerCase() != key) continue;
-      for (final x in e.sets) {
-        if (ids.contains(x.id)) continue;
-        final w = Eff.load(e.name, x.kg);
-        final v = e1rm(w, x.reps);
-        if (v > prior) prior = v;
-        if (v > ps.bestE) ps.bestE = v;
-        if (w > ps.bestW) ps.bestW = w;
-        if (x.reps >= prRepFloor(d) && w > ps.bestQualW) ps.bestQualW = w;
-        final k = _key(w);
-        if (!((ps.repsAt[k] ?? 0) >= x.reps)) ps.repsAt[k] = x.reps;
-      }
+
+  if (goal == 'strength' && iso) goal = 'hypertrophy';
+  final r = repRangeBy(goal), rm = '${r.min}–${r.max}', floor = math.min(5, r.min);
+  final bw = bwMove && bodyweight > 0 ? bodyweight : 0.0;
+  // The top set is the heaviest real working set (ties: most reps). None: the strongest one.
+  for (final s in sets) {
+    if (s.reps >= floor) heavier(s);
+  }
+  if (top == null) {
+    for (final s in sets) {
+      final t = top;
+      final d = t == null ? 1.0 : e1rm(s.kg + bw, s.reps) - e1rm(t.kg + bw, t.reps);
+      if (d > 0.001 || (d > -0.001 && s.reps > t!.reps)) top = s;
     }
   }
-  final thisE1 = e1rm(bestEff, best.reps);
-  var regressed = false;
-  var weightBump = false;
-  if (prior > 0) {
-    if (hold) {
-      regressed = thisE1 < prior - 0.001;
+  final kg = top!.kg, reps = top!.reps;
+
+  // No weight on it: the next step is reps, then something harder. Never a jump worked out from your bodyweight.
+  if (kg <= 0) {
+    var was = 0;
+    for (final s in prior) {
+      if (s.kg <= 0 && s.reps > was) was = s.reps;
+    }
+    final how = bwMove ? ' with just your bodyweight' : ' with no weight logged';
+    if (reps < was) return Tip('Match your recent best', 'Aim for $was reps', 'Top set here was $reps reps, below your best of $was. Get back to that before pushing further.');
+    if (reps < r.min) return Tip('Build up to ${r.min} reps', 'Aim for ${reps + 1} reps', 'You did $reps$how. Add a rep at a time until you reach ${r.min}.');
+    if (reps < r.max) return Tip('Add a rep next time', 'Aim for ${reps + 1} reps', 'You did $reps reps$how. Once you reach ${r.max}, make it harder.');
+    return Tip('Make it harder', 'Aim for ${reps + 2} reps, or add ${bwMove ? '${fmt(plate)}–${fmt(plate * 2)}$u' : 'a little weight'}',
+        'You did $reps reps$how, ${reps > r.max ? 'past' : 'the top of'} the $rm ${r.label} range. A harder version of the move works too.');
+  }
+
+  String say(double k) => bw <= 0 ? '${fmt(k)}$u' : '${fmt(k + bw)}$u${k > 0 ? ' (bodyweight + ${fmt(k)}$u)' : ' (bodyweight)'}';
+  final eff = kg + bw, bl = say(kg);
+  // What the next weight can be. Real plates: 2.5 kg / 5 lb from 20 kg up, small steps below.
+  var base = eff >= 60 ? 2.5 : (eff >= 20 ? 1.25 : 0.5);
+  if (_smallMuscles.contains(muscle)) base = math.min(base, 1.25);
+  final step = base * (goal == 'strength' ? 1.5 : (goal == 'endurance' ? 0.5 : 1.0));
+  final g = bwMove || eff >= 20 ? plate : (lb ? 2.5 / 2.20462 : 0.5);
+  final lo = bwMove ? plate * (goal == 'strength' ? 2 : 1) : math.max(g, (step / g).round() * g);
+  String span(double a, double b) {
+    final x = fmt(roundNice(a)), y = fmt(roundNice(b));
+    return '${bwMove ? 'bodyweight + ' : ''}${x == y ? x : '$x–$y'}$u';
+  }
+
+  Tip out;
+  if (reps > r.overshoot) {
+    String to;
+    if (bwMove) {
+      to = span(kg + plate * 2, kg + plate * 4);
     } else {
-      final priorTopW = ps.bestQualW > 0 ? ps.bestQualW : ps.bestW;
-      if (bestEff > priorTopW + 0.001) {
-        regressed = false;
-        weightBump = priorTopW > 0;
-      } else if ((bestEff - priorTopW).abs() <= 0.001) {
-        regressed = best.reps < (ps.repsAt[_key(bestEff)] ?? 0);
-      } else {
-        regressed = thisE1 < prior - 0.001;
-      }
+      // worked back from the estimated 1RM, never more than 20% up, never less than the normal step
+      final raw = e1rm(kg, math.min(reps, 20)) / (1 + r.min / 30), cap = kg * 1.2;
+      var v = (raw / g).round() * g;
+      if (v > cap + 0.001) v = (cap / g + 1e-6).floor() * g;
+      to = '${fmt(roundNice(math.max(v, kg + lo)))}$u';
+    }
+    out = Tip('Weight is too light — jump up', 'Target: $to next session, aim to land in $rm reps',
+        'You hit $reps reps at $bl — well past the $rm ${r.label} range, so this weight is too light. Jump up to about $to next session and aim to land back in the $rm range.${reps > r.extreme ? ' That’s a lot of reps for one set, so double check the numbers if that wasn’t intentional.' : ''}');
+  } else if (reps >= r.max) {
+    final nx = span(kg + lo, kg + lo + g);
+    out = Tip('Add weight next time', 'Target: $nx next session, aim for $rm reps',
+        'You hit $reps reps at $bl — the top of the $rm ${r.label} range. Bump the weight to $nx next session and reset toward the $rm rep range.');
+  } else if (reps < r.min) {
+    out = Tip('Build up to ${r.min} reps', 'Maintain $bl, aim for $rm reps',
+        'Top set was $reps reps at $bl — below the $rm ${r.label} range. Keep the same weight next session and aim to reach at least ${r.min} reps. If it still feels too heavy to get there, drop the weight slightly and build back up within $rm.');
+  } else {
+    out = Tip('Add a rep next time', 'Maintain $bl, aim for ${reps + 1} reps',
+        'Top set: $bl × $reps. Keep the same weight and aim for ${reps + 1} reps next session — once you reach ${r.max}, it’s time to add weight.');
+  }
+
+  // Against what you did before. Moving up in weight is progress, also with fewer reps (same idea as the PR rules).
+  var topW = -1.0, anyW = -1.0, bestE = 0.0, atW = 0;
+  for (final s in prior) {
+    if (s.kg > anyW) anyW = s.kg;
+    if (s.reps >= floor && s.kg > topW) topW = s.kg;
+    bestE = math.max(bestE, e1rm(s.kg + bw, s.reps));
+  }
+  if (topW < 0) topW = anyW;
+  if (topW < 0) return out;
+  for (final s in prior) {
+    if ((s.kg - topW).abs() <= 0.001 && s.reps > atW) atW = s.reps;
+  }
+  final best = '${say(topW)} × $atW';
+  if (kg > topW + 0.001) {
+    if (reps < r.min) return Tip(out.headline, out.target, 'New top weight: $bl × $reps. Stay at $bl and add reps each session — from $reps up to at least ${r.min}, then toward ${r.max}, before adding weight again.');
+  } else if (kg >= topW - 0.001) {
+    if (reps < atW) return Tip('Match your recent best', 'Aim for $best', 'Top set here was $bl × $reps, below your best of $best. Match that before you add weight.');
+  } else if (e1rm(eff, reps) < bestE - 0.001) {
+    // lighter than before: staying here can't match the old best, so the next step counts from today's weight
+    return Tip('Work back up', out.target, 'Top set here was $bl × $reps, below your best of $best. ${out.detail}');
+  }
+  return out;
+}
+
+/// The next target for one exercise of a finished workout, from what was logged up to that workout.
+Tip? overloadTip(UserData d, Exercise ex) {
+  final ids = {for (final s in ex.sets) s.id}, key = ex.name.trim().toLowerCase();
+  WorkoutSession? own;
+  for (final s in d.sessions) {
+    if (s.exercises.any((e) => identical(e, ex) || e.sets.any((x) => ids.contains(x.id)))) {
+      own = s;
+      break;
     }
   }
-  final rm = '${r.min}–${r.max}';
-  final bl = describeLoad(d, ex.name, best.kg);
-  String headline, target, detail;
-  if (regressed) {
-    headline = 'Match your recent best';
-    target = 'Maintain $bl until you match your recent best';
-    detail = 'Top set here was $bl × ${best.reps}, below your recent best on ${ex.name}. Aim to match that number before chasing a new PR.';
-  } else if (best.reps > r.overshoot) {
-    final big = roundNiceKg(loadScaledJumpKg(d, bestEff, best.reps, ex.muscle, r.min) - bwOffset);
-    headline = 'Weight is too light — jump up';
-    target = 'Target: ${describeLoad(d, ex.name, big)} next session, aim to land in $rm reps';
-    detail = 'You hit ${best.reps} reps at $bl — well past the $rm ${r.label} range, so this weight is too light. Based on that effort, jump up to about ${describeLoad(d, ex.name, big)} next session — scaled to your current strength — and aim to land back in the $rm range.' +
-        (best.reps > r.extreme ? ' That’s a lot of reps for one set — the jump above is capped to stay realistic rather than trust the math past the point it means anything, so double check the numbers if that rep count wasn’t intentional.' : '');
-  } else if (best.reps >= r.max) {
-    final nr = nextWeightRangeKg(d, bestEff, ex.muscle);
-    final txt = describeLoadRange(d, ex.name, roundNiceKg(nr.lo - bwOffset), roundNiceKg(nr.hi - bwOffset));
-    headline = 'Add weight next time';
-    target = 'Target: $txt next session, aim for $rm reps';
-    detail = 'You hit ${best.reps} reps at $bl — the top of the $rm ${r.label} range. Bump the weight to $txt next session and reset toward the $rm rep range.';
-  } else if (best.reps < r.min) {
-    headline = 'Build up to ${r.min} reps';
-    target = 'Maintain $bl, aim for $rm reps';
-    detail = weightBump
-        ? 'New top weight: $bl × ${best.reps}. Stay at $bl and add reps each session — from ${best.reps} up to at least ${r.min}, then toward ${r.max}, before adding weight again.'
-        : 'Top set was ${best.reps} reps at $bl — below the $rm ${r.label} range. Keep the same weight next session and aim to reach at least ${r.min} reps. If it still feels too heavy to get there, drop the weight slightly and build back up within $rm.';
-  } else {
-    headline = 'Add a rep next time';
-    target = 'Maintain $bl, aim for ${best.reps + 1} reps';
-    detail = 'Top set: $bl × ${best.reps}. Keep the same weight and aim for ${best.reps + 1} reps next session — once you reach ${r.max}, it’s time to add weight.';
-  }
-  return Tip(headline, target, detail);
+  final at = own?.when;
+  return nextTarget(
+    sets: [for (final x in ex.sets) (kg: x.kg, reps: x.reps)],
+    prior: [
+      for (final s in d.sessions)
+        if (own == null || identical(s, own) || (!s.active && (at == null || s.when == null || !s.when!.isAfter(at))))
+          for (final e in s.exercises)
+            if (e.name.trim().toLowerCase() == key)
+              for (final x in e.sets)
+                if (!ids.contains(x.id)) (kg: x.kg, reps: x.reps),
+    ],
+    hold: Eff.isHold(ex.name),
+    bwMove: Eff.isBw(ex.name),
+    bodyweight: Eff.bw,
+    goal: '${d.rawSettings['goal'] ?? 'hypertrophy'}',
+    iso: coachIsIso(ex.name),
+    muscle: ex.muscle,
+    unit: d.unit,
+  );
 }
 
 /// The short "try" line under Last best on the Log card (Pro only, before the first working set).

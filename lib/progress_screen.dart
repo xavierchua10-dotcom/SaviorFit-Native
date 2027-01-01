@@ -397,7 +397,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
                 onPageChanged: (i) => setState(() => page = i),
                 children: [
                   CustomPaint(size: Size.infinite, painter: _ChartPainter(pts, fac, bars: false, col: trendCol, weight: showWeight)),
-                  CustomPaint(size: Size.infinite, painter: _ChartPainter(pts, fac, bars: true, col: trendCol, weight: showWeight)),
+                  CustomPaint(size: Size.infinite, painter: _ChartPainter(pts, fac, bars: true, col: trendCol, weight: showWeight, hold: hold)),
                 ],
               ),
       ),
@@ -674,8 +674,18 @@ class _NamePickerState extends State<_NamePicker> {
   }
 }
 
+/// The gap between two chart lines: 1, 2, 5, 10, 20, 50... with at most 5 gaps.
+double chartStep(double range) {
+  var s = 1.0;
+  for (var i = 0; s * 5 < range; i++) {
+    s *= i % 3 == 1 ? 2.5 : 2;
+  }
+  return s;
+}
+
 class _ChartPainter extends CustomPainter {
-  _ChartPainter(this.pts, this.f, {required this.bars, this.col = const Color(0xFFF2B134), this.weight = false});
+  _ChartPainter(this.pts, this.f, {required this.bars, this.col = const Color(0xFFF2B134), this.weight = false, this.hold = false});
+  final bool hold; // one bar: the seconds
   final List<_Pt> pts;
   final double f;
   final bool bars;
@@ -697,7 +707,7 @@ class _ChartPainter extends CustomPainter {
     final h = size.height - bottom - top;
     double maxV = 0;
     for (final p in pts) {
-      final a = ((bars || weight) ? p.top : p.e1rm) * f;
+      final a = ((bars || weight) && !hold ? p.top : p.e1rm) * f;
       final b = p.e1rm * f;
       if (a > maxV) maxV = a;
       if (b > maxV) maxV = b;
@@ -714,9 +724,10 @@ class _ChartPainter extends CustomPainter {
     if (maxV - minV < 1) maxV = minV + 1;
     double y(double v) => top + h - (v - minV) / (maxV - minV) * h;
 
+    // lines on whole numbers (60, 62, 64), so a point always sits where its number says
     final grid = Paint()..color = line.withValues(alpha: .6)..strokeWidth = 1;
-    for (int i = 0; i < 4; i++) {
-      final v = minV + (maxV - minV) * i / 3;
+    final st = chartStep(maxV - minV);
+    for (var v = (minV / st).ceil() * st; v <= maxV + .001; v += st) {
       canvas.drawLine(Offset(left, y(v)), Offset(size.width, y(v)), grid);
       _text(canvas, v.round().toString(), Offset(left - 6, y(v)), right: true);
     }
@@ -728,8 +739,8 @@ class _ChartPainter extends CustomPainter {
       for (int i = 0; i < n; i++) {
         final cx = x(i);
         final r1 = Rect.fromLTRB(cx - bw - 1, y(pts[i].top * f), cx - 1, y(minV));
-        final r2 = Rect.fromLTRB(cx + 1, y(pts[i].e1rm * f), cx + bw + 1, y(minV));
-        canvas.drawRRect(RRect.fromRectAndCorners(r1, topLeft: Radius.circular(3), topRight: Radius.circular(3)), Paint()..color = txt.withValues(alpha: .85));
+        final r2 = Rect.fromLTRB(hold ? cx - bw / 2 : cx + 1, y(pts[i].e1rm * f), hold ? cx + bw / 2 : cx + bw + 1, y(minV));
+        if (!hold) canvas.drawRRect(RRect.fromRectAndCorners(r1, topLeft: Radius.circular(3), topRight: Radius.circular(3)), Paint()..color = txt.withValues(alpha: .85));
         canvas.drawRRect(RRect.fromRectAndCorners(r2, topLeft: Radius.circular(3), topRight: Radius.circular(3)), Paint()..color = gold);
       }
     } else {
