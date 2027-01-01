@@ -145,7 +145,7 @@ class _BriefScreenState extends State<BriefScreen> {
       for (final e in l) {
         final d = _day(e.time);
         if (d != last) {
-          rows.add(Padding(padding: EdgeInsets.fromLTRB(2, 14, 0, 6), child: Text(d.toUpperCase(), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.2, color: faint))));
+          rows.add(Padding(padding: EdgeInsets.fromLTRB(2, 14, 0, 6), child: Text(d, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: faint))));
           last = d;
         }
         rows.add(Container(
@@ -153,12 +153,12 @@ class _BriefScreenState extends State<BriefScreen> {
           padding: EdgeInsets.fromLTRB(12, 10, 4, 10),
           decoration: cardDeco(22),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(width: 46, child: Text(_hm(e.time), style: TextStyle(fontFamily: 'JBMono', fontSize: 12, color: dim))),
+            SizedBox(width: 46, child: Text(_hm(e.time), style: TextStyle(fontFamily: 'Figtree', fontSize: 13, color: dim))),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(e.message, style: TextStyle(fontSize: 13.5, color: txt, height: 1.35)),
                 SizedBox(height: 5),
-                Container(padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2), decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(99)), child: Text(e.tag, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: gold))),
+                Container(padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2), decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(99)), child: Text(e.tag, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: goldTxt))),
               ]),
             ),
             PressFx(child: IconButton(
@@ -179,8 +179,8 @@ class _BriefScreenState extends State<BriefScreen> {
         backgroundColor: bg,
         elevation: 0,
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('BRIEF', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600)),
-          Text('Auto-clears after $win${widget.pro ? ' · PRO' : ''}', style: TextStyle(fontSize: 11, color: faint)),
+          Text('Brief', style: TextStyle(fontFamily: 'Figtree', fontSize: 18, fontWeight: FontWeight.w600)),
+          Text('Auto-clears after $win${widget.pro ? ' · Pro' : ''}', style: TextStyle(fontSize: 12.5, color: faint)),
         ]),
       ),
       body: l == null
@@ -192,7 +192,7 @@ class _BriefScreenState extends State<BriefScreen> {
                 Padding(
                   padding: EdgeInsets.only(top: 8),
                   child: Row(children: [
-                    Expanded(child: Text('Pro keeps this for 7 days instead of 24h.', style: TextStyle(fontSize: 12, color: dim))),
+                    Expanded(child: Text('Pro keeps this for 7 days instead of 24h.', style: TextStyle(fontSize: 13, color: dim))),
                     SrAction('Upgrade', onTap: widget.onUpgrade),
                   ]),
                 ),

@@ -146,11 +146,11 @@ class _ProfileHeroState extends State<ProfileHero> with SingleTickerProviderStat
     Widget stat(String v, String l, {bool flame = false}) => Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(v, style: disp(29, h: 1.2)))),
+              Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(v, style: disp(23, h: 1.25)))),
               if (flame && p.streak > 0)
                 Transform.translate(
                   offset: Offset(0, -4),
-                  child: IgnorePointer(child: SizedBox(width: 34, height: 36, child: AnimatedBuilder(animation: _flame, builder: (_, __) => CustomPaint(painter: _FlamePainter(_flame.value, p.streak))))),
+                  child: IgnorePointer(child: SizedBox(width: 26, height: 28, child: AnimatedBuilder(animation: _flame, builder: (_, __) => CustomPaint(painter: _FlamePainter(_flame.value, p.streak))))),
                 ),
             ]),
             Text(l, style: TextStyle(fontSize: 14, color: dim)),
@@ -160,29 +160,13 @@ class _ProfileHeroState extends State<ProfileHero> with SingleTickerProviderStat
       Row(children: [
         PressFx(child: GestureDetector(
           onTap: canEdit ? () => pickAvatar(context, data, widget.uid!, widget.onData!) : null,
-          child: SizedBox(
-            width: 74,
-            height: 72,
-            child: Stack(clipBehavior: Clip.none, children: [
-              Container(
-                width: 68,
-                height: 68,
-                clipBehavior: Clip.antiAlias,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(center: Alignment(-.3, -.5), radius: .9, colors: [Color(0xFF3A3A3A), Colors.black]),
-                  boxShadow: [BoxShadow(color: Colors.black.withOpacity(Pal.light ? .18 : .45), blurRadius: 12, offset: Offset(0, 7))],
-                ),
-                child: av == null ? Image.asset('assets/logo-mark.png', width: 58, height: 58, fit: BoxFit.contain) : AvatarBadge(av, size: 44, bare: true),
-              ),
-              if (canEdit)
-                Positioned(
-                  right: 0,
-                  bottom: 0,
-                  child: Container(width: 28, height: 28, decoration: raisedDeco(14), child: Icon(Icons.edit_outlined, size: 14, color: txt, semanticLabel: 'Change picture')),
-                ),
-            ]),
+          child: Container(
+            width: 66,
+            height: 66,
+            clipBehavior: Clip.antiAlias,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.black),
+            child: Semantics(label: canEdit ? 'Change picture' : 'Profile picture', child: av == null ? Image.asset('assets/logo-mark.png', width: 54, height: 54, fit: BoxFit.contain) : AvatarBadge(av, size: 44, bare: true)),
           ),
         )),
         SizedBox(width: 12),
@@ -193,22 +177,14 @@ class _ProfileHeroState extends State<ProfileHero> with SingleTickerProviderStat
           ]),
         ),
         SizedBox(width: 10),
-        PressFx(child: GestureDetector(
-          onTap: () => shareProfile(context, data),
-          child: Container(
-            height: 46,
-            padding: EdgeInsets.symmetric(horizontal: 20),
-            alignment: Alignment.center,
-            decoration: goldDeco(23),
-            child: Text('Share', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: inkOnGold)),
-          ),
-        )),
+        if (p.workouts > 0) TileBtn('Share', card: true, height: 46, padding: 20, onTap: () => shareProfile(context, data)),
       ]),
+      if (p.workouts > 0) ...[
       SizedBox(height: 22),
       FittedBox(
         fit: BoxFit.scaleDown,
         alignment: Alignment.centerLeft,
-        child: Text.rich(TextSpan(children: [TextSpan(text: _big(data, p.totalKg), style: disp(62)), TextSpan(text: ' ${data.unit}', style: disp(28, color: dim))])),
+        child: Text.rich(TextSpan(children: [TextSpan(text: _big(data, p.totalKg), style: disp(50)), TextSpan(text: ' ${data.unit}', style: disp(50))])),
       ),
       Text('lifted in total', style: TextStyle(fontSize: 15, color: dim)),
       SizedBox(height: 18),
@@ -219,14 +195,15 @@ class _ProfileHeroState extends State<ProfileHero> with SingleTickerProviderStat
         SizedBox(width: 10),
         stat('${p.prs}', p.prs == 1 ? 'record' : 'records'),
       ]),
+      ],
       SizedBox(height: 26),
-      Text('Best lifts', style: disp(22)),
+      Text('Best lifts', style: disp(21)),
       SizedBox(height: 4),
       if (p.top.isEmpty) Padding(padding: EdgeInsets.only(top: 4, bottom: 14), child: Text('Log a few workouts and your heaviest lifts show up here.', style: TextStyle(fontSize: 14, color: dim))),
       for (final l in p.top)
         Container(
           padding: EdgeInsets.symmetric(vertical: 14),
-          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: line.withOpacity(.65)))),
+          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: line))),
           child: Row(children: [
             Expanded(child: Text(l.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16, color: txt))),
             SizedBox(width: 10),

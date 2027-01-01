@@ -31,7 +31,7 @@ class RestClock extends StatelessWidget {
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               SizedBox(width: 24, height: 24, child: CustomPaint(painter: _RingPainter(frac))),
               SizedBox(width: 8),
-              Text(fmtMMSS(r), style: TextStyle(fontFamily: 'JBMono', fontSize: 16, fontWeight: FontWeight.w700, color: gold)),
+              Text(fmtMMSS(r), style: TextStyle(fontFamily: 'Figtree', fontSize: 16, fontWeight: FontWeight.w700, color: goldTxt)),
             ]),
           ),
         ),
@@ -44,7 +44,7 @@ class RestClock extends StatelessWidget {
         padding: EdgeInsets.symmetric(horizontal: 16),
         alignment: Alignment.center,
         decoration: BoxDecoration(color: ok, borderRadius: BorderRadius.circular(99)),
-        child: Text('GO!', style: TextStyle(fontFamily: 'Oswald', fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: 1.2, color: Color(0xFF10261C))),
+        child: Text('GO!', style: TextStyle(fontFamily: 'Figtree', fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF10261C))),
       );
     }
     return idle;
@@ -140,8 +140,8 @@ class _RestCardState extends State<_RestCard> {
             ),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                Text('RESTING', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.8, color: dim)),
-                Text(fmtMMSS(timer.remaining), style: TextStyle(fontFamily: 'JBMono', fontSize: 26, fontWeight: FontWeight.w700, color: gold)),
+                Text('Resting', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: dim)),
+                Text(fmtMMSS(timer.remaining), style: TextStyle(fontFamily: 'Figtree', fontSize: 26, fontWeight: FontWeight.w700, color: goldTxt)),
               ]),
               SizedBox(height: 12),
               Row(children: [

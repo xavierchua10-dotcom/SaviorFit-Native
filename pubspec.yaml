@@ -58,6 +58,16 @@ flutter:
           weight: 600
         - asset: assets/fonts/oswald-700.ttf
           weight: 700
+    - family: Figtree
+      fonts:
+        - asset: assets/fonts/figtree-400.ttf
+          weight: 400
+        - asset: assets/fonts/figtree-500.ttf
+          weight: 500
+        - asset: assets/fonts/figtree-600.ttf
+          weight: 600
+        - asset: assets/fonts/figtree-700.ttf
+          weight: 700
     - family: Inter
       fonts:
         - asset: assets/fonts/inter-400.ttf

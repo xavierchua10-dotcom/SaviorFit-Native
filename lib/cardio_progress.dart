@@ -7,7 +7,7 @@ import 'pro.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-const _cpColor = Color(0xFF4FC3D9);
+Color get _cpColor => Pal.light ? const Color(0xFF1B7F98) : blue;
 const _mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 class _Act {
@@ -54,7 +54,8 @@ String _clock(num s) {
 }
 
 class CardioProgress extends StatefulWidget {
-  CardioProgress({super.key, required this.data, required this.act, required this.onPick, required this.onPro, required this.onAct, this.uid, this.onData});
+  CardioProgress({super.key, required this.data, required this.act, required this.onPick, required this.onPro, required this.onAct, this.uid, this.onData, this.onAdd});
+  final VoidCallback? onAdd;
   final String? uid;
   final void Function(UserData)? onData;
   final UserData data;
@@ -141,14 +142,7 @@ class _CardioProgressState extends State<CardioProgress> {
   Widget build(BuildContext context) {
     final acts = _acts(d);
     if (acts.isEmpty) {
-      return Padding(
-        padding: EdgeInsets.fromLTRB(24, 60, 24, 0),
-        child: Column(children: [
-          Icon(Icons.favorite_border, size: 40, color: faint),
-          SizedBox(height: 12),
-          Text('No cardio logged yet.\nAdd Exercise → filter → Cardio, then finish a session.', textAlign: TextAlign.center, style: TextStyle(color: dim, fontSize: 14, height: 1.45)),
-        ]),
-      );
+      return EmptyPage(icon: Icons.directions_run_rounded, title: 'No cardio yet', text: 'Log a run, a walk or a ride. The goal is 150 minutes a week.', button: widget.onAdd == null ? null : 'Add cardio', onTap: widget.onAdd);
     }
     final pro = d.isPro;
     String? actName;
@@ -197,7 +191,7 @@ class _CardioProgressState extends State<CardioProgress> {
               padding: EdgeInsets.symmetric(vertical: 9),
               decoration: BoxDecoration(color: mt == k ? gold : Colors.transparent, borderRadius: BorderRadius.circular(10)),
               alignment: Alignment.center,
-              child: Text(t.toUpperCase(), style: TextStyle(fontFamily: 'Oswald', fontSize: 13, fontWeight: FontWeight.w600, letterSpacing: 1, color: mt == k ? ink : dim)),
+              child: Text(t, style: TextStyle(fontFamily: 'Figtree', fontSize: 13, fontWeight: FontWeight.w600, color: mt == k ? ink : dim)),
             ),
           )),
         );
@@ -207,8 +201,8 @@ class _CardioProgressState extends State<CardioProgress> {
           child: Container(
             margin: EdgeInsets.only(right: 8),
             padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            decoration: BoxDecoration(color: on ? _cpColor.withOpacity(.16) : panel, borderRadius: BorderRadius.circular(20), border: Border.all(color: on ? _cpColor : line)),
-            child: Text(label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: on ? _cpColor : dim)),
+            decoration: BoxDecoration(color: on ? txt : panel, borderRadius: BorderRadius.circular(20)),
+            child: Text(label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: on ? bg : txt)),
           ),
         ));
 
@@ -252,14 +246,14 @@ class _CardioProgressState extends State<CardioProgress> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Icon(ic, size: 16, color: _cpColor),
               SizedBox(height: 8),
-              Text(k.toUpperCase(), style: TextStyle(fontFamily: 'JBMono', fontSize: 9.5, letterSpacing: 1.1, color: faint, fontWeight: FontWeight.w700)),
+              Text(k, style: TextStyle(fontFamily: 'Figtree', fontSize: 12, color: faint, fontWeight: FontWeight.w700)),
               SizedBox(height: 3),
               Text.rich(TextSpan(children: [
-                TextSpan(text: v, style: TextStyle(fontFamily: 'Oswald', fontSize: 20, fontWeight: FontWeight.w700, color: txt)),
-                TextSpan(text: ' $small', style: TextStyle(fontSize: 10.5, color: faint)),
+                TextSpan(text: v, style: TextStyle(fontFamily: 'Figtree', fontSize: 20, fontWeight: FontWeight.w700, color: txt)),
+                TextSpan(text: ' $small', style: TextStyle(fontSize: 12, color: faint)),
               ])),
               SizedBox(height: 2),
-              Text(when, style: TextStyle(fontSize: 10.5, color: faint)),
+              Text(when, style: TextStyle(fontSize: 12, color: faint)),
             ]),
           ),
         );
@@ -269,9 +263,9 @@ class _CardioProgressState extends State<CardioProgress> {
             padding: EdgeInsets.fromLTRB(14, 12, 14, 12),
             decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(18)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(l.toUpperCase(), style: TextStyle(fontSize: 10, color: faint, letterSpacing: 1.2, fontWeight: FontWeight.w700)),
+              Text(l, style: TextStyle(fontSize: 12, color: faint, fontWeight: FontWeight.w700)),
               SizedBox(height: 6),
-              Text(v, style: TextStyle(fontFamily: 'Oswald', fontSize: 22, fontWeight: FontWeight.w700, color: _cpColor, height: 1)),
+              Text(v, style: TextStyle(fontFamily: 'Figtree', fontSize: 22, fontWeight: FontWeight.w700, color: _cpColor, height: 1)),
             ]),
           ),
         );
@@ -283,7 +277,7 @@ class _CardioProgressState extends State<CardioProgress> {
     ];
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Padding(padding: EdgeInsets.only(bottom: 4), child: Text('CARDIO', style: TextStyle(fontSize: 11, color: faint, letterSpacing: 1.6, fontWeight: FontWeight.w700))),
+      Padding(padding: EdgeInsets.only(bottom: 4), child: Text('Cardio', style: TextStyle(fontSize: 12.5, color: faint, fontWeight: FontWeight.w700))),
       PressFx(child: GestureDetector(
         onTap: widget.onPick,
         child: Container(
@@ -292,7 +286,7 @@ class _CardioProgressState extends State<CardioProgress> {
           child: Row(children: [
             Container(width: 40, height: 40, decoration: BoxDecoration(color: _cpColor.withOpacity(.14), shape: BoxShape.circle), child: Icon(Icons.favorite, color: _cpColor, size: 20)),
             SizedBox(width: 12),
-            Expanded(child: Text((actName ?? 'All cardio').toUpperCase(), maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Oswald', fontSize: 19, fontWeight: FontWeight.w600, letterSpacing: .6))),
+            Expanded(child: Text((actName ?? 'All cardio'), maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Figtree', fontSize: 19, fontWeight: FontWeight.w600))),
             Icon(Icons.keyboard_arrow_down_rounded, color: gold),
           ]),
         ),
@@ -343,7 +337,7 @@ class _CardioProgressState extends State<CardioProgress> {
                     margin: EdgeInsets.symmetric(horizontal: 4),
                     padding: EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                     decoration: BoxDecoration(color: rg == r ? gold.withOpacity(.16) : Colors.transparent, borderRadius: BorderRadius.circular(12), border: Border.all(color: rg == r ? gold : line)),
-                    child: Text(r == 'session' ? 'Session' : r == 'week' ? 'Week' : 'Month', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: rg == r ? gold : dim)),
+                    child: Text(r == 'session' ? 'Session' : r == 'week' ? 'Week' : 'Month', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: rg == r ? gold : dim)),
                   ),
                 )),
             ])
@@ -353,10 +347,10 @@ class _CardioProgressState extends State<CardioProgress> {
               child: Container(
                 padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: line)),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.lock_outline, size: 12, color: gold), SizedBox(width: 6), Text('Pro views', style: TextStyle(fontSize: 12, color: gold, fontWeight: FontWeight.w700))]),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.lock_outline, size: 12, color: gold), SizedBox(width: 6), Text('Pro views', style: TextStyle(fontSize: 13, color: goldTxt, fontWeight: FontWeight.w700))]),
               ),
             )),
-          if (!pro && win.length < all.length) Padding(padding: EdgeInsets.only(top: 8), child: Text('Showing your last 3 months · Pro shows your full history', style: TextStyle(fontSize: 11, color: faint))),
+          if (!pro && win.length < all.length) Padding(padding: EdgeInsets.only(top: 8), child: Text('Showing your last 3 months · Pro shows your full history', style: TextStyle(fontSize: 12.5, color: faint))),
         ]),
       ),
       SizedBox(height: 12),
@@ -381,7 +375,7 @@ class _CardioChart extends CustomPainter {
   final bool session;
 
   void _text(Canvas c, String t, Offset o, {bool right = false, bool center = false}) {
-    final tp = TextPainter(text: TextSpan(text: t, style: TextStyle(color: faint, fontSize: 10)), textDirection: TextDirection.ltr)..layout();
+    final tp = TextPainter(text: TextSpan(text: t, style: TextStyle(color: faint, fontSize: 12)), textDirection: TextDirection.ltr)..layout();
     var dx = o.dx;
     if (right) dx -= tp.width;
     if (center) dx -= tp.width / 2;
@@ -489,10 +483,10 @@ class _CpWeekState extends State<_CpWeek> {
       decoration: BoxDecoration(color: Color.alphaBlend(_cpColor.withOpacity(Pal.light ? .16 : .12), panel), borderRadius: BorderRadius.circular(22)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Expanded(child: Text('THIS WEEK', style: TextStyle(fontFamily: 'JBMono', fontSize: 10, letterSpacing: 1.6, color: _cpColor, fontWeight: FontWeight.w700))),
+          Expanded(child: Text('This week', style: TextStyle(fontFamily: 'Figtree', fontSize: 12, color: _cpColor, fontWeight: FontWeight.w700))),
           PressFx(child: GestureDetector(
             onTap: () => setState(() => open = !open),
-            child: Padding(padding: EdgeInsets.fromLTRB(8, 4, 0, 4), child: Text('GOAL $goal MIN', style: TextStyle(fontFamily: 'JBMono', fontSize: 10.5, letterSpacing: 1, color: _cpColor, fontWeight: FontWeight.w700))),
+            child: Padding(padding: EdgeInsets.fromLTRB(8, 4, 0, 4), child: Text('Goal $goal min', style: TextStyle(fontFamily: 'Figtree', fontSize: 12, color: _cpColor, fontWeight: FontWeight.w700))),
           )),
         ]),
         if (open) ...[
@@ -504,9 +498,9 @@ class _CpWeekState extends State<_CpWeek> {
         ],
         SizedBox(height: 6),
         Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-          Text('$mins', style: TextStyle(fontFamily: 'Oswald', fontSize: 32, fontWeight: FontWeight.w600, color: txt)),
+          Text('$mins', style: TextStyle(fontFamily: 'Figtree', fontSize: 32, fontWeight: FontWeight.w600, color: txt)),
           SizedBox(width: 8),
-          Text('of $goal min · ${left > 0 ? '$left to go' : 'goal hit'}', style: TextStyle(fontFamily: 'JBMono', fontSize: 11.5, color: dim, fontWeight: FontWeight.w500)),
+          Text('of $goal min · ${left > 0 ? '$left to go' : 'goal hit'}', style: TextStyle(fontFamily: 'Figtree', fontSize: 12.5, color: dim, fontWeight: FontWeight.w500)),
         ]),
         SizedBox(height: 10),
         ClipRRect(
@@ -531,7 +525,7 @@ class _CpWeekState extends State<_CpWeek> {
                   ),
                 ),
                 SizedBox(height: 4),
-                Text(letters[i], style: TextStyle(fontFamily: 'JBMono', fontSize: 9.5, color: dim, fontWeight: FontWeight.w600)),
+                Text(letters[i], style: TextStyle(fontFamily: 'Figtree', fontSize: 12, color: dim, fontWeight: FontWeight.w600)),
               ]),
             ),
         ]),

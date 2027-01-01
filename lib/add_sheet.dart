@@ -16,10 +16,10 @@ class AddButton extends StatelessWidget {
       child: PressFx(child: GestureDetector(
         onTap: onTap,
         child: Container(
-          width: 56,
-          height: 56,
-          decoration: raisedDeco(20),
-          child: Icon(Icons.add_rounded, size: 32, color: Pal.light ? Color(0xFF9A6700) : gold),
+          width: 52,
+          height: 52,
+          decoration: raisedDeco(18),
+          child: Icon(Icons.add_rounded, size: 29, color: txt),
         ),
       )),
     );
@@ -49,141 +49,41 @@ class StreakPill extends StatelessWidget {
   }
 }
 
-/// What the + opens: an empty workout, your routines, templates and cardio.
+/// What the + opens: an empty workout, your routines, templates, cardio and your gyms.
 Future<void> showAddSheet(
   BuildContext context, {
   required UserData data,
   required VoidCallback onBuild,
-  required void Function(Routine) onRoutine,
   required VoidCallback onRoutines,
   required VoidCallback onTemplates,
   required VoidCallback onCardio,
+  VoidCallback? onGyms,
 }) {
+  final open = data.active?.exercises.isNotEmpty ?? false;
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: panel,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
-    builder: (ctx) => AddSheet(data: data, onBuild: onBuild, onRoutine: onRoutine, onRoutines: onRoutines, onTemplates: onTemplates, onCardio: onCardio),
-  );
-}
-
-class AddSheet extends StatelessWidget {
-  AddSheet({super.key, required this.data, required this.onBuild, required this.onRoutine, required this.onRoutines, required this.onTemplates, required this.onCardio});
-  final UserData data;
-  final VoidCallback onBuild, onRoutines, onTemplates, onCardio;
-  final void Function(Routine) onRoutine;
-
-  @override
-  Widget build(BuildContext context) {
-    final open = data.active != null && data.active!.exercises.isNotEmpty;
-    void pick(VoidCallback act) {
-      Navigator.of(context).pop();
-      act();
-    }
-
-    // Routines you have not done today first, then the longest break first (same order as before on Log).
-    DateTime day(DateTime d) => DateTime(d.year, d.month, d.day);
-    final today = day(DateTime.now());
-    final last = <String, DateTime>{};
-    for (final s in data.done) {
-      final k = s.title.toLowerCase().trim();
-      if (s.when != null && (last[k] == null || s.when!.isAfter(last[k]!))) last[k] = s.when!;
-    }
-    int gapOf(Routine r) {
-      final t = last[r.name.toLowerCase().trim()];
-      return t == null ? 999 : today.difference(day(t)).inDays;
-    }
-
-    final routines = [...data.routines]..sort((a, b) {
-        final fa = gapOf(a) == 0, fb = gapOf(b) == 0;
-        if (fa != fb) return fa ? 1 : -1;
-        return gapOf(b).compareTo(gapOf(a));
-      });
-
-    Widget routineTile(Routine r, bool first) {
-      final g = gapOf(r);
-      final n = r.exercises.length;
-      return Expanded(
-        child: PressFx(child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: open ? null : () => pick(() => onRoutine(r)),
-          child: Container(
-            padding: EdgeInsets.all(14),
-            decoration: raisedDeco(20),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(r.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: txt)),
-              SizedBox(height: 3),
-              Text('$n exercise${n == 1 ? '' : 's'} · ${g >= 999 ? 'new' : (g == 0 ? 'today' : '${g}d ago')}', style: TextStyle(fontSize: 12, color: dim)),
-            ]),
-          ),
-        )),
-      );
-    }
-
-    Widget tile(IconData icon, String title, String sub, VoidCallback act) => Expanded(
-          child: PressFx(child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => pick(act),
-            child: Container(
-              padding: EdgeInsets.all(14),
-              decoration: raisedDeco(20),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Container(width: 40, height: 40, decoration: BoxDecoration(color: gold.withOpacity(.14), borderRadius: BorderRadius.circular(14)), child: Icon(icon, size: 20, color: gold)),
-                SizedBox(height: 8),
-                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Oswald', fontSize: 16, fontWeight: FontWeight.w600, color: txt)),
-                SizedBox(height: 2),
-                Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: dim)),
-              ]),
-            ),
-          )),
-        );
-
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(16, 12, 16, 16),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: line, borderRadius: BorderRadius.circular(2)))),
-          Row(children: [
-            Expanded(child: Text('Add a workout', style: disp(26))),
-            IconButton(onPressed: () => Navigator.of(context).pop(), tooltip: 'Close', icon: Icon(Icons.close, color: dim)),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+    builder: (ctx) {
+      Widget row(IconData icon, String title, VoidCallback act, {bool last = false}) => SheetRow(icon: icon, title: title, last: last, onTap: () {
+            Navigator.of(ctx).pop();
+            act();
+          });
+      return SafeArea(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(20, 22, 20, 12),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Add a workout', style: disp(25)),
+            SizedBox(height: 4),
+            row(open ? Icons.fitness_center_rounded : Icons.add_rounded, open ? 'Back to your workout' : 'Empty workout', onBuild),
+            if (!open) row(Icons.format_list_bulleted_rounded, 'My routines', onRoutines),
+            if (!open) row(Icons.event_note_outlined, 'Templates', onTemplates),
+            row(Icons.directions_run_rounded, 'Cardio', onCardio, last: onGyms == null),
+            if (onGyms != null) row(Icons.place_outlined, 'My gyms', onGyms, last: true),
           ]),
-          SizedBox(height: 6),
-          PressFx(child: GestureDetector(
-            onTap: () => pick(onBuild),
-            child: Container(
-              height: 54,
-              alignment: Alignment.center,
-              decoration: goldDeco(18),
-              child: Text(open ? 'Back to your workout' : 'Empty workout', style: disp(20, color: inkOnGold, w: FontWeight.w700)),
-            ),
-          )),
-          if (routines.isNotEmpty) ...[
-            Padding(
-              padding: EdgeInsets.fromLTRB(2, 18, 2, 10),
-              child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-                Text('Your routines', style: disp(18)),
-                if (routines.length > 2) PressFx(child: GestureDetector(onTap: () => pick(onRoutines), child: Text('See all (${routines.length})', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: gold)))),
-              ]),
-            ),
-            Row(children: [
-              for (int i = 0; i < routines.take(2).length; i++) ...[
-                if (i > 0) SizedBox(width: 10),
-                routineTile(routines[i], i == 0),
-              ],
-              if (routines.length == 1) ...[SizedBox(width: 10), Expanded(child: SizedBox())],
-            ]),
-          ],
-          Padding(
-            padding: EdgeInsets.only(top: 14),
-            child: Row(children: [
-              tile(Icons.event_note_outlined, 'Templates', 'Ready-made splits', onTemplates),
-              SizedBox(width: 10),
-              tile(Icons.directions_run_rounded, 'Cardio', 'Run, walk, cycle', onCardio),
-            ]),
-          ),
-        ]),
-      ),
-    );
-  }
+        ),
+      );
+    },
+  );
 }

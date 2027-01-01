@@ -38,13 +38,13 @@ class MgStat {
   /// off = no sets, build = under target, good = on target, over = past the cap
   String get st => !on ? 'off' : sets > cap ? 'over' : (sets >= floor ? 'good' : (sets > 0 ? 'build' : 'off'));
 
-  String get statusText => !on ? 'NOT TRACKED' : st == 'over'
+  String get statusText => !on ? 'Not tracked' : st == 'over'
       ? 'OVER CAP +${sets - cap}'
       : st == 'good'
-          ? 'ON TARGET'
+          ? 'On target'
           : st == 'build'
               ? '${floor - sets} TO GO'
-              : 'NOT TRAINED';
+              : 'Not trained';
 }
 
 Map<String, MgStat> weeklyMuscleVolume(UserData data) {

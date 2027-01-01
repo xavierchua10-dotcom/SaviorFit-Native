@@ -9,7 +9,7 @@ Future<void> _sheet(BuildContext context, Widget child) => showModalBottomSheet<
       context: context,
       isScrollControlled: true,
       backgroundColor: panel,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (_) => child,
     );
 
@@ -83,7 +83,7 @@ Future<void> showPlateCalc(BuildContext context, {required String unit, double? 
       context: context,
       isScrollControlled: true,
       backgroundColor: panel,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (_) => _PlateCalc(unit: unit, start: startWeight, canUse: canUse),
     );
 
@@ -144,21 +144,21 @@ class _PlateCalcState extends State<_PlateCalc> {
 
   @override
   Widget build(BuildContext context) {
-    final u = widget.unit.toUpperCase();
+    final u = widget.unit;
     return SafeArea(
       child: Padding(
         padding: EdgeInsets.fromLTRB(18, 0, 18, 18),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Center(child: _grab()),
-          Text('PLATE CALCULATOR', style: TextStyle(fontFamily: 'Oswald', fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: 1.6, color: txt)),
+          Text('Plate calculator', style: TextStyle(fontFamily: 'Figtree', fontSize: 16, fontWeight: FontWeight.w700, color: txt)),
           SizedBox(height: 6),
           SizedBox(height: 210, width: double.infinity, child: Stage3D(mode: 'plate', ctl: stage)),
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             _round(Icons.remove, () => _set(() => target = (target - step).clamp(bar, 1000).toDouble())),
             SizedBox(width: 18),
             Column(children: [
-              Text(_n(target), style: TextStyle(fontFamily: 'Oswald', fontSize: 40, fontWeight: FontWeight.w700, color: gold, height: 1)),
-              Text(u, style: TextStyle(fontFamily: 'JBMono', fontSize: 11, color: dim)),
+              Text(_n(target), style: TextStyle(fontFamily: 'Figtree', fontSize: 40, fontWeight: FontWeight.w700, color: goldTxt, height: 1)),
+              Text(u, style: TextStyle(fontFamily: 'Figtree', fontSize: 12.5, color: dim)),
             ]),
             SizedBox(width: 18),
             _round(Icons.add, () => _set(() => target += step)),
@@ -170,7 +170,7 @@ class _PlateCalcState extends State<_PlateCalc> {
               bar = bars[(i + 1) % bars.length];
               if (target < bar) target = bar;
             }),
-            child: Text('PER SIDE · BAR ${_n(bar)} $u ↻', style: TextStyle(fontFamily: 'JBMono', fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: dim)),
+            child: Text('Each side, bar ${_n(bar)} $u ↻', style: TextStyle(fontFamily: 'Figtree', fontSize: 12.5, fontWeight: FontWeight.w700, color: dim)),
           )),
           SizedBox(height: 8),
           if (per.isEmpty)
@@ -184,7 +184,7 @@ class _PlateCalcState extends State<_PlateCalc> {
                   child: Text(_n(p[0]), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: (p[1].toInt() == 0xe9e6df || p[1].toInt() == 0xe5b92e || p[1].toInt() == 0xaab2ba) ? Color(0xFF14161A) : Colors.white)),
                 ),
             ]),
-          if (left > .001) Padding(padding: EdgeInsets.only(top: 6), child: Text('Closest load — ${_n(left)} ${widget.unit} short with these plates', style: TextStyle(fontSize: 12, color: dim))),
+          if (left > .001) Padding(padding: EdgeInsets.only(top: 6), child: Text('Closest load — ${_n(left)} ${widget.unit} short with these plates', style: TextStyle(fontSize: 13, color: dim))),
           if (widget.canUse) ...[
             SizedBox(height: 12),
             PressFx(child: GestureDetector(
@@ -197,7 +197,7 @@ class _PlateCalcState extends State<_PlateCalc> {
                 padding: EdgeInsets.symmetric(vertical: 14),
                 alignment: Alignment.center,
                 decoration: goldDeco(14),
-                child: Text('USE THIS WEIGHT', style: TextStyle(fontFamily: 'Oswald', fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 1.4, color: ink)),
+                child: Text('Use this weight', style: TextStyle(fontFamily: 'Figtree', fontSize: 14, fontWeight: FontWeight.w700, color: ink)),
               ),
             )),
           ],
@@ -217,7 +217,7 @@ Future<void> showHourglass(BuildContext context, RestTimer timer) => showModalBo
       context: context,
       isScrollControlled: true,
       backgroundColor: panel,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (_) => _Hourglass(timer: timer),
     );
 
@@ -262,10 +262,10 @@ class _HourglassState extends State<_Hourglass> {
         padding: EdgeInsets.fromLTRB(18, 0, 18, 18),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Center(child: _grab()),
-          Text('RESTING', style: TextStyle(fontFamily: 'JBMono', fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 2, color: gold)),
+          Text('Resting', style: TextStyle(fontFamily: 'Figtree', fontSize: 12.5, fontWeight: FontWeight.w700, color: goldTxt)),
           SizedBox(height: 4),
           SizedBox(height: 280, width: double.infinity, child: Stage3D(mode: 'glass', ctl: stage)),
-          Text(fmtMMSS(t.remaining), style: TextStyle(fontFamily: 'JBMono', fontSize: 40, fontWeight: FontWeight.w700, color: txt)),
+          Text(fmtMMSS(t.remaining), style: TextStyle(fontFamily: 'Figtree', fontSize: 40, fontWeight: FontWeight.w700, color: txt)),
           SizedBox(height: 12),
           Row(children: [
             Expanded(child: PressFx(child: OutlinedButton(onPressed: () => t.add(-15), style: OutlinedButton.styleFrom(minimumSize: Size.fromHeight(48), side: BorderSide(color: line), foregroundColor: txt), child: Text('− 15s')))),
@@ -302,7 +302,7 @@ Future<void> showStretch(BuildContext context, String key) => _sheet(
             SizedBox(height: 6),
             ClipRRect(borderRadius: BorderRadius.circular(18), child: Container(color: Colors.white, width: 200, height: 200, child: Image.asset('assets/stretch/$key.webp', fit: BoxFit.contain, errorBuilder: (_, __, ___) => SizedBox.shrink()))),
             SizedBox(height: 14),
-            Text((_stretchName[key] ?? 'Stretch').toUpperCase(), style: TextStyle(fontFamily: 'Oswald', fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: 1, color: txt)),
+            Text((_stretchName[key] ?? 'Stretch'), style: TextStyle(fontFamily: 'Figtree', fontSize: 20, fontWeight: FontWeight.w700, color: txt)),
             SizedBox(height: 6),
             Text('Hold 30 seconds, breathe slowly. Repeat on the other side.', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: dim, height: 1.4)),
           ]),

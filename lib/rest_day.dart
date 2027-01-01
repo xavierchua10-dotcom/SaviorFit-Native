@@ -114,8 +114,8 @@ class StretchStep {
   final steps = <StretchStep>[];
   for (final st in picks) {
     if (st.sides) {
-      steps.add(StretchStep(st, 'LEFT SIDE'));
-      steps.add(StretchStep(st, 'RIGHT SIDE'));
+      steps.add(StretchStep(st, 'Left side'));
+      steps.add(StretchStep(st, 'Right side'));
     } else {
       steps.add(StretchStep(st, ''));
     }
@@ -202,9 +202,9 @@ class _RestDayState extends State<RestDayScreen> {
   Widget _head(String a, String b) => Padding(
         padding: EdgeInsets.only(bottom: 10),
         child: Row(children: [
-          Text(a.toUpperCase(), style: TextStyle(fontFamily: 'Oswald', fontSize: 13, fontWeight: FontWeight.w600, letterSpacing: 1.3, color: dim)),
+          Text(a, style: TextStyle(fontFamily: 'Figtree', fontSize: 13, fontWeight: FontWeight.w600, color: dim)),
           Spacer(),
-          Text(b, style: TextStyle(fontFamily: 'JBMono', fontSize: 11, color: faint)),
+          Text(b, style: TextStyle(fontFamily: 'Figtree', fontSize: 12.5, color: faint)),
         ]),
       );
 
@@ -243,7 +243,7 @@ class _RestDayState extends State<RestDayScreen> {
             decoration: BoxDecoration(shape: BoxShape.circle, color: c, border: c == null ? Border.all(color: line) : (isToday ? Border.all(color: txt, width: 2) : null)),
           ),
           SizedBox(height: 4),
-          Text(labels[i], style: TextStyle(fontSize: 11, color: dim)),
+          Text(labels[i], style: TextStyle(fontSize: 12.5, color: dim)),
         ]),
       ));
     }
@@ -252,7 +252,7 @@ class _RestDayState extends State<RestDayScreen> {
       _head('This week', today ? 'Trained today' : 'Rest day today'),
       Row(children: dots),
       SizedBox(height: 8),
-      Text(first == null ? 'Log a workout and your week fills in.' : '$workouts workout${workouts == 1 ? '' : 's'} · $rests rest day${rests == 1 ? '' : 's'} so far', style: TextStyle(fontSize: 12, color: dim)),
+      Text(first == null ? 'Log a workout and your week fills in.' : '$workouts workout${workouts == 1 ? '' : 's'} · $rests rest day${rests == 1 ? '' : 's'} so far', style: TextStyle(fontSize: 13, color: dim)),
     ]));
   }
 
@@ -285,9 +285,9 @@ class _RestDayState extends State<RestDayScreen> {
             SizedBox(
               width: 70,
               child: Text(
-                r.days == 0 ? 'READY' : (r.hrs < 24 ? '${r.hrs} ${r.hrs == 1 ? 'HR' : 'HRS'}' : '${r.days} ${r.days == 1 ? 'DAY' : 'DAYS'}'),
+                r.days == 0 ? 'Ready' : (r.hrs < 24 ? '${r.hrs} ${r.hrs == 1 ? 'HR' : 'Hrs'}' : '${r.days} ${r.days == 1 ? 'Day' : 'Days'}'),
                 textAlign: TextAlign.right,
-                style: TextStyle(fontFamily: 'JBMono', fontSize: 11, fontWeight: FontWeight.w700, color: r.days == 0 ? txt : gold),
+                style: TextStyle(fontFamily: 'Figtree', fontSize: 12.5, fontWeight: FontWeight.w700, color: r.days == 0 ? txt : gold),
               ),
             ),
           ]),
@@ -304,8 +304,8 @@ class _RestDayState extends State<RestDayScreen> {
       SizedBox(width: 12),
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Stretch', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600, color: txt)),
-          Text('$n stretches · $mins min\n${r.general ? 'Full body' : r.tight.take(3).join(', ')}', style: TextStyle(fontSize: 12, color: dim, height: 1.35)),
+          Text('Stretch', style: TextStyle(fontFamily: 'Figtree', fontSize: 18, fontWeight: FontWeight.w600, color: txt)),
+          Text('$n stretches · $mins min\n${r.general ? 'Full body' : r.tight.take(3).join(', ')}', style: TextStyle(fontSize: 13, color: dim, height: 1.35)),
         ]),
       ),
       PressFx(child: GestureDetector(
@@ -348,16 +348,16 @@ class _RestDayState extends State<RestDayScreen> {
       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TipScreen(start: i))),
       child: _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Text('REST DAY TIP', style: TextStyle(fontFamily: 'JBMono', fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1.2, color: gold)),
+          Text('Rest day tip', style: TextStyle(fontFamily: 'Figtree', fontSize: 12, fontWeight: FontWeight.w700, color: goldTxt)),
           Spacer(),
-          Text('${i + 1} OF ${tips.length}', style: TextStyle(fontFamily: 'JBMono', fontSize: 10, color: faint)),
+          Text('${i + 1} OF ${tips.length}', style: TextStyle(fontFamily: 'Figtree', fontSize: 12, color: faint)),
         ]),
         SizedBox(height: 8),
-        Text('${t['title']}', style: TextStyle(fontFamily: 'Oswald', fontSize: 20, fontWeight: FontWeight.w600, color: txt)),
+        Text('${t['title']}', style: TextStyle(fontFamily: 'Figtree', fontSize: 20, fontWeight: FontWeight.w600, color: txt)),
         SizedBox(height: 4),
         Text('${t['teaser']}', style: TextStyle(fontSize: 13, color: dim, height: 1.4)),
         SizedBox(height: 10),
-        Row(children: [Text('READ MORE · 1 MIN', style: TextStyle(fontFamily: 'JBMono', fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1, color: dim)), Spacer(), Text('›', style: TextStyle(fontSize: 18, color: dim))]),
+        Row(children: [Text('Read more · 1 min', style: TextStyle(fontFamily: 'Figtree', fontSize: 12, fontWeight: FontWeight.w700, color: dim)), Spacer(), Text('›', style: TextStyle(fontSize: 18, color: dim))]),
       ])),
     ));
   }
@@ -377,8 +377,8 @@ class _RestDayState extends State<RestDayScreen> {
                 SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('${g['name']}', style: TextStyle(fontFamily: 'Oswald', fontSize: 17, fontWeight: FontWeight.w600, color: txt)),
-                    Text('${g['desc']}', style: TextStyle(fontSize: 12, color: dim)),
+                    Text('${g['name']}', style: TextStyle(fontFamily: 'Figtree', fontSize: 17, fontWeight: FontWeight.w600, color: txt)),
+                    Text('${g['desc']}', style: TextStyle(fontSize: 13, color: dim)),
                   ]),
                 ),
                 Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -386,8 +386,8 @@ class _RestDayState extends State<RestDayScreen> {
                     final st = _stat('${g['id']}');
                     final v = g['stat'] == 'wins' ? st['wins'] : st['best'];
                     return v is num ? v.toInt() : 0;
-                  })()}', style: TextStyle(fontFamily: 'Oswald', fontSize: 20, fontWeight: FontWeight.w700, color: gold)),
-                  Text('${g['label']}', style: TextStyle(fontFamily: 'JBMono', fontSize: 9, color: faint, letterSpacing: 1)),
+                  })()}', style: TextStyle(fontFamily: 'Figtree', fontSize: 20, fontWeight: FontWeight.w700, color: goldTxt)),
+                  Text('${g['label']}', style: TextStyle(fontFamily: 'Figtree', fontSize: 12, color: faint)),
                 ]),
               ]),
             ),
@@ -410,7 +410,7 @@ class _RestDayState extends State<RestDayScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: bg,
-      appBar: AppBar(backgroundColor: bg, elevation: 0, leading: PressFx(child: IconButton(icon: Icon(Icons.close, color: txt), onPressed: () => Navigator.pop(context))), title: Text('Rest Day Mode', style: TextStyle(fontFamily: 'Oswald', fontWeight: FontWeight.w600, color: txt))),
+      appBar: AppBar(backgroundColor: bg, elevation: 0, leading: PressFx(child: IconButton(icon: Icon(Icons.close, color: txt), onPressed: () => Navigator.pop(context))), title: Text('Rest Day Mode', style: TextStyle(fontFamily: 'Figtree', fontWeight: FontWeight.w600, color: txt))),
       body: ListView(
         padding: EdgeInsets.fromLTRB(16, 4, 16, 30),
         children: [
@@ -443,14 +443,14 @@ class _TipState extends State<TipScreen> {
     final body = [for (final p in (t['body'] as List)) '$p'];
     return Scaffold(
       backgroundColor: bg,
-      appBar: AppBar(backgroundColor: bg, elevation: 0, leading: PressFx(child: IconButton(icon: Icon(Icons.arrow_back, color: txt), onPressed: () => Navigator.pop(context))), title: Text('Rest Day Tip', style: TextStyle(fontFamily: 'Oswald', fontWeight: FontWeight.w600, color: txt))),
+      appBar: AppBar(backgroundColor: bg, elevation: 0, leading: PressFx(child: IconButton(icon: Icon(Icons.arrow_back, color: txt), onPressed: () => Navigator.pop(context))), title: Text('Rest Day Tip', style: TextStyle(fontFamily: 'Figtree', fontWeight: FontWeight.w600, color: txt))),
       body: ListView(padding: EdgeInsets.fromLTRB(20, 8, 20, 20), children: [
-        Text('${t['tag']} · 1 MIN READ', style: TextStyle(fontFamily: 'JBMono', fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.2, color: gold)),
+        Text('${t['tag']}, 1 min read', style: TextStyle(fontFamily: 'Figtree', fontSize: 12.5, fontWeight: FontWeight.w700, color: goldTxt)),
         SizedBox(height: 8),
-        Text('${t['title']}', style: TextStyle(fontFamily: 'Oswald', fontSize: 30, fontWeight: FontWeight.w700, height: 1.1, color: txt)),
+        Text('${t['title']}', style: TextStyle(fontFamily: 'Figtree', fontSize: 30, fontWeight: FontWeight.w700, height: 1.1, color: txt)),
         SizedBox(height: 14),
         for (final p in body) Padding(padding: EdgeInsets.only(bottom: 12), child: _rich(p)),
-        Text('General guidance, not medical advice.', style: TextStyle(fontSize: 12, color: faint)),
+        Text('General guidance, not medical advice.', style: TextStyle(fontSize: 13, color: faint)),
       ]),
       bottomNavigationBar: SafeArea(
         child: Padding(
@@ -538,18 +538,18 @@ class _StretchRunnerState extends State<StretchRunner> {
       }
       return Scaffold(
         backgroundColor: bg,
-        appBar: AppBar(backgroundColor: bg, elevation: 0, leading: PressFx(child: IconButton(icon: Icon(Icons.close, color: txt), onPressed: () => Navigator.pop(context))), title: Text('Stretch', style: TextStyle(fontFamily: 'Oswald', color: txt))),
+        appBar: AppBar(backgroundColor: bg, elevation: 0, leading: PressFx(child: IconButton(icon: Icon(Icons.close, color: txt), onPressed: () => Navigator.pop(context))), title: Text('Stretch', style: TextStyle(fontFamily: 'Figtree', color: txt))),
         body: Center(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Icon(Icons.check_circle_outline, size: 64, color: teal),
             SizedBox(height: 12),
-            Text('Stretch done', style: TextStyle(fontFamily: 'Oswald', fontSize: 28, fontWeight: FontWeight.w700, color: txt)),
+            Text('Stretch done', style: TextStyle(fontFamily: 'Figtree', fontSize: 28, fontWeight: FontWeight.w700, color: txt)),
             SizedBox(height: 6),
             Text('Nice work. Your muscles will thank you.', style: TextStyle(color: dim)),
             SizedBox(height: 16),
-            Text('${widget.steps.length} stretches · ${math.max(1, (widget.steps.length * total / 60).round())} minutes', style: TextStyle(fontFamily: 'JBMono', color: txt)),
+            Text('${widget.steps.length} stretches · ${math.max(1, (widget.steps.length * total / 60).round())} minutes', style: TextStyle(fontFamily: 'Figtree', color: txt)),
             SizedBox(height: 12),
-            Wrap(spacing: 6, children: [for (final m in seen) Chip(label: Text(m.toUpperCase(), style: TextStyle(fontSize: 11)), backgroundColor: panel2)]),
+            Wrap(spacing: 6, children: [for (final m in seen) Chip(label: Text(m, style: TextStyle(fontSize: 12.5)), backgroundColor: panel2)]),
           ]),
         ),
         bottomNavigationBar: SafeArea(child: Padding(padding: EdgeInsets.all(16), child: PressFx(child: FilledButton(onPressed: () => Navigator.pop(context), style: FilledButton.styleFrom(minimumSize: Size.fromHeight(52), backgroundColor: teal, foregroundColor: Color(0xFF1C1500)), child: Text('Back to Rest Day', style: TextStyle(fontWeight: FontWeight.w800)))))),
@@ -563,8 +563,8 @@ class _StretchRunnerState extends State<StretchRunner> {
         backgroundColor: bg,
         elevation: 0,
         leading: PressFx(child: IconButton(icon: Icon(Icons.close, color: txt), onPressed: () => Navigator.pop(context))),
-        title: Text('Stretch', style: TextStyle(fontFamily: 'Oswald', color: txt)),
-        actions: [Center(child: Padding(padding: EdgeInsets.only(right: 16), child: Text('${i + 1} OF ${widget.steps.length}', style: TextStyle(fontFamily: 'JBMono', fontSize: 11, color: dim))))],
+        title: Text('Stretch', style: TextStyle(fontFamily: 'Figtree', color: txt)),
+        actions: [Center(child: Padding(padding: EdgeInsets.only(right: 16), child: Text('${i + 1} OF ${widget.steps.length}', style: TextStyle(fontFamily: 'Figtree', fontSize: 12.5, color: dim))))],
       ),
       body: Padding(
         padding: EdgeInsets.fromLTRB(16, 0, 16, 0),
@@ -573,18 +573,18 @@ class _StretchRunnerState extends State<StretchRunner> {
             for (int k = 0; k < widget.steps.length; k++) Expanded(child: Container(height: 4, margin: EdgeInsets.symmetric(horizontal: 2), decoration: BoxDecoration(color: k < i ? teal : (k == i ? teal.withOpacity(.55) : panel3), borderRadius: BorderRadius.circular(2)))),
           ]),
           SizedBox(height: 16),
-          Text(st.name, style: TextStyle(fontFamily: 'Oswald', fontSize: 26, fontWeight: FontWeight.w700, color: txt)),
+          Text(st.name, style: TextStyle(fontFamily: 'Figtree', fontSize: 26, fontWeight: FontWeight.w700, color: txt)),
           SizedBox(height: 6),
           Wrap(spacing: 6, children: [
-            for (final b in st.buckets) Chip(label: Text(b.toUpperCase(), style: TextStyle(fontSize: 10.5)), backgroundColor: panel2, visualDensity: VisualDensity.compact),
-            if (step.side.isNotEmpty) Chip(label: Text(step.side, style: TextStyle(fontSize: 10.5, color: Color(0xFF1C1500))), backgroundColor: teal, visualDensity: VisualDensity.compact),
+            for (final b in st.buckets) Chip(label: Text(b, style: TextStyle(fontSize: 12)), backgroundColor: panel2, visualDensity: VisualDensity.compact),
+            if (step.side.isNotEmpty) Chip(label: Text(step.side, style: TextStyle(fontSize: 12, color: Color(0xFF1C1500))), backgroundColor: teal, visualDensity: VisualDensity.compact),
           ]),
           Expanded(
             child: Container(
               margin: EdgeInsets.symmetric(vertical: 10),
               padding: EdgeInsets.all(8),
               decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
-              child: Transform.scale(scaleX: step.side == 'RIGHT SIDE' ? -1 : 1, child: _stretchPic(st.id)),
+              child: Transform.scale(scaleX: step.side == 'Right side' ? -1 : 1, child: _stretchPic(st.id)),
             ),
           ),
           Text('${st.cue} Never push into pain.', style: TextStyle(fontSize: 14, color: dim, height: 1.4)),
@@ -595,7 +595,7 @@ class _StretchRunnerState extends State<StretchRunner> {
         child: Padding(
           padding: EdgeInsets.fromLTRB(16, 4, 16, 14),
           child: Row(children: [
-            SizedBox(width: 92, height: 92, child: CustomPaint(painter: _RingPainter(1 - (remain / total).clamp(0, 1).toDouble(), teal, panel3), child: Center(child: Text('${remain.ceil().clamp(0, 99)}', style: TextStyle(fontFamily: 'JBMono', fontWeight: FontWeight.w700, fontSize: 26, color: txt))))),
+            SizedBox(width: 92, height: 92, child: CustomPaint(painter: _RingPainter(1 - (remain / total).clamp(0, 1).toDouble(), teal, panel3), child: Center(child: Text('${remain.ceil().clamp(0, 99)}', style: TextStyle(fontFamily: 'Figtree', fontWeight: FontWeight.w700, fontSize: 26, color: txt))))),
             SizedBox(width: 14),
             Expanded(child: PressFx(child: OutlinedButton(onPressed: () => setState(() {
                   paused = !paused;

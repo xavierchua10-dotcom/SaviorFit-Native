@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import 'ex_pic.dart';
 import 'theme.dart';
 
 /// True while a page wants the whole screen (hides the app header and bottom bar), e.g. Settings.
@@ -24,17 +25,164 @@ class Svg extends StatelessWidget {
       );
 }
 
-const svgTabLog = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="1" y="4" width="4" height="16" rx="1.3"/><rect x="19" y="4" width="4" height="16" rx="1.3"/><rect x="5" y="10.4" width="14" height="3.2" rx="1"/></svg>';
-const svgTabHistory = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="5" width="18" height="3" rx="1"/><rect x="3" y="10.5" width="18" height="3" rx="1"/><rect x="3" y="16" width="12" height="3" rx="1"/></svg>';
+const svgTabLog = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 9.5v5M7 6.5v11M17 6.5v11M20.5 9.5v5M7 12h10"/></svg>';
+const svgTabHistory = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M5 12h14M5 17h8"/></svg>';
 const svgTabInsight = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5l8.5 4.8v9.4L12 21.5l-8.5-4.8V7.3z"/><path d="M12 12l8.5-4.7M12 12L3.5 7.3M12 12v9.5"/></svg>';
-const svgTabProgress = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="14" width="4" height="7" rx="1"/><rect x="10" y="9" width="4" height="12" rx="1"/><rect x="17" y="3" width="4" height="18" rx="1"/></svg>';
-const svgTabProfile = '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4.2"/><path d="M4 21c0-4.4 3.6-7.5 8-7.5s8 3.1 8 7.5z"/></svg>';
+const svgTabProgress = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18v-4M12 18V6M18 18v-8"/></svg>';
+const svgTabProfile = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.8"/><path d="M4.8 19.5c.8-3.4 3.600-5 7.200-5s6.400 1.600 7.200 5"/></svg>';
 const svgBell = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>';
-const svgClock = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><polyline points="12 9 12 13 15 15"/><line x1="9" y1="2" x2="15" y2="2"/></svg>';
+const svgClock = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4M9.5 2.5h5"/></svg>';
 const svgChat = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>';
 const svgSpark = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l1.8 5.2L19 9l-5.2 1.8L12 16l-1.8-5.2L5 9l5.2-1.8z"/></svg>';
 const svgCalendar = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
 const svgCaret = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
+
+/// The app's button: gold for the one main action, soft for the rest.
+class TileBtn extends StatelessWidget {
+  const TileBtn(this.label, {super.key, required this.onTap, this.soft = false, this.card = false, this.icon, this.height = 54, this.padding = 22, this.color});
+  final String label;
+  final VoidCallback? onTap;
+  final bool soft, card; // soft sits inside a tile, card sits on the page
+  final IconData? icon;
+  final double height, padding;
+  final Color? color;
+  @override
+  Widget build(BuildContext context) {
+    final quiet = soft || card;
+    final fg = color ?? (quiet ? txt : inkOnGold);
+    return Opacity(
+      opacity: onTap == null ? .5 : 1,
+      child: PressFx(child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Semantics(
+          button: true,
+          child: Container(
+            height: height,
+            padding: EdgeInsets.symmetric(horizontal: padding),
+            decoration: BoxDecoration(color: card ? panel : (soft ? panel2 : gold), borderRadius: BorderRadius.circular(height / 2)),
+            child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
+              if (icon != null) ...[Icon(icon, size: 23, color: card ? goldTxt : fg), const SizedBox(width: 8)],
+              Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: TextStyle(fontSize: quiet ? 16 : 17, fontWeight: quiet ? FontWeight.w600 : FontWeight.w700, color: fg)))),
+            ]),
+          ),
+        ),
+      )),
+    );
+  }
+}
+
+/// A few numbers to pick from, all the same size.
+class PickGrid extends StatelessWidget {
+  const PickGrid({super.key, required this.items, required this.selected, required this.label, required this.onPick, this.columns = 4});
+  final List<int> items;
+  final int selected, columns;
+  final String Function(int) label;
+  final ValueChanged<int> onPick;
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, b) {
+        final w = (b.maxWidth - 10 * (columns - 1)) / columns;
+        return Wrap(spacing: 10, runSpacing: 10, children: [
+          for (final v in items)
+            PressFx(child: GestureDetector(
+              onTap: () => onPick(v),
+              child: Container(
+                width: w,
+                height: 54,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: v == selected ? gold : panel2, borderRadius: BorderRadius.circular(27)),
+                child: FittedBox(fit: BoxFit.scaleDown, child: Text(label(v), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: v == selected ? inkOnGold : txt))),
+              ),
+            )),
+        ]);
+      });
+}
+
+/// One line in a bottom sheet.
+class SheetRow extends StatelessWidget {
+  const SheetRow({super.key, required this.icon, required this.title, required this.onTap, this.sub, this.trailing, this.danger = false, this.last = false});
+  final IconData icon;
+  final String title;
+  final String? sub;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+  final bool danger, last;
+  @override
+  Widget build(BuildContext context) {
+    final red = Pal.light ? const Color(0xFFB93A30) : const Color(0xFFF0776E);
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 62),
+        decoration: BoxDecoration(border: last ? null : Border(bottom: BorderSide(color: line))),
+        child: Row(children: [
+          Icon(icon, size: 24, color: danger ? red : dim),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: danger ? red : txt)),
+              if (sub != null) Text(sub!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: dim)),
+            ]),
+          ),
+          if (trailing != null) trailing!,
+        ]),
+      ),
+    );
+  }
+}
+
+/// One line in a list on a page: picture, name, a quiet line under it.
+class ListRow extends StatelessWidget {
+  const ListRow({super.key, this.pic, this.icon, required this.title, this.sub = '', this.onTap, this.trailing, this.last = false});
+  final String? pic; // exercise picture
+  final IconData? icon;
+  final String title, sub;
+  final VoidCallback? onTap;
+  final Widget? trailing;
+  final bool last;
+  @override
+  Widget build(BuildContext context) => InkWell(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 66),
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          decoration: BoxDecoration(border: last ? null : Border(bottom: BorderSide(color: line))),
+          child: Row(children: [
+            if (pic != null && ExPic.has(pic!)) ...[ExPic(name: pic!, size: 50), const SizedBox(width: 14)],
+            if (icon != null) ...[Icon(icon, size: 24, color: dim), const SizedBox(width: 14)],
+            Expanded(
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16, height: 1.3, fontWeight: FontWeight.w600, color: txt)),
+                if (sub.isNotEmpty) Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, height: 1.35, color: dim)),
+              ]),
+            ),
+            if (trailing != null) trailing! else if (onTap != null) Icon(Icons.chevron_right_rounded, size: 24, color: dim),
+          ]),
+        ),
+      );
+}
+
+/// An empty page that says what to do next.
+class EmptyPage extends StatelessWidget {
+  const EmptyPage({super.key, required this.icon, required this.title, required this.text, this.button, this.onTap, this.top = 64});
+  final IconData icon;
+  final String title, text;
+  final String? button;
+  final VoidCallback? onTap;
+  final double top;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: EdgeInsets.fromLTRB(20, top, 20, 20),
+        child: Column(children: [
+          Container(width: 84, height: 84, decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(30)), child: Icon(icon, size: 38, color: goldTxt)),
+          const SizedBox(height: 20),
+          Text(title, textAlign: TextAlign.center, style: disp(27, h: 1.2)),
+          const SizedBox(height: 8),
+          ConstrainedBox(constraints: const BoxConstraints(maxWidth: 290), child: Text(text, textAlign: TextAlign.center, style: TextStyle(fontSize: 16, height: 1.45, color: dim))),
+          if (button != null) ...[const SizedBox(height: 24), TileBtn(button!, onTap: onTap)],
+        ]),
+      );
+}
 
 /// Section title used on every page: plain small caps (the web app dropped the gold bar and line).
 class SectionTitle extends StatelessWidget {
@@ -43,8 +191,8 @@ class SectionTitle extends StatelessWidget {
   final double top;
   @override
   Widget build(BuildContext context) => Padding(
-        padding: EdgeInsets.only(top: top, bottom: 10, left: 2),
-        child: Text(text.toUpperCase(), style: TextStyle(fontFamily: 'Oswald', fontSize: 12.5, fontWeight: FontWeight.w600, letterSpacing: 1.75, color: dim, height: 1)),
+        padding: EdgeInsets.only(top: top, bottom: 10, left: 4),
+        child: Text(text, style: TextStyle(fontSize: 18.5, fontWeight: FontWeight.w700, color: txt, height: 1.2)),
       );
 }
 
@@ -81,8 +229,8 @@ class SettingsGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         margin: EdgeInsets.only(bottom: 16),
-        padding: EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        decoration: cardDeco(22),
+        padding: EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+        decoration: cardDeco(26),
         child: Column(children: [
           for (int i = 0; i < rows.length; i++) Container(decoration: BoxDecoration(border: i == 0 ? null : Border(top: BorderSide(color: line))), child: rows[i]),
         ]),
@@ -97,13 +245,13 @@ class SettingsRow extends StatelessWidget {
   final Widget? trailing;
   @override
   Widget build(BuildContext context) => Padding(
-        padding: EdgeInsets.symmetric(vertical: 16),
+        padding: EdgeInsets.symmetric(vertical: 14),
         child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: txt)),
-              if (sub != null) Padding(padding: EdgeInsets.only(top: 4), child: Text(sub!, style: TextStyle(fontSize: 11.5, color: faint, height: 1.4))),
-              if (value != null) Padding(padding: EdgeInsets.only(top: 7), child: Text(value!, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: gold, letterSpacing: .24))),
+              Text(label, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: txt)),
+              if (sub != null) Padding(padding: EdgeInsets.only(top: 4), child: Text(sub!, style: TextStyle(fontSize: 14, color: dim, height: 1.35))),
+              if (value != null) Padding(padding: EdgeInsets.only(top: 7), child: Text(value!, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: goldTxt))),
             ]),
           ),
           if (trailing != null) ...[SizedBox(width: 12), trailing!],
@@ -121,9 +269,11 @@ class SrAction extends StatelessWidget {
   Widget build(BuildContext context) => PressFx(child: GestureDetector(
         onTap: onTap,
         child: Container(
-          padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(12), border: Border.all(color: danger ? Color(0xFF4A2321) : line)),
-          child: Text(text, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: danger ? Color(0xFFC1443C) : gold)),
+          height: 40,
+          alignment: Alignment.center,
+          padding: EdgeInsets.symmetric(horizontal: 15),
+          decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(20)),
+          child: Text(text, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: danger ? (Pal.light ? Color(0xFFB93A30) : Color(0xFFF0776E)) : txt)),
         ),
       ));
 }
@@ -138,7 +288,7 @@ class Seg extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: EdgeInsets.all(3),
-      decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(999)),
+      decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(14)),
       child: LayoutBuilder(builder: (context, box) {
         final fill = box.hasBoundedWidth && box.maxWidth.isFinite;
         Widget item(int i) {
@@ -147,9 +297,10 @@ class Seg extends StatelessWidget {
             duration: Duration(milliseconds: 200),
             curve: Curves.easeOutCubic,
             alignment: Alignment.center,
-            padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            decoration: BoxDecoration(color: on ? gold : Colors.transparent, borderRadius: BorderRadius.circular(999)),
-            child: Text(options[i], maxLines: 1, style: TextStyle(fontFamily: 'JBMono', fontSize: 12, fontWeight: FontWeight.w700, color: on ? ink : faint)),
+            height: 38,
+            padding: EdgeInsets.symmetric(horizontal: 13),
+            decoration: BoxDecoration(color: on ? panel : Colors.transparent, borderRadius: BorderRadius.circular(11)),
+            child: FittedBox(fit: BoxFit.scaleDown, child: Text(options[i], maxLines: 1, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: on ? txt : dim))),
           );
           final g = PressFx(child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => onChanged(i), child: t));
           return fill ? Expanded(child: g) : g;

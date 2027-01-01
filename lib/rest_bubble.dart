@@ -99,9 +99,9 @@ class _RestBubbleState extends State<RestBubble> {
                   child: Stack(alignment: Alignment.center, children: [
                     Positioned.fill(child: CustomPaint(painter: _Ring(frac, low))),
                     Column(mainAxisSize: MainAxisSize.min, children: [
-                      Text(fmtMMSS(r), style: TextStyle(fontFamily: 'JBMono', fontWeight: FontWeight.w700, fontSize: 16, color: low ? Color(0xFFFF8A80) : Colors.white, height: 1)),
+                      Text(fmtMMSS(r), style: TextStyle(fontFamily: 'Figtree', fontWeight: FontWeight.w700, fontSize: 16, color: low ? Color(0xFFFF8A80) : Colors.white, height: 1)),
                       SizedBox(height: 3),
-                      Text('REST', style: TextStyle(fontFamily: 'JBMono', fontSize: 8.5, letterSpacing: 1.2, color: gold, fontWeight: FontWeight.w700, height: 1)),
+                      Text('Rest', style: TextStyle(fontFamily: 'Figtree', fontSize: 8.5, color: goldTxt, fontWeight: FontWeight.w700, height: 1)),
                     ]),
                   ]),
                 ),
@@ -143,7 +143,7 @@ class _RestBubbleState extends State<RestBubble> {
           padding: EdgeInsets.symmetric(horizontal: 12),
           alignment: Alignment.center,
           decoration: BoxDecoration(color: accent ? gold : Colors.white.withOpacity(.08), borderRadius: BorderRadius.circular(20)),
-          child: Text(l, style: TextStyle(fontFamily: 'JBMono', fontWeight: FontWeight.w700, fontSize: 13, color: accent ? Color(0xFF1C1500) : Colors.white)),
+          child: Text(l, style: TextStyle(fontFamily: 'Figtree', fontWeight: FontWeight.w700, fontSize: 13, color: accent ? Color(0xFF1C1500) : Colors.white)),
         ),
       ));
 

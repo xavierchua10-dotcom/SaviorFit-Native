@@ -27,7 +27,7 @@ class _InsightState extends State<InsightScreen> {
         context: context,
         isScrollControlled: true,
         backgroundColor: panel,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
         builder: (ctx) => SafeArea(
           child: ConstrainedBox(
             constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * .9),
@@ -41,7 +41,7 @@ class _InsightState extends State<InsightScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: panel,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (ctx) => FutureBuilder<Map<String, dynamic>>(
         future: callFn('weeklyReview', {}),
         builder: (ctx, snap) {
@@ -61,7 +61,7 @@ class _InsightState extends State<InsightScreen> {
                       margin: EdgeInsets.only(right: 6),
                       padding: EdgeInsets.symmetric(vertical: 10),
                       decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(12)),
-                      child: Column(children: [Text(v, style: TextStyle(fontFamily: 'JBMono', fontWeight: FontWeight.w700, fontSize: 16, color: gold)), Text(l, style: TextStyle(color: dim, fontSize: 10, letterSpacing: .8))]),
+                      child: Column(children: [Text(v, style: TextStyle(fontFamily: 'Figtree', fontWeight: FontWeight.w700, fontSize: 16, color: goldTxt)), Text(l, style: TextStyle(color: dim, fontSize: 12))]),
                     ),
                   );
               final vol = st['volumeKg'] is num ? data.vol((st['volumeKg'] as num).toDouble()) : '0';
@@ -69,9 +69,9 @@ class _InsightState extends State<InsightScreen> {
                 padding: EdgeInsets.all(18),
                 child: SingleChildScrollView(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('${r['weekLabel'] ?? 'Weekly review'}'.toUpperCase(), style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600)),
+                    Text('${r['weekLabel'] ?? 'Weekly review'}', style: TextStyle(fontFamily: 'Figtree', fontSize: 18, fontWeight: FontWeight.w600)),
                     SizedBox(height: 12),
-                    Row(children: [box('${st['sessions'] ?? 0}', 'SESSIONS'), box('${st['sets'] ?? 0}', 'SETS'), box(vol, 'VOLUME'), box('${st['prs'] ?? 0}', 'PRS')]),
+                    Row(children: [box('${st['sessions'] ?? 0}', 'workouts'), box('${st['sets'] ?? 0}', 'sets'), box(vol, data.unit), box('${st['prs'] ?? 0}', 'records')]),
                     SizedBox(height: 14),
                     Text('${r['text']}', style: TextStyle(height: 1.45)),
                   ]),
@@ -101,7 +101,7 @@ class _InsightState extends State<InsightScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: panel,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, set) => Padding(
           padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
@@ -109,11 +109,11 @@ class _InsightState extends State<InsightScreen> {
             child: ConstrainedBox(
               constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * .88),
               child: ListView(shrinkWrap: true, padding: EdgeInsets.fromLTRB(18, 18, 18, 18), children: [
-                Text('VOLUME SETTINGS', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600)),
+                Text('Volume settings', style: TextStyle(fontFamily: 'Figtree', fontSize: 18, fontWeight: FontWeight.w600)),
                 SizedBox(height: 12),
                 Seg(options: ['Regular', 'Intensity', 'Custom'], selected: mode == 'intensity' ? 1 : (mode == 'custom' ? 2 : 0), onChanged: (i) => set(() => mode = i == 1 ? 'intensity' : (i == 2 ? 'custom' : 'regular'))),
                 SizedBox(height: 10),
-                Text(desc[mode]!, style: TextStyle(color: dim, fontSize: 12.5, height: 1.4)),
+                Text(desc[mode]!, style: TextStyle(color: dim, fontSize: 13, height: 1.4)),
                 if (mode == 'custom') ...[
                   SizedBox(height: 10),
                   for (final k in mgOrder)
@@ -126,7 +126,7 @@ class _InsightState extends State<InsightScreen> {
                       ),
                     ]),
                 ],
-                if (err != null) Padding(padding: EdgeInsets.only(top: 8), child: Text(err!, style: TextStyle(color: Color(0xFFE5686B), fontSize: 12.5))),
+                if (err != null) Padding(padding: EdgeInsets.only(top: 8), child: Text(err!, style: TextStyle(color: Color(0xFFE5686B), fontSize: 13))),
                 SizedBox(height: 14),
                 PressFx(child: FilledButton(
                   onPressed: () {
@@ -162,7 +162,6 @@ class _InsightState extends State<InsightScreen> {
     }
   }
 
-  bool _hintSeen = true;
   bool _reviewNew = false;
 
   @override
@@ -180,10 +179,8 @@ class _InsightState extends State<InsightScreen> {
   Future<void> _loadFlags() async {
     try {
       final p = await SharedPreferences.getInstance();
-      final seen = p.getBool('mg_dot_tapped') ?? false;
       final wk = p.getString('wr_seen_week');
       if (mounted) setState(() {
-        _hintSeen = seen;
         _reviewNew = data.done.isNotEmpty && wk != _weekKey;
       });
     } catch (_) {}
@@ -210,60 +207,36 @@ class _InsightState extends State<InsightScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final now = DateTime.now();
-    final monday = DateTime(now.year, now.month, now.day).subtract(Duration(days: now.weekday - 1));
-    final sunday = monday.add(Duration(days: 6));
-    const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    String sd(DateTime d) => '${d.day} ${mon[d.month - 1]}';
-    final mode = '${data.rawSettings['progressOverviewMode'] ?? 'regular'}';
+    Widget round(IconData icon, String say, VoidCallback onTap, {Color? color, bool dot = false}) => PressFx(child: GestureDetector(
+          onTap: onTap,
+          child: Stack(clipBehavior: Clip.none, children: [
+            Container(width: 44, height: 44, decoration: wellDeco(22), child: Icon(icon, size: 21, color: color ?? txt, semanticLabel: say)),
+            if (dot) Positioned(top: 0, right: 0, child: Container(width: 12, height: 12, decoration: BoxDecoration(color: Color(0xFF2FD4B4), shape: BoxShape.circle, border: Border.all(color: bg, width: 2)))),
+          ]),
+        ));
     return Padding(
-      padding: EdgeInsets.fromLTRB(0, 14, 0, 90),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Padding(padding: EdgeInsets.symmetric(horizontal: 20), child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Flexible(child: Text('Sets per muscle', maxLines: 1, overflow: TextOverflow.ellipsis, style: disp(20))),
-                SizedBox(width: 4),
-                PressFx(child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: _infoDialog,
-                  child: Padding(padding: EdgeInsets.all(4), child: Icon(Icons.info_outline_rounded, size: 18, color: dim, semanticLabel: 'What is this')),
-                )),
-              ]),
-              Text.rich(TextSpan(style: TextStyle(fontSize: 14, color: dim), children: [
-                TextSpan(text: '${sd(monday)} to ${sd(sunday)}'),
-                if (mode != 'regular') TextSpan(text: ', ${mode == 'intensity' ? 'intensity' : 'custom'}'),
-                if (!_hintSeen) TextSpan(text: ', tap a dot', style: TextStyle(color: txt, fontWeight: FontWeight.w600)),
-              ])),
-            ]),
+      padding: EdgeInsets.only(bottom: 72 + MediaQuery.of(context).padding.bottom),
+      child: Stack(children: [
+        Positioned.fill(
+          child: BodyView(
+            data: data,
+            expand: true,
+            onInfo: _infoDialog,
+            footer: CardioStrip(data: data, onTap: _cardioSheet),
           ),
-          SizedBox(width: 8),
-          PressFx(child: GestureDetector(
-            onTap: () {
+        ),
+        Positioned(
+          right: 16,
+          top: 12,
+          child: Row(children: [
+            round(Icons.star_border_rounded, 'Weekly review', () {
               _markReview();
               _review(context);
-            },
-            child: Stack(clipBehavior: Clip.none, children: [
-              Container(width: 42, height: 42, alignment: Alignment.center, decoration: raisedDeco(21), child: Icon(Icons.auto_awesome_rounded, size: 19, color: Pal.light ? Color(0xFF9A6700) : gold, semanticLabel: 'Weekly review')),
-              if (_reviewNew) Positioned(top: 0, right: 0, child: Container(width: 11, height: 11, decoration: BoxDecoration(color: Color(0xFF2FD4B4), shape: BoxShape.circle, border: Border.all(color: bg, width: 2)))),
-            ]),
-          )),
-          SizedBox(width: 10),
-          PressFx(child: GestureDetector(
-            onTap: _mgSettings,
-            child: Container(width: 42, height: 42, decoration: raisedDeco(21), child: Icon(Icons.tune_rounded, size: 19, color: txt, semanticLabel: 'Volume settings')),
-          )),
-        ])),
-        SizedBox(height: 8),
-        Expanded(child: BodyView(data: data, expand: true, onDotTap: () async {
-          if (_hintSeen) return;
-          setState(() => _hintSeen = true);
-          try {
-            final p = await SharedPreferences.getInstance();
-            await p.setBool('mg_dot_tapped', true);
-          } catch (_) {}
-        }, footer: CardioStrip(data: data, onTap: _cardioSheet))),
+            }, color: goldTxt, dot: _reviewNew),
+            SizedBox(width: 10),
+            round(Icons.tune_rounded, 'Volume settings', _mgSettings),
+          ]),
+        ),
       ]),
     );
   }

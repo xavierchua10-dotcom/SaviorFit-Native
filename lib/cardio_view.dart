@@ -87,23 +87,14 @@ class CardioStrip extends StatelessWidget {
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Container(
-        padding: EdgeInsets.only(top: 14, bottom: 8),
-        decoration: BoxDecoration(border: Border(top: BorderSide(color: line.withOpacity(.65)))),
+        padding: EdgeInsets.only(top: 10, bottom: 10),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             Expanded(child: Text('Cardio this week', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: txt))),
-            Text('$mins of $goal min  \u203a', style: TextStyle(fontSize: 15, color: dim)),
+            Text('$mins of $goal min', style: TextStyle(fontSize: 15, color: dim)),
           ]),
-          SizedBox(height: 11),
-          Container(
-            height: 12,
-            decoration: wellDeco(6),
-            alignment: Alignment.centerLeft,
-            child: FractionallySizedBox(
-              widthFactor: pct <= 0 ? 0.0 : pct.clamp(.05, 1.0).toDouble(),
-              child: Container(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF7FDDF0), Color(0xFF369FB8)]), borderRadius: BorderRadius.circular(6))),
-            ),
-          ),
+          SizedBox(height: 10),
+          ClipRRect(borderRadius: BorderRadius.circular(3), child: LinearProgressIndicator(value: pct <= 0 ? 0 : pct.clamp(.03, 1.0).toDouble(), minHeight: 6, color: blue, backgroundColor: panel2)),
         ]),
       ),
     ));
@@ -147,20 +138,20 @@ class _CardioOverviewState extends State<CardioOverview> {
     final acts = w.byAct.entries.toList()..sort((a, b) => b.value.sec.compareTo(a.value.sec));
     final top = acts.isEmpty ? 1 : math.max(1, acts.first.value.sec);
     Widget kp(String l, String v, String s) => Expanded(child: Column(children: [
-          Text(l, style: TextStyle(fontFamily: 'JBMono', fontSize: 9.5, letterSpacing: 1, color: faint, fontWeight: FontWeight.w700)),
+          Text(l, style: TextStyle(fontFamily: 'Figtree', fontSize: 12, color: faint, fontWeight: FontWeight.w700)),
           SizedBox(height: 3),
-          Text.rich(TextSpan(children: [TextSpan(text: v, style: TextStyle(fontFamily: 'Oswald', fontSize: 20, fontWeight: FontWeight.w700, color: txt)), TextSpan(text: s.isEmpty ? '' : ' $s', style: TextStyle(fontSize: 11, color: dim))])),
+          Text.rich(TextSpan(children: [TextSpan(text: v, style: TextStyle(fontFamily: 'Figtree', fontSize: 20, fontWeight: FontWeight.w700, color: txt)), TextSpan(text: s.isEmpty ? '' : ' $s', style: TextStyle(fontSize: 12.5, color: dim))])),
         ]));
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
-        Expanded(child: Text('CARDIO OVERVIEW', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600, letterSpacing: .8, color: txt))),
+        Expanded(child: Text('Cardio overview', style: TextStyle(fontFamily: 'Figtree', fontSize: 18, fontWeight: FontWeight.w600, color: txt))),
         PressFx(child: GestureDetector(
           onTap: () => setState(() => goalOpen = !goalOpen),
           child: Container(width: 36, height: 36, decoration: BoxDecoration(color: panel, shape: BoxShape.circle), child: Icon(Icons.tune, size: 18, color: dim)),
         )),
       ]),
       SizedBox(height: 4),
-      Text('This week · Goal $goal min', style: TextStyle(fontSize: 12, color: dim)),
+      Text('This week · Goal $goal min', style: TextStyle(fontSize: 13, color: dim)),
       if (goalOpen) ...[
         SizedBox(height: 10),
         Wrap(spacing: 8, children: [
@@ -177,15 +168,15 @@ class _CardioOverviewState extends State<CardioOverview> {
             width: 130,
             height: 130,
             child: CustomPaint(painter: _Ring(pct, 11), child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Text('$mins', style: TextStyle(fontFamily: 'Oswald', fontSize: 32, fontWeight: FontWeight.w700, color: txt, height: 1)),
-              Text('OF $goal MIN', style: TextStyle(fontFamily: 'JBMono', fontSize: 9, letterSpacing: 1, color: dim)),
+              Text('$mins', style: TextStyle(fontFamily: 'Figtree', fontSize: 32, fontWeight: FontWeight.w700, color: txt, height: 1)),
+              Text('OF $goal MIN', style: TextStyle(fontFamily: 'Figtree', fontSize: 12, color: dim)),
             ]))),
           ),
           SizedBox(height: 16),
           Row(children: [
-            kp('SESSIONS', '${w.sessions}', ''),
-            kp('DISTANCE', w.km > 0 ? dist(w.km) : '–', w.km > 0 ? u : ''),
-            kp('AVG PACE', pace != null ? _clock(pace) : '–', pace != null ? '/$u' : ''),
+            kp('Sessions', '${w.sessions}', ''),
+            kp('Distance', w.km > 0 ? dist(w.km) : '–', w.km > 0 ? u : ''),
+            kp('Avg pace', pace != null ? _clock(pace) : '–', pace != null ? '/$u' : ''),
           ]),
         ]),
       ),
@@ -195,9 +186,9 @@ class _CardioOverviewState extends State<CardioOverview> {
         decoration: cardDeco(22),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Text('MINUTES PER DAY', style: TextStyle(fontFamily: 'JBMono', fontSize: 10.5, letterSpacing: 1.1, fontWeight: FontWeight.w700, color: faint)),
+            Text('Minutes per day', style: TextStyle(fontFamily: 'Figtree', fontSize: 12, fontWeight: FontWeight.w700, color: faint)),
             Spacer(),
-            Text(left > 0 ? '$left TO GO' : '✓ GOAL HIT', style: TextStyle(fontFamily: 'JBMono', fontSize: 10.5, color: left > 0 ? dim : ok, fontWeight: FontWeight.w700)),
+            Text(left > 0 ? '$left TO GO' : 'Goal hit', style: TextStyle(fontFamily: 'Figtree', fontSize: 12, color: left > 0 ? dim : ok, fontWeight: FontWeight.w700)),
           ]),
           SizedBox(height: 14),
           SizedBox(
@@ -207,7 +198,7 @@ class _CardioOverviewState extends State<CardioOverview> {
                 Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
                   Container(width: 18, height: w.days[i] > 0 ? math.max(8, w.days[i] / dayMax * 60).toDouble() : 4, decoration: BoxDecoration(color: w.days[i] > 0 ? cardioBlue : line, borderRadius: BorderRadius.circular(5))),
                   SizedBox(height: 6),
-                  Text(letters[i], style: TextStyle(fontSize: 11, fontWeight: i == today ? FontWeight.w800 : FontWeight.w500, color: i == today ? gold : dim)),
+                  Text(letters[i], style: TextStyle(fontSize: 12.5, fontWeight: i == today ? FontWeight.w800 : FontWeight.w500, color: i == today ? gold : dim)),
                 ])),
             ]),
           ),
@@ -229,9 +220,9 @@ class _CardioOverviewState extends State<CardioOverview> {
                     FractionallySizedBox(widthFactor: math.max(.06, a.value.sec / top).clamp(0, 1).toDouble(), child: Container(height: 4, decoration: BoxDecoration(color: cardioBlue, borderRadius: BorderRadius.circular(3)))),
                   ])),
                   SizedBox(width: 10),
-                  if (a.value.km > 0) Text('${dist(a.value.km)} $u', style: TextStyle(fontSize: 12, color: dim)),
+                  if (a.value.km > 0) Text('${dist(a.value.km)} $u', style: TextStyle(fontSize: 13, color: dim)),
                   SizedBox(width: 10),
-                  Text('${(a.value.sec / 60).round()} min', style: TextStyle(fontFamily: 'JBMono', fontWeight: FontWeight.w700, color: txt)),
+                  Text('${(a.value.sec / 60).round()} min', style: TextStyle(fontFamily: 'Figtree', fontWeight: FontWeight.w700, color: txt)),
                 ]),
               ),
           ]),
@@ -244,7 +235,7 @@ class _CardioOverviewState extends State<CardioOverview> {
           child: Column(children: [
             Text('No cardio logged this week', style: TextStyle(fontWeight: FontWeight.w800, color: txt)),
             SizedBox(height: 4),
-            Text('Add Exercise → Cardio, then log a Treadmill, Bike or Walk.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: dim)),
+            Text('Add Exercise → Cardio, then log a Treadmill, Bike or Walk.', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: dim)),
           ]),
         ),
       SizedBox(height: 12),

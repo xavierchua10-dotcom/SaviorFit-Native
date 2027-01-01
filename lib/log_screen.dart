@@ -24,6 +24,7 @@ import 'models.dart';
 import 'name_workout.dart';
 import 'repo.dart';
 import 'rest_timer.dart';
+import 'say_set.dart';
 import 'routines_screen.dart';
 import 'templates_screen.dart';
 import 'theme.dart';
@@ -329,10 +330,10 @@ class LogScreenState extends State<LogScreen> {
           Future.delayed(Duration(milliseconds: 350), () {
             if (!mounted) return;
             Celebrate.showTrophy(context,
-                kick: 'NEW PR',
+                kick: 'New PR',
                 title: ex.name,
                 sub: kg > 0 ? '${widget.data.w(kg)} ${widget.data.unit} \u00d7 $reps' : '$reps reps',
-                chip: dlt > 0.05 ? '+${widget.data.w(dlt)} ${widget.data.unit} EST. 1RM' : 'PERSONAL BEST');
+                chip: dlt > 0.05 ? '+${widget.data.w(dlt)} ${widget.data.unit} EST. 1RM' : 'Personal best');
           });
         }
       }
@@ -386,14 +387,14 @@ class LogScreenState extends State<LogScreen> {
       isScrollControlled: true,
       backgroundColor: panel,
       constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.85),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (ctx) => SafeArea(
         child: Padding(
           padding: EdgeInsets.fromLTRB(18, 18, 18, 10),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('SUPERSET WITH', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600)),
+            Text('Superset with', style: TextStyle(fontFamily: 'Figtree', fontSize: 18, fontWeight: FontWeight.w600)),
             SizedBox(height: 4),
-            Text('${ex.name} + one more. No rest between the two.', style: TextStyle(color: dim, fontSize: 12.5)),
+            Text('${ex.name} + one more. No rest between the two.', style: TextStyle(color: dim, fontSize: 13)),
             SizedBox(height: 8),
             Flexible(
               child: ListView(
@@ -405,7 +406,7 @@ class LogScreenState extends State<LogScreen> {
                       contentPadding: EdgeInsets.zero,
                       leading: ExPic.has(c.name) ? ExPic(name: c.name, size: 40) : null,
                       title: Text(c.name, style: TextStyle(fontWeight: FontWeight.w600)),
-                      subtitle: c.muscle.isEmpty ? null : Text(c.muscle, style: TextStyle(color: dim, fontSize: 12)),
+                      subtitle: c.muscle.isEmpty ? null : Text(c.muscle, style: TextStyle(color: dim, fontSize: 13)),
                       onTap: () => Navigator.pop(ctx, c),
                     ),
                 ],
@@ -426,6 +427,7 @@ class LogScreenState extends State<LogScreen> {
   Future<void> addExercise(WorkoutSession s) async {
     final picks = await pickExercises(context);
     if (picks.isEmpty || !mounted) return;
+    s = data.active ?? s; // the newest copy, in case something saved while the list was open
     final ids = [for (final _ in picks) newId()];
     // Show them right away (like the web app); the saves run in the background, one after the other.
     final local = WorkoutSession(
@@ -469,6 +471,28 @@ class LogScreenState extends State<LogScreen> {
   }
 
   Future<void> finish(WorkoutSession s) async {
+    if (!s.exercises.any((e) => e.sets.isNotEmpty || e.cardioCount > 0)) {
+      final close = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('No sets yet'),
+          content: Text('Close this workout? Nothing is saved.'),
+          actions: [
+            PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Keep going'))),
+            PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Close it'))),
+          ],
+        ),
+      );
+      if (close != true || !mounted) return;
+      widget.timer.stop();
+      if (await run(() => repo.resetSession(s.id)) && mounted) {
+        setState(() {
+          openId = null;
+          closedIds.clear();
+        });
+      }
+      return;
+    }
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -521,9 +545,9 @@ class LogScreenState extends State<LogScreen> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Icon(icon, color: gold, size: 22),
             SizedBox(height: 8),
-            Text(title, style: TextStyle(fontFamily: 'Oswald', fontWeight: FontWeight.w600, fontSize: 15, letterSpacing: .4)),
+            Text(title, style: TextStyle(fontFamily: 'Figtree', fontWeight: FontWeight.w600, fontSize: 15)),
             SizedBox(height: 2),
-            Text(sub, style: TextStyle(color: dim, fontSize: 12)),
+            Text(sub, style: TextStyle(color: dim, fontSize: 13)),
           ]),
         ),
       ));
@@ -560,7 +584,10 @@ class LogScreenState extends State<LogScreen> {
         ? await run(() => repo.startWith(nm, const <Map<String, dynamic>>[]))
         : await run(() => repo.renameSession(cur.id, nm)); // an empty workout was left open: just name it
     if (!ok) return;
-    if (mounted) setState(() => _building = true);
+    if (!mounted) return;
+    setState(() => _building = true);
+    final now = data.active;
+    if (now != null && now.exercises.isEmpty) await addExercise(now);
   }
 
   Future<void> _renameDialog(WorkoutSession s) async {
@@ -574,7 +601,7 @@ class LogScreenState extends State<LogScreen> {
           controller: ctl,
           autofocus: true,
           maxLength: 40,
-          textCapitalization: TextCapitalization.characters,
+          textCapitalization: TextCapitalization.sentences,
           decoration: InputDecoration(hintText: 'Name your workout', counterText: ''),
           onSubmitted: (x) => Navigator.pop(ctx, x),
         ),
@@ -596,59 +623,42 @@ class LogScreenState extends State<LogScreen> {
     var unit = data.unit;
     await showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: panel,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (ctx) => StatefulBuilder(builder: (ctx, setSt) {
-        Widget row(Widget icon, String label, Widget trailing, VoidCallback? onTap, {Color? color}) => InkWell(
-              onTap: onTap,
-              child: Container(
-                height: 58,
-                padding: EdgeInsets.symmetric(horizontal: 4),
-                decoration: BoxDecoration(border: Border(bottom: BorderSide(color: line))),
-                child: Row(children: [
-                  SizedBox(width: 40, child: Center(child: icon)),
-                  SizedBox(width: 8),
-                  Expanded(child: Text(label, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: color ?? txt))),
-                  trailing,
-                ]),
-              ),
-            );
-        Widget seg(String u) => GestureDetector(
-              onTap: () {
-                if (unit == u) return;
-                setSt(() => unit = u);
-                _toggleUnit();
-              },
-              child: Container(
-                height: 32,
-                padding: EdgeInsets.symmetric(horizontal: 14),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: unit == u ? gold : Colors.transparent, borderRadius: BorderRadius.circular(9)),
-                child: Text(u.toUpperCase(), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: unit == u ? Color(0xFF1C1500) : dim)),
-              ),
-            );
+        void go(VoidCallback act) {
+          Navigator.pop(ctx);
+          act();
+        }
+
         return SafeArea(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(16, 14, 16, 14),
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(20, 22, 20, 12),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: line, borderRadius: BorderRadius.circular(2)))),
-              SizedBox(height: 12),
-              Text('Workout tools', style: TextStyle(fontFamily: 'Oswald', fontSize: 20, fontWeight: FontWeight.w700)),
-              SizedBox(height: 6),
-              row(CustomPaint(size: Size(22, 16), painter: _SheetBarbell(gold)), 'Plate calculator', Icon(Icons.chevron_right, color: faint), () {
-                Navigator.pop(ctx);
-                showPlateCalc(context, unit: data.unit, startWeight: null, canUse: true);
-              }),
-              row(Text('KG', style: TextStyle(fontFamily: 'JBMono', fontSize: 13, fontWeight: FontWeight.w700, color: gold)), 'Weight unit',
-                  Container(padding: EdgeInsets.all(3), decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)), child: Row(children: [seg('kg'), seg('lb')])), null),
-              row(Icon(Icons.emoji_events_outlined, color: gold, size: 21), 'Today\u2019s goal', Text('${todayStatus(data).n}/3', style: TextStyle(fontFamily: 'JBMono', fontSize: 14, color: dim)), () {
-                Navigator.pop(ctx);
-                showToday(context, data: data, uid: widget.uid, onData: widget.onData, onStartRoutine: (r) async => startRoutine(r), onGoLog: () {});
-              }),
-              row(Text('\u21bb', style: TextStyle(fontSize: 20, color: Color(0xFFFFB347), height: 1)), 'Reset this workout', SizedBox.shrink(), () {
-                Navigator.pop(ctx);
-                resetLog(s);
-              }, color: Color(0xFFFFB347)),
+              Text('Workout tools', style: disp(25)),
+              SizedBox(height: 4),
+              SheetRow(icon: Icons.mic_none_rounded, title: 'Ask your coach', onTap: () => go(() => widget.onTell(false))),
+              SheetRow(icon: Icons.fitness_center_rounded, title: 'Plate calculator', onTap: () => go(() => showPlateCalc(context, unit: data.unit, startWeight: null, canUse: true))),
+              SheetRow(icon: Icons.timer_outlined, title: 'Rest timer', onTap: () => go(() => showRestPicker(context, data.restSeconds, widget.timer))),
+              SheetRow(icon: Icons.emoji_events_outlined, title: 'Today\u2019s trophies', trailing: Text('${todayStatus(data).n} of 3', style: TextStyle(fontSize: 15, color: dim)), onTap: () => go(() => showToday(context, data: data, uid: widget.uid, onData: widget.onData, onStartRoutine: (r) async => startRoutine(r), onGoLog: () {}))),
+              SheetRow(
+                icon: Icons.scale_outlined,
+                title: 'Weight unit',
+                trailing: Seg(
+                  options: ['kg', 'lb'],
+                  selected: unit == 'kg' ? 0 : 1,
+                  onChanged: (i) {
+                    final u = i == 0 ? 'kg' : 'lb';
+                    if (u == unit) return;
+                    setSt(() => unit = u);
+                    _toggleUnit();
+                  },
+                ),
+                onTap: null,
+              ),
+              SheetRow(icon: Icons.edit_outlined, title: 'Rename workout', onTap: busy ? null : () => go(() => _renameDialog(s))),
+              SheetRow(icon: Icons.delete_outline_rounded, title: 'Reset this workout', danger: true, last: true, onTap: () => go(() => resetLog(s))),
             ]),
           ),
         );
@@ -717,56 +727,42 @@ class LogScreenState extends State<LogScreen> {
       final hasEx = s.exercises.isNotEmpty;
       final canFin = hasEx && !busy;
       children.addAll([
-        Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        Row(children: [
           Expanded(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: busy ? null : () => _renameDialog(s),
-              child: Text(
-                s.name.trim().isEmpty ? 'Workout' : s.name.trim(),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: disp(32),
-              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(s.name.trim().isEmpty ? 'Workout' : calm(s.name.trim()), maxLines: 1, overflow: TextOverflow.ellipsis, style: disp(28, h: 1.2)),
+                if (hasEx)
+                  DefaultTextStyle(
+                    style: TextStyle(fontFamily: 'Figtree', fontSize: 15, color: dim),
+                    child: Row(children: [
+                      _ElapsedText(start: started),
+                      Text(', '),
+                      AnimatedScale(scale: _flash ? 1.2 : 1, duration: Duration(milliseconds: 180), curve: Curves.easeOut, child: Text(s.setCount == 1 ? '1 set done' : '${s.setCount} sets done')),
+                    ]),
+                  ),
+              ]),
             ),
           ),
-          SizedBox(width: 10),
           if (hasEx) ...[
             PressFx(child: GestureDetector(
+              key: TourCtl.key('logTools'),
+              behavior: HitTestBehavior.opaque,
               onTap: () => _toolsSheet(s),
-              child: Container(
-                width: 46,
-                height: 46,
-                alignment: Alignment.center,
-                decoration: raisedDeco(23),
-                child: Icon(Icons.more_horiz, color: txt, size: 24),
-              ),
+              child: SizedBox(width: 46, height: 46, child: Icon(Icons.more_vert_rounded, color: txt, size: 25, semanticLabel: 'Workout tools')),
             )),
-            SizedBox(width: 10),
-          ],
-          PressFx(child: GestureDetector(
-            onTap: canFin ? () => finish(s) : () => _toast(hasEx ? 'Saving\u2026 one moment' : 'Add an exercise first'),
-            child: Container(
-              height: 46,
-              padding: EdgeInsets.symmetric(horizontal: 20),
-              alignment: Alignment.center,
-              decoration: raisedDeco(23),
-              child: Text('Finish', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: canFin ? txt : txt.withOpacity(.4))),
-            ),
-          )),
+            SizedBox(width: 4),
+            TileBtn('Finish', card: true, height: 46, padding: 20, onTap: canFin ? () => finish(s) : () => _toast('Saving\u2026 one moment')),
+          ] else
+            TileBtn('Cancel', card: true, height: 46, padding: 18, onTap: () => setState(() => _building = false)),
         ]),
-        SizedBox(height: 4),
-        DefaultTextStyle(
-          style: TextStyle(fontFamily: 'Inter', fontSize: 14, color: dim),
-          child: Row(children: [
-            _ElapsedText(start: started),
-            Text(' \u00b7 ${fmtDay(s.when)} \u00b7 ${s.exercises.length} exercise${s.exercises.length == 1 ? '' : 's'} \u00b7 '),
-            AnimatedScale(scale: _flash ? 1.28 : 1, duration: Duration(milliseconds: 180), curve: Curves.easeOut, child: Text(s.setCount == 1 ? '1 set' : '${s.setCount} sets')),
-          ]),
-        ),
-        SizedBox(height: hasEx ? 4 : 18),
+        SizedBox(height: hasEx ? 2 : 14),
       ]);
-      for (final ex in s.exercises) {
+      // the exercise you are on sits at the top, the others wait under it
+      final order = s.exercises.length < 3 ? s.exercises : [...s.exercises.where((e) => _isOpen(s, e)), ...s.exercises.where((e) => !_isOpen(s, e))];
+      for (final ex in order) {
         children.add(ExerciseCard(
           key: ValueKey(ex.id),
           ex: ex,
@@ -849,32 +845,25 @@ class LogScreenState extends State<LogScreen> {
             onTap: busy ? null : () => addExercise(s),
             child: Container(
                 width: double.infinity,
-                padding: EdgeInsets.symmetric(vertical: 30, horizontal: 20),
-                decoration: heroDeco(26),
+                padding: EdgeInsets.symmetric(vertical: 44, horizontal: 20),
+                decoration: cardDeco(),
                 child: Column(children: [
-                  Icon(Icons.add_rounded, size: 52, color: inkOnGold),
-                  SizedBox(height: 6),
-                  Text('Add your first exercise', style: disp(25, color: inkOnGold, w: FontWeight.w700)),
+                  Icon(Icons.add_rounded, size: 46, color: goldTxt),
+                  SizedBox(height: 8),
+                  Text('Add your first exercise', style: disp(23)),
                   SizedBox(height: 4),
-                  Text('Then tap Log set after each set', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: inkOnGold)),
+                  Text('Then log each set as you go', style: TextStyle(fontSize: 15, color: dim)),
                 ]),
             ),
           ))),
         if (s.exercises.isNotEmpty)
         KeyedSubtree(key: TourCtl.key('addEx'), child: PressFx(child: GestureDetector(
           onTap: busy ? null : () => addExercise(s),
-          child: Container(
-            height: 52,
-            margin: EdgeInsets.only(top: 12),
-            alignment: Alignment.center,
-            decoration: raisedDeco(16),
-            child: Text('Add exercise', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: txt)),
-          ),
+          child: Padding(padding: EdgeInsets.only(top: 14), child: TileBtn('Add exercise', card: true, onTap: busy ? null : () => addExercise(s))),
         ))),
-        if (s.exercises.isEmpty) Center(child: PressFx(child: TextButton(onPressed: () => setState(() => _building = false), child: Text('Cancel', style: TextStyle(color: dim))))),
         if (s.exercises.isNotEmpty) Center(child: PressFx(child: TextButton(
           onPressed: busy ? null : () => saveAsRoutine(s),
-          child: Text('Save as routine', style: TextStyle(color: dim, fontSize: 13)),
+          child: Text('Save as routine', style: TextStyle(color: dim, fontSize: 15)),
         ))),
       ]);
     }
@@ -884,7 +873,7 @@ class LogScreenState extends State<LogScreen> {
         onRefresh: widget.onReload,
         child: ListView(
           physics: AlwaysScrollableScrollPhysics(),
-          padding: EdgeInsets.fromLTRB(20, 12, 20, (s != null && s.exercises.isNotEmpty) ? 190 : 112),
+          padding: EdgeInsets.fromLTRB(16, (s != null && s.exercises.isNotEmpty) ? 10 : 6, 16, MediaQuery.of(context).padding.bottom + ((s != null && s.exercises.isNotEmpty) ? 170 : 84)),
           children: children,
         ),
       ),
@@ -959,6 +948,7 @@ class ExerciseCard extends StatefulWidget {
 class _ExerciseCardState extends State<ExerciseCard> {
   late final TextEditingController wCtl = TextEditingController(text: widget.prefill == null ? '' : _fmt(widget.prefill!.kg));
   late final TextEditingController rCtl = TextEditingController(text: widget.prefill == null ? '' : '${widget.prefill!.reps}');
+  final _wFocus = FocusNode(), _rFocus = FocusNode();
   bool warm = false;
   bool get _hold => !widget.ex.cardio && Eff.isHold(widget.ex.name);
   late bool _holdKg = (widget.prefill?.kg ?? 0) > 0; // the weight box of a hold: only when it is used
@@ -1020,6 +1010,8 @@ class _ExerciseCardState extends State<ExerciseCard> {
     _tick?.cancel();
     PlateBus.pick.removeListener(_plate);
     HoldStore.rev.removeListener(_holdChanged);
+    _wFocus.dispose();
+    _rFocus.dispose();
     wCtl.dispose();
     rCtl.dispose();
     cMin.dispose();
@@ -1190,7 +1182,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
     }
     return Padding(
       padding: EdgeInsets.only(top: 8, bottom: 2),
-      child: SizedBox(width: double.infinity, child: Text.rich(TextSpan(children: bits.isEmpty ? [TextSpan(text: ' ')] : bits), style: TextStyle(fontSize: 12, color: faint))),
+      child: SizedBox(width: double.infinity, child: Text.rich(TextSpan(children: bits.isEmpty ? [TextSpan(text: ' ')] : bits), style: TextStyle(fontSize: 13, color: faint))),
     );
   }
 
@@ -1198,9 +1190,9 @@ class _ExerciseCardState extends State<ExerciseCard> {
         flex: flex,
         child: Container(
           padding: EdgeInsets.fromLTRB(10, 8, 10, 8),
-          decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
+          decoration: raisedDeco(18),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(label, style: TextStyle(fontFamily: 'JBMono', fontSize: 9.5, letterSpacing: 1.2, fontWeight: FontWeight.w700, color: faint)),
+            Text(label, style: TextStyle(fontFamily: 'Figtree', fontSize: 12, fontWeight: FontWeight.w700, color: faint)),
             SizedBox(height: 4),
             child,
           ]),
@@ -1219,9 +1211,9 @@ class _ExerciseCardState extends State<ExerciseCard> {
             width: double.infinity,
             margin: EdgeInsets.only(bottom: 8),
             padding: EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-            decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
+            decoration: raisedDeco(18),
             child: Row(children: [
-              Text('LAST', style: TextStyle(fontFamily: 'JBMono', fontSize: 9.5, letterSpacing: 1.2, fontWeight: FontWeight.w700, color: faint)),
+              Text('Last', style: TextStyle(fontFamily: 'Figtree', fontSize: 12, fontWeight: FontWeight.w700, color: faint)),
               SizedBox(width: 10),
               Expanded(child: Text(_cardioText(widget.lastCardio!), style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700))),
             ]),
@@ -1231,12 +1223,12 @@ class _ExerciseCardState extends State<ExerciseCard> {
             padding: EdgeInsets.symmetric(vertical: 6),
             decoration: BoxDecoration(border: Border(top: BorderSide(color: txt.withValues(alpha: .06)))),
             child: Row(children: [
-              Container(width: 24, height: 24, alignment: Alignment.center, decoration: BoxDecoration(color: panel2, shape: BoxShape.circle), child: Text('${i + 1}', style: TextStyle(fontFamily: 'JBMono', fontSize: 11, fontWeight: FontWeight.w700, color: dim))),
+              Container(width: 24, height: 24, alignment: Alignment.center, decoration: BoxDecoration(color: panel2, shape: BoxShape.circle), child: Text('${i + 1}', style: TextStyle(fontFamily: 'Figtree', fontSize: 12.5, fontWeight: FontWeight.w700, color: dim))),
               SizedBox(width: 10),
               Expanded(
                 child: Text.rich(TextSpan(children: [
                   TextSpan(text: _cardioText(ex.cardioList[i]), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-                  if (_pace(ex.cardioList[i].sec, ex.cardioList[i].km) != null) TextSpan(text: '   ${_clock(_pace(ex.cardioList[i].sec, ex.cardioList[i].km)!.round())} /${widget.distUnit}', style: TextStyle(fontSize: 12, color: faint, fontStyle: FontStyle.italic)),
+                  if (_pace(ex.cardioList[i].sec, ex.cardioList[i].km) != null) TextSpan(text: '   ${_clock(_pace(ex.cardioList[i].sec, ex.cardioList[i].km)!.round())} /${widget.distUnit}', style: TextStyle(fontSize: 13, color: faint, fontStyle: FontStyle.italic)),
                 ])),
               ),
               PressFx(child: IconButton(onPressed: widget.busy ? null : () => widget.onDeleteCardio(ex.cardioList[i]), icon: Icon(Icons.close, size: 18, color: dim))),
@@ -1247,11 +1239,11 @@ class _ExerciseCardState extends State<ExerciseCard> {
           Container(
             width: double.infinity,
             padding: EdgeInsets.symmetric(vertical: 14),
-            decoration: BoxDecoration(color: gold.withOpacity(.10), borderRadius: BorderRadius.circular(14), border: Border.all(color: gold.withOpacity(.4))),
+            decoration: raisedDeco(18),
             child: Column(children: [
-              Text('TIMER RUNNING', style: TextStyle(fontFamily: 'JBMono', fontSize: 10, letterSpacing: 1.4, color: dim, fontWeight: FontWeight.w700)),
+              Text('Timer running', style: TextStyle(fontFamily: 'Figtree', fontSize: 12, color: dim, fontWeight: FontWeight.w700)),
               SizedBox(height: 4),
-              Text(fmtMMSS(CardioTimerStore.elapsed), style: TextStyle(fontFamily: 'Oswald', fontSize: 34, fontWeight: FontWeight.w700, color: gold, height: 1.1)),
+              Text(fmtMMSS(CardioTimerStore.elapsed), style: TextStyle(fontFamily: 'Figtree', fontSize: 34, fontWeight: FontWeight.w700, color: goldTxt, height: 1.1)),
             ]),
           ),
           SizedBox(height: 8),
@@ -1262,7 +1254,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
                   await CardioTimerStore.clear();
                   if (mounted) setState(() {});
                 },
-                style: OutlinedButton.styleFrom(minimumSize: Size.fromHeight(44), side: BorderSide(color: line), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                style: OutlinedButton.styleFrom(minimumSize: Size.fromHeight(52), side: BorderSide.none, shape: StadiumBorder()),
                 child: Text('Cancel', style: TextStyle(color: dim, fontWeight: FontWeight.w700)),
               )),
             ),
@@ -1279,26 +1271,26 @@ class _ExerciseCardState extends State<ExerciseCard> {
                     cSec.text = '${e % 60}';
                   });
                 },
-                style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Colors.black, minimumSize: Size.fromHeight(44), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: inkOnGold, minimumSize: Size.fromHeight(52), shape: StadiumBorder()),
                 child: Text('\u25A0 Stop & use', style: TextStyle(fontWeight: FontWeight.w800)),
               )),
             ),
           ]),
         ] else ...[
         Row(children: [
-          _cxTile('TIME', Row(children: [Expanded(child: _field(cMin, 'min', decimal: true)), Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: Text(':', style: TextStyle(fontSize: 18, color: dim))), Expanded(child: _field(cSec, 'sec'))]), flex: 3),
-          if (showDist && !showInc) ...[SizedBox(width: 8), _cxTile('DISTANCE', _field(cDist, widget.distUnit, decimal: true), flex: 2)],
+          _cxTile('Time', Row(children: [Expanded(child: _field(cMin, 'min', decimal: true)), Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: Text(':', style: TextStyle(fontSize: 18, color: dim))), Expanded(child: _field(cSec, 'sec'))]), flex: 3),
+          if (showDist && !showInc) ...[SizedBox(width: 8), _cxTile('Distance', _field(cDist, widget.distUnit, decimal: true), flex: 2)],
         ]),
         if (showDist && showInc) ...[
           SizedBox(height: 8),
           Row(children: [
-            _cxTile('DISTANCE', _field(cDist, widget.distUnit, decimal: true)),
+            _cxTile('Distance', _field(cDist, widget.distUnit, decimal: true)),
             SizedBox(width: 8),
-            _cxTile('INCLINE', _field(cInc, '%', decimal: true)),
+            _cxTile('Incline', _field(cInc, '%', decimal: true)),
           ]),
         ] else if (showInc) ...[
           SizedBox(height: 8),
-          Row(children: [_cxTile('INCLINE', _field(cInc, '%', decimal: true))]),
+          Row(children: [_cxTile('Incline', _field(cInc, '%', decimal: true))]),
         ],
         _derived(ex, info),
         SizedBox(height: 8),
@@ -1306,7 +1298,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
           Expanded(
             child: PressFx(child: FilledButton(
               onPressed: widget.busy ? null : _addCardio,
-              style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Colors.black, minimumSize: Size.fromHeight(44), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+              style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: inkOnGold, minimumSize: Size.fromHeight(52), shape: StadiumBorder()),
               child: FittedBox(fit: BoxFit.scaleDown, child: Text('Add entry', maxLines: 1, softWrap: false, style: TextStyle(fontWeight: FontWeight.w800))),
             )),
           ),
@@ -1319,8 +1311,8 @@ class _ExerciseCardState extends State<ExerciseCard> {
                       await CardioTimerStore.start(ex.id);
                       if (mounted) setState(() {});
                     },
-              style: OutlinedButton.styleFrom(minimumSize: Size.fromHeight(44), side: BorderSide(color: gold.withOpacity(.6)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-              child: FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.play_arrow_rounded, size: 20, color: gold), SizedBox(width: 2), Text('Start timer', maxLines: 1, softWrap: false, style: TextStyle(color: gold, fontWeight: FontWeight.w800))])),
+              style: OutlinedButton.styleFrom(minimumSize: Size.fromHeight(52), side: BorderSide.none, shape: StadiumBorder()),
+              child: FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.play_arrow_rounded, size: 20, color: gold), SizedBox(width: 2), Text('Start timer', maxLines: 1, softWrap: false, style: TextStyle(color: goldTxt, fontWeight: FontWeight.w800))])),
             )),
           ),
         ]),
@@ -1329,12 +1321,32 @@ class _ExerciseCardState extends State<ExerciseCard> {
     );
   }
 
-  List<PopupMenuEntry<String>> _menuItems() => [
-        if (widget.onChange != null) PopupMenuItem(value: 'change', child: Text('Change exercise')),
-        if (!widget.ex.cardio && widget.ss != null && widget.onUnlink != null) PopupMenuItem(value: 'unlink', child: Text('Unlink Superset')),
-        if (!widget.ex.cardio && widget.ss == null && widget.onLink != null) PopupMenuItem(value: 'link', child: Text('Link as Superset')),
-        PopupMenuItem(value: 'remove', child: Text('Delete', style: TextStyle(color: Color(0xFFE5686B)))),
-      ];
+  Future<void> _exMenu() async {
+    final ex = widget.ex;
+    final v = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: panel,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(20, 22, 20, 12),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(ex.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: disp(25)),
+            SizedBox(height: 4),
+            if (!ex.cardio) SheetRow(icon: Icons.history_rounded, title: 'See last time', onTap: () => Navigator.pop(ctx, 'last')),
+            if (widget.onChange != null) SheetRow(icon: Icons.swap_horiz_rounded, title: 'Change exercise', onTap: () => Navigator.pop(ctx, 'change')),
+            if (!ex.cardio && widget.ss != null && widget.onUnlink != null) SheetRow(icon: Icons.link_off_rounded, title: 'Unlink superset', onTap: () => Navigator.pop(ctx, 'unlink')),
+            if (!ex.cardio && widget.ss == null && widget.onLink != null) SheetRow(icon: Icons.link_rounded, title: 'Link as superset', onTap: () => Navigator.pop(ctx, 'link')),
+            SheetRow(icon: Icons.delete_outline_rounded, title: 'Remove exercise', danger: true, last: true, onTap: () => Navigator.pop(ctx, 'remove')),
+          ]),
+        ),
+      ),
+    );
+    if (v == null || !mounted) return;
+    if (v == 'last') return _lastTime();
+    await _menu(v);
+  }
 
   Future<void> _menu(String v) async {
     if (v == 'change') return widget.onChange?.call();
@@ -1392,23 +1404,12 @@ class _ExerciseCardState extends State<ExerciseCard> {
     });
   }
 
-  String _volText(Exercise ex) {
-    final v = ex.sets.fold(0.0, (a, x) => a + x.kg * x.reps) * widget.factor;
-    final r = v.round().toString();
-    final b = StringBuffer();
-    for (int i = 0; i < r.length; i++) {
-      if (i > 0 && (r.length - i) % 3 == 0) b.write(',');
-      b.write(r[i]);
-    }
-    return b.toString();
-  }
-
   String _time(DateTime? t) => t == null ? '' : '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
   Widget _badge(String m) => Container(
         padding: EdgeInsets.symmetric(horizontal: 9, vertical: 3),
         decoration: BoxDecoration(color: panel3, borderRadius: BorderRadius.circular(16)),
-        child: Text(m.toUpperCase(), style: TextStyle(fontFamily: 'JBMono', fontSize: 10, fontWeight: FontWeight.w700, color: dim, letterSpacing: .5)),
+        child: Text(m, style: TextStyle(fontFamily: 'Figtree', fontSize: 12, fontWeight: FontWeight.w700, color: dim)),
       );
 
   Widget _tile(String label, Widget value, {VoidCallback? onTap}) => Expanded(
@@ -1418,7 +1419,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
             padding: EdgeInsets.fromLTRB(12, 10, 12, 10),
             decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(12)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(label, style: TextStyle(fontFamily: 'JBMono', fontSize: 9.5, fontWeight: FontWeight.w700, letterSpacing: 1.2, color: faint)),
+              Text(label, style: TextStyle(fontFamily: 'Figtree', fontSize: 12, fontWeight: FontWeight.w700, color: faint)),
               SizedBox(height: 4),
               value,
             ]),
@@ -1433,7 +1434,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
           title: Text(title),
           content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(msg, style: TextStyle(color: dim, height: 1.4)),
-            if (how != null) ...[SizedBox(height: 10), Text(how, style: TextStyle(fontFamily: 'JBMono', fontSize: 12, color: gold))],
+            if (how != null) ...[SizedBox(height: 10), Text(how, style: TextStyle(fontFamily: 'Figtree', fontSize: 13, color: goldTxt))],
           ]),
           actions: [PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Got it')))],
         ),
@@ -1452,8 +1453,8 @@ class _ExerciseCardState extends State<ExerciseCard> {
         'Up from last time',
         _hold
             ? 'Set ${idx + 1} last time: ${holdSet(prev.kg, prev.reps, widget.unit)}. Today: ${holdSet(cur.kg, cur.reps, widget.unit)}. A green arrow means you held longer, or held more weight for as long.'
-            : 'Set ${idx + 1} last time: ${_fmt(prev.kg)} ${widget.unit.toUpperCase()} \u00d7 ${prev.reps}. Today: ${_fmt(cur.kg)} ${widget.unit.toUpperCase()} \u00d7 ${cur.reps}. A green arrow means you did more than the same set last time \u2014 more reps, more weight, or both. It isn\u2019t an all-time record; that\u2019s the PR badge.',
-        how: _hold ? null : 'Total work: ${_fmt(prev.kg * prev.reps)} \u2192 ${_fmt(cur.kg * cur.reps)} ${widget.unit.toUpperCase()}',
+            : 'Set ${idx + 1} last time: ${_fmt(prev.kg)} ${widget.unit} \u00d7 ${prev.reps}. Today: ${_fmt(cur.kg)} ${widget.unit} \u00d7 ${cur.reps}. A green arrow means you did more than the same set last time \u2014 more reps, more weight, or both. It isn\u2019t an all-time record; that\u2019s the PR badge.',
+        how: _hold ? null : 'Total work: ${_fmt(prev.kg * prev.reps)} \u2192 ${_fmt(cur.kg * cur.reps)} ${widget.unit}',
       );
 
   Future<void> _lastTime() async {
@@ -1462,14 +1463,14 @@ class _ExerciseCardState extends State<ExerciseCard> {
     await showModalBottomSheet<void>(
       context: context,
       backgroundColor: panel,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (ctx) => SafeArea(
         child: Padding(
           padding: EdgeInsets.fromLTRB(18, 18, 18, 16),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(widget.ex.name.toUpperCase(), style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600)),
+            Text(calm(widget.ex.name), style: TextStyle(fontFamily: 'Figtree', fontSize: 18, fontWeight: FontWeight.w600)),
             SizedBox(height: 2),
-            Text(widget.here ? 'LAST TIME HERE' : 'LAST TIME', style: TextStyle(fontFamily: 'JBMono', fontSize: 10.5, letterSpacing: 1.4, color: faint, fontWeight: FontWeight.w700)),
+            Text(widget.here ? 'Last time here' : 'Last time', style: TextStyle(fontFamily: 'Figtree', fontSize: 12, color: faint, fontWeight: FontWeight.w700)),
             SizedBox(height: 10),
             if (sets.isEmpty) Text('No sets logged for this exercise last time.', style: TextStyle(color: dim)),
             for (int i = 0; i < sets.length; i++)
@@ -1478,16 +1479,16 @@ class _ExerciseCardState extends State<ExerciseCard> {
                 padding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(12), border: Border.all(color: best != null && sets[i].kg == best.kg && sets[i].reps == best.reps ? gold : Colors.transparent)),
                 child: Row(children: [
-                  CircleAvatar(radius: 11, backgroundColor: panel3, child: Text('${i + 1}', style: TextStyle(fontSize: 10.5, color: dim, fontWeight: FontWeight.w700))),
+                  CircleAvatar(radius: 11, backgroundColor: panel3, child: Text('${i + 1}', style: TextStyle(fontSize: 12, color: dim, fontWeight: FontWeight.w700))),
                   SizedBox(width: 12),
-                  Text(_hold ? holdSet(sets[i].kg, sets[i].reps, widget.unit) : sets[i].kg > 0 ? '${_fmt(sets[i].kg)} ${widget.unit.toUpperCase()}  \u00d7  ${sets[i].reps}' : '${sets[i].reps} reps', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+                  Text(_hold ? holdSet(sets[i].kg, sets[i].reps, widget.unit) : sets[i].kg > 0 ? '${_fmt(sets[i].kg)} ${widget.unit}  \u00d7  ${sets[i].reps}' : '${sets[i].reps} reps', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
                   if (sets[i].isPR) ...[
                     SizedBox(width: 8),
-                    Container(padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2), decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(6)), child: Text('PR', style: TextStyle(color: Color(0xFF1A1300), fontSize: 10, fontWeight: FontWeight.w800))),
+                    Container(padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2), decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(6)), child: Text('PR', style: TextStyle(color: Color(0xFF1A1300), fontSize: 12, fontWeight: FontWeight.w800))),
                   ],
                 ]),
               ),
-            if (sets.isNotEmpty && best != null) Text('Gold = the set shown as your Last best', style: TextStyle(color: faint, fontSize: 11.5)),
+            if (sets.isNotEmpty && best != null) Text('Gold = the set shown as your Last best', style: TextStyle(color: faint, fontSize: 12.5)),
           ]),
         ),
       ),
@@ -1498,230 +1499,236 @@ class _ExerciseCardState extends State<ExerciseCard> {
     final ss = widget.ss!;
     final p = ss.partner;
     final done = ex.sets.length < p.sets.length ? ex.sets.length : p.sets.length;
-    final left = ss.role == 1 ? 'NEXT \u2193 ${ss.letter}2 \u00b7 ${p.name}' : 'THEN REST \u2191 back to ${ss.letter}1';
+    final left = ss.role == 1 ? 'Next: ${p.name}' : 'Then rest, back to ${p.name}';
     return PressFx(child: GestureDetector(
       onTap: widget.onJump,
       child: Container(
         margin: EdgeInsets.fromLTRB(12, 0, 12, 8),
         padding: EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-        decoration: BoxDecoration(color: gold.withOpacity(.12), borderRadius: BorderRadius.circular(12), border: Border.all(color: gold.withOpacity(.4))),
+        decoration: raisedDeco(16),
         child: Row(children: [
           Container(
             padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
             decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(6)),
-            child: Text('${ss.letter}${ss.role}', style: TextStyle(color: Color(0xFF1C1500), fontSize: 11, fontWeight: FontWeight.w800)),
+            child: Text('${ss.letter}${ss.role}', style: TextStyle(color: Color(0xFF1C1500), fontSize: 12.5, fontWeight: FontWeight.w800)),
           ),
           SizedBox(width: 8),
-          Expanded(child: Text(left, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'JBMono', fontSize: 11, fontWeight: FontWeight.w600, color: gold))),
-          Text('ROUNDS $done', style: TextStyle(fontFamily: 'JBMono', fontSize: 11, color: dim)),
+          Expanded(child: Text(left, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Figtree', fontSize: 12.5, fontWeight: FontWeight.w600, color: goldTxt))),
+          Text('$done round${done == 1 ? '' : 's'}', style: TextStyle(fontFamily: 'Figtree', fontSize: 12.5, color: dim)),
         ]),
       ),
     ));
   }
 
-  /// "Do 4 x 8-12" and "Last best 80 kg x 8" next to the picture. Tap the last best to see all sets from last time.
-  List<Widget> _facts(Exercise ex) {
-    final lb = widget.lastBest;
-    final st = TextStyle(fontSize: 14, height: 1.4, color: dim);
-    return [
-      Text([if (ex.muscle.isNotEmpty) ex.muscle, if (ex.target != null) (_hold ? '${ex.target} sets' : '${ex.target} \u00d7 ${widget.range.$1}\u2013${widget.range.$2}')].join(', '), style: st),
-      if (lb != null)
-        PressFx(child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: _lastTime,
-          child: Padding(
-            padding: EdgeInsets.only(bottom: 4),
-            child: Text('${widget.here ? 'Best here' : 'Last best'} ${_hold ? holdSet(lb.kg, lb.reps, widget.unit) : (lb.kg > 0 ? '${_fmt(lb.kg)} ${widget.unit} \u00d7 ${lb.reps}' : '${lb.reps}')}', style: st.copyWith(color: txt, decoration: TextDecoration.underline, decorationColor: dim, decorationStyle: TextDecorationStyle.dotted)),
-          ),
-        )),
-    ];
+  String _best(SetEntry b) => _hold ? holdSet(b.kg, b.reps, widget.unit) : (b.kg > 0 ? '${_fmt(b.kg)} ${widget.unit} \u00d7 ${b.reps}' : '${b.reps} reps');
+
+  /// How many sets are planned: the coach's count first, then the template's.
+  int? get _planned {
+    final c = widget.ex.coach?['sets'];
+    return c is num ? c.toInt() : widget.ex.target;
   }
 
-  Widget _tiles(Exercise ex) {
-    final lines = <Widget>[
-      if (widget.lastBest != null && widget.tryText != null)
-        Row(children: [
-          Icon(Icons.arrow_upward_rounded, size: 16, color: Pal.light ? Color(0xFF2E7D3A) : ok),
-          SizedBox(width: 6),
-          Expanded(child: Text(widget.tryText!, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Pal.light ? Color(0xFF2E7D3A) : ok, height: 1.3))),
-        ]),
-      if (widget.firstTime) Text('First time: start light, focus on form', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: txt)),
-    ];
-    if (lines.isEmpty) return SizedBox(height: 2);
-    return Padding(padding: EdgeInsets.fromLTRB(16, 4, 16, 4), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: lines));
+  String get _setName {
+    if (warm) return 'Warm-up';
+    final n = widget.ex.sets.length + 1, p = _planned;
+    return p == null ? 'Set $n' : (n > p ? 'Extra set' : 'Set $n of $p');
   }
+
+  /// Saves one set with the numbers on screen.
+  Future<void> _log() async {
+    final w = warm;
+    final p = _parse(wCtl.text, rCtl.text, was: widget.prefill?.kg);
+    if (p == null) return;
+    final setNo = widget.ex.sets.length + 1;
+    final added = await widget.onAddSet(p.$1, p.$2, w);
+    if (added && mounted && _hold) setState(() => adding = false);
+    if (added && mounted && w && !_hold) setState(() => warm = false); // back to working sets
+    if (added && mounted && !w) _firePop(setNo);
+  }
+
+  /// The mic: say "80 for 8", check the numbers, log it. Runs on the phone, free for everyone.
+  Future<void> _say() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final w = wCtl.text.trim().isEmpty ? '60' : wCtl.text.trim(), r = rCtl.text.trim().isEmpty ? (_hold ? '45' : '8') : rCtl.text.trim();
+    String shown(SaidSet s) {
+      if (_hold) return s.weight == null ? '${s.reps} seconds' : '${_num(s.weight!)} ${widget.unit}, ${s.reps} sec';
+      final kg = s.weight == null ? w : _num(s.weight!);
+      return '$kg ${widget.unit} \u00d7 ${s.reps}';
+    }
+
+    final got = await sayASet(context, exercise: widget.ex.name, unit: widget.unit, hold: _hold, setName: warm ? 'warm-up' : 'set ${widget.ex.sets.length + 1}', example: _hold ? '$r seconds' : '$w for $r', show: shown);
+    if (got == null || !mounted) return;
+    setState(() {
+      if (got.weight != null) {
+        wCtl.text = _num(got.weight!);
+        if (_hold && got.weight! > 0) _holdKg = true;
+      } else if (!_hold && wCtl.text.trim().isEmpty) {
+        wCtl.text = w;
+      }
+      rCtl.text = '${got.reps}';
+      adding = true;
+    });
+    await _log();
+  }
+
+  String _num(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : '$v';
 
   Widget _strengthBody(Exercise ex) {
     final nextN = ex.sets.length + 1;
+    final prev = !warm && ex.sets.length < widget.prevSets.length ? widget.prevSets[ex.sets.length] : null;
+    final lb = widget.lastBest;
+    final ref = warm
+        ? 'Not counted in totals'
+        : prev != null
+            ? 'Last time ${_best(prev)}'
+            : lb != null
+                ? '${widget.here ? 'Best here' : 'Last best'} ${_best(lb)}'
+                : (widget.firstTime ? 'First time, start light' : 'First time');
+    final clock = _hold && HoldStore.exId == ex.id;
+    final say = Semantics(label: 'Say your set', child: TileBtn('Say it', soft: true, icon: Icons.mic_none_rounded, padding: 15, onTap: widget.busy ? null : _say));
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
-      child: Column(children: [
-        for (final w in ex.warmups) _setRow(w, 'W', true, null),
-        for (int i = 0; i < ex.sets.length; i++) FreshFlash(fresh: _popOn && i + 1 == _freshN, child: _setRow(ex.sets[i], '${i + 1}', false, i < widget.prevSets.length ? widget.prevSets[i] : null)),
-        SizedBox(height: 10),
-        if (_hold && HoldStore.exId == ex.id) _holdClock() else ...[
-        if (!adding)
-          PressFx(child: GestureDetector(
-            onTap: widget.busy ? null : () => _hold ? _startHold(false) : setState(() {
-              adding = true;
-              warm = false;
-            }),
-            child: Container(
-              height: 60,
-              alignment: Alignment.center,
-              decoration: goldDeco(18),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                if (_hold) ...[Icon(Icons.play_arrow_rounded, size: 26, color: inkOnGold), SizedBox(width: 4)],
-                Text(_hold ? 'Start set $nextN' : 'Add set $nextN', style: disp(22, color: inkOnGold, w: FontWeight.w700)),
-              ]),
+      padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(2, 6, 2, 8),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+            Text(_setName, style: disp(25)),
+            SizedBox(width: 10),
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: warm || lb == null ? null : _lastTime,
+                child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: Text(ref, maxLines: 1, style: TextStyle(fontSize: 15, color: dim))),
+              ),
             ),
-          ))
-        else
-          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              if (!_hold)
-                Row(children: [
-                  Expanded(child: _bigNum(wCtl, widget.unit, decimal: true, step: widget.unit == 'lb' ? 5 : 2.5)),
-                  SizedBox(width: 10),
-                  Expanded(child: _bigNum(rCtl, 'reps', step: 1)),
-                ])
-              else
-              Row(children: [
-                  HoldStep(ctl: rCtl, by: -1, onChanged: () => setState(() {})),
-                  SizedBox(width: 6),
-                  Expanded(child: _field(rCtl, 'sec')),
-                  SizedBox(width: 6),
-                  HoldStep(ctl: rCtl, by: 1, onChanged: () => setState(() {})),
-                SizedBox(width: 6),
-                PressFx(child: GestureDetector(
-                  onTap: () => setState(() => adding = false),
-                  child: Container(
-                    width: 40,
-                    height: 46,
-                    alignment: Alignment.center,
-                    color: Colors.transparent,
-                    child: Icon(Icons.close, color: dim, size: 20),
-                  ),
-                )),
-              ]),
-              if (_hold) ...[
-                Padding(padding: EdgeInsets.only(top: 6), child: Center(child: Text('seconds', style: TextStyle(fontSize: 11.5, color: dim)))),
-                if (_holdKg)
-                  Padding(
-                    padding: EdgeInsets.only(top: 8),
-                    child: Row(children: [
-                      Expanded(child: _field(wCtl, 'weight', decimal: true)),
-                      SizedBox(width: 10),
-                      Text(widget.unit, style: TextStyle(color: dim)),
-                    ]),
-                  )
-                else
-                  Center(
-                    child: PressFx(child: TextButton(
-                      onPressed: () => setState(() {
-                        _holdKg = true;
-                        wCtl.clear();
-                      }),
-                      child: Text('+ Add weight (vest or plate)', style: TextStyle(fontSize: 12.5, color: dim)),
-                    )),
-                  ),
-              ],
-              SizedBox(height: 10),
-              SizedBox(
-                  key: _logKey,
-                  width: double.infinity,
-                  height: 62,
-                  child: Stack(clipBehavior: Clip.none, children: [
-                    PressFx(child: GestureDetector(
-                      onTap: widget.busy ? null : () async {
-                        final w = warm;
-                        final p = _parse(wCtl.text, rCtl.text, was: widget.prefill?.kg);
-                        if (p == null) return;
-                        final setNo = ex.sets.length + 1;
-                        final added = await widget.onAddSet(p.$1, p.$2, w);
-                        if (added && mounted && _hold) setState(() => adding = false);
-                        if (added && mounted && w && !_hold) setState(() => warm = false); // back to working sets
-                        if (added && mounted && !w) _firePop(setNo);
-                      },
-                      child: AnimatedContainer(
-                        duration: Duration(milliseconds: 160),
-                        width: double.infinity,
-                        height: 59,
-                        alignment: Alignment.center,
-                        decoration: _popOn ? goldDeco(18).copyWith(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF86D890), Color(0xFF55AE60)])) : goldDeco(18),
-                        child: TweenAnimationBuilder<double>(
-                          key: ValueKey('tick$_pop'),
-                          tween: Tween(begin: _pop == 0 ? 1.0 : 1.35, end: 1.0),
-                          duration: Duration(milliseconds: 380),
-                          curve: Curves.easeOut,
-                          builder: (_, v, c) => Transform.scale(scale: v, child: c),
-                          child: Row(mainAxisSize: MainAxisSize.min, children: [
-                            if (_popOn) ...[Icon(Icons.check_rounded, color: inkOnGold, size: 24), SizedBox(width: 8)],
-                            Text(warm ? 'Log warm-up' : 'Log set ${ex.sets.length + 1}', style: disp(23, color: inkOnGold, w: FontWeight.w700)),
-                          ]),
-                        ),
-                      ),
-                    )),
-                    if (_popOn && !MediaQuery.of(context).disableAnimations)
-                      Positioned(
-                        left: -30,
-                        right: -30,
-                        top: -6,
-                        child: IgnorePointer(
+          ]),
+        ),
+        if (!warm && lb != null && widget.tryText != null)
+          Padding(
+            padding: EdgeInsets.fromLTRB(2, 0, 2, 8),
+            child: Row(children: [
+              Icon(Icons.arrow_upward_rounded, size: 17, color: okTxt),
+              SizedBox(width: 6),
+              Expanded(child: Text(widget.tryText!, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: okTxt, height: 1.3))),
+            ]),
+          ),
+        if (clock)
+          _holdClock()
+        else ...[
+          if (!adding)
+            Row(children: [
+              say,
+              SizedBox(width: 10),
+              Expanded(
+                child: TileBtn(
+                  _hold ? 'Start set $nextN' : 'Add set $nextN',
+                  icon: _hold ? Icons.play_arrow_rounded : null,
+                  onTap: widget.busy
+                      ? null
+                      : () => _hold
+                          ? _startHold(false)
+                          : setState(() {
+                              adding = true;
+                              warm = false;
+                            }),
+                ),
+              ),
+            ])
+          else ...[
+            if (!_hold || _holdKg) _bigNum(wCtl, widget.unit, decimal: true, step: widget.unit == 'lb' ? 5 : 2.5),
+            _bigNum(rCtl, _hold ? 'sec' : 'reps', step: 1),
+            SizedBox(height: 4),
+            SizedBox(
+              key: _logKey,
+              height: 54,
+              child: Stack(clipBehavior: Clip.none, children: [
+                Positioned.fill(
+                  child: Row(children: [
+                    say,
+                    SizedBox(width: 10),
+                    Expanded(
+                      child: PressFx(child: GestureDetector(
+                        onTap: widget.busy ? null : _log,
+                        child: AnimatedContainer(
+                          duration: Duration(milliseconds: 160),
+                          height: 54,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(color: _popOn ? ok : gold, borderRadius: BorderRadius.circular(27)),
                           child: TweenAnimationBuilder<double>(
-                            key: ValueKey('pop$_pop'),
-                            tween: Tween(begin: 0.0, end: 1.0),
-                            duration: Duration(milliseconds: 950),
+                            key: ValueKey('tick$_pop'),
+                            tween: Tween(begin: _pop == 0 ? 1.0 : 1.25, end: 1.0),
+                            duration: Duration(milliseconds: 380),
                             curve: Curves.easeOut,
-                            builder: (_, t, __) => Opacity(
-                              opacity: (1 - t).clamp(0.0, 1.0),
-                              child: Transform.translate(
-                                offset: Offset(0, -58 * t),
-                                child: Transform.scale(
-                                  scale: .85 + .35 * t,
-                                  child: Text('+1 SET', textAlign: TextAlign.center, softWrap: false, style: TextStyle(fontFamily: 'Oswald', fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: .5, color: gold, shadows: [Shadow(color: Colors.black54, blurRadius: 8, offset: Offset(0, 2))])),
-                                ),
-                              ),
+                            builder: (_, v, c) => Transform.scale(scale: v, child: c),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                if (_popOn) ...[Icon(Icons.check_rounded, color: Colors.white, size: 23), SizedBox(width: 7)],
+                                Text(warm ? 'Log warm-up' : 'Log set $nextN', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: _popOn ? Colors.white : inkOnGold)),
+                              ]),
                             ),
                           ),
                         ),
-                      ),
+                      )),
+                    ),
                   ]),
                 ),
-              if (warm) Padding(padding: EdgeInsets.only(top: 8, left: 2), child: Text('Warm-up set, not counted in volume or records', style: TextStyle(fontSize: 13, color: dim))),
-            ]),
-        if (_hold && !adding)
-          PressFx(child: TextButton(
-            onPressed: widget.busy ? null : () => setState(() {
-              adding = true;
-              warm = false;
-            }),
-            child: Text('Type the time instead', style: TextStyle(fontSize: 14, color: dim)),
-          )),
-        Row(children: [
-          PressFx(child: TextButton(
-            style: TextButton.styleFrom(padding: EdgeInsets.symmetric(horizontal: 4)),
-            onPressed: widget.busy
-                ? null
-                : () => _hold
+                if (_popOn && !MediaQuery.of(context).disableAnimations)
+                  Positioned(
+                    left: 120,
+                    right: 0,
+                    top: -6,
+                    child: IgnorePointer(
+                      child: TweenAnimationBuilder<double>(
+                        key: ValueKey('pop$_pop'),
+                        tween: Tween(begin: 0.0, end: 1.0),
+                        duration: Duration(milliseconds: 950),
+                        curve: Curves.easeOut,
+                        builder: (_, t, __) => Opacity(
+                          opacity: (1 - t).clamp(0.0, 1.0),
+                          child: Transform.translate(
+                            offset: Offset(0, -46 * t),
+                            child: Transform.scale(scale: .85 + .35 * t, child: Text('+1 set', textAlign: TextAlign.center, softWrap: false, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: goldTxt))),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ]),
+            ),
+          ],
+          Wrap(spacing: 18, children: [
+            if (_hold)
+              _link(adding ? 'Use the clock' : 'Type the time', () => setState(() {
+                    adding = !adding;
+                    warm = false;
+                  })),
+            if (_hold && adding && !_holdKg)
+              _link('Add weight', () => setState(() {
+                    _holdKg = true;
+                    wCtl.clear();
+                  })),
+            _link(
+                adding && warm && !_hold ? 'Back to working set' : 'Add warm-up',
+                () => _hold
                     ? _startHold(true)
                     : setState(() {
                         warm = !(adding && warm);
                         adding = true;
-                      }),
-            child: Text(adding && warm && !_hold ? 'Back to working set' : 'Add warm-up', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: dim)),
-          )),
-          Spacer(),
-          if (_howto(ex.name) != null)
-            PressFx(child: TextButton(
-              style: TextButton.styleFrom(padding: EdgeInsets.symmetric(horizontal: 4)),
-              onPressed: () => _showHowto(ex),
-              child: Text('How to do it', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: dim)),
-            )),
-        ]),
+                      })),
+          ]),
         ],
+        for (final w in ex.warmups) _setRow(w, 'W', true, null),
+        for (int i = 0; i < ex.sets.length; i++) FreshFlash(fresh: _popOn && i + 1 == _freshN, child: _setRow(ex.sets[i], '${i + 1}', false, i < widget.prevSets.length ? widget.prevSets[i] : null)),
       ]),
     );
   }
+
+  Widget _link(String t, VoidCallback onTap) => PressFx(child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.busy ? null : onTap,
+        child: Padding(padding: EdgeInsets.fromLTRB(4, 13, 6, 13), child: Text(t, style: TextStyle(fontSize: 15, color: dim))),
+      ));
 
   void _startHold(bool warmUp) {
     FocusManager.instance.primaryFocus?.unfocus();
@@ -1754,37 +1761,31 @@ class _ExerciseCardState extends State<ExerciseCard> {
         onTap: widget.onToggle,
         child: Container(
           margin: EdgeInsets.only(bottom: widget.cardColor == null ? 0 : 8),
-          padding: widget.cardColor == null ? EdgeInsets.fromLTRB(0, 10, 0, 10) : EdgeInsets.fromLTRB(12, 10, 10, 10),
-          decoration: widget.cardColor == null
-              ? BoxDecoration(color: Colors.transparent, border: Border(bottom: BorderSide(color: line.withOpacity(.65))))
-              : BoxDecoration(
-                  gradient: LinearGradient(colors: [Color.alphaBlend(widget.cardColor!.withOpacity(.30), panel), panel], stops: [0, .92]),
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: widget.cardColor!.withOpacity(.3)),
-                ),
+          padding: widget.cardColor == null ? EdgeInsets.symmetric(vertical: 8) : EdgeInsets.fromLTRB(12, 8, 10, 8),
+          decoration: widget.cardColor == null ? BoxDecoration(color: Colors.transparent, border: Border(bottom: BorderSide(color: line))) : BoxDecoration(color: Color.alphaBlend(widget.cardColor!.withOpacity(.14), panel), borderRadius: BorderRadius.circular(20)),
           child: Row(children: [
-            if (hasPic) ...[ExPic(name: ex.name, size: 52), SizedBox(width: 14)],
+            if (hasPic) ...[ExPic(name: ex.name, size: 50), SizedBox(width: 14)],
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(ex.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: txt, height: 1.25)),
                 SizedBox(height: 2),
                 Text(
-                trained
-                    ? (ex.cardio ? '\u2713 ${ex.cardioCount} entr${ex.cardioCount == 1 ? 'y' : 'ies'}' : '\u2713 ${ex.sets.length} set${ex.sets.length == 1 ? '' : 's'} \u00b7 ${_hold ? holdTxt(ex.sets.map((x) => x.reps).reduce((a, b) => a > b ? a : b)) : '${_volText(ex)} ${widget.unit}'}')
-                    : [if (ex.target != null) (_hold ? '${ex.target} sets' : '${ex.target} \u00d7 ${widget.range.$1}\u2013${widget.range.$2}') else 'No sets yet', if (ex.muscle.isNotEmpty) ex.muscle].join(' \u00b7 '),
-                  style: TextStyle(fontSize: 14, fontWeight: trained ? FontWeight.w600 : FontWeight.w400, color: trained ? ok : dim),
+                  trained
+                      ? (ex.cardio ? '${ex.cardioCount} entr${ex.cardioCount == 1 ? 'y' : 'ies'} done' : '${ex.sets.length}${_planned != null && ex.sets.length <= _planned! ? ' of $_planned' : ''} done')
+                      : [if (ex.target != null) (_hold ? '${ex.target} sets' : '${ex.target} \u00d7 ${widget.range.$1}\u2013${widget.range.$2}') else if (!ex.cardio) 'No sets yet', if (ex.muscle.isNotEmpty) ex.muscle.toLowerCase()].join(', '),
+                  style: TextStyle(fontSize: 14.5, color: trained ? okTxt : dim),
                 ),
               ]),
             ),
             SizedBox(width: 2),
-            Icon(trained ? Icons.keyboard_arrow_down : Icons.chevron_right, color: dim),
+            Icon(Icons.chevron_right_rounded, color: dim, size: 24),
           ]),
         ),
       ));
     }
     final cc = widget.cardColor;
     return Container(
-      margin: EdgeInsets.only(top: 10, bottom: 14),
+      margin: EdgeInsets.only(top: 8, bottom: 8),
       clipBehavior: Clip.antiAlias,
       decoration: cardDeco(26),
       child: Stack(children: [
@@ -1798,62 +1799,39 @@ class _ExerciseCardState extends State<ExerciseCard> {
               child: ShaderMask(
                 blendMode: BlendMode.dstIn,
                 shaderCallback: (r) => LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.white, Colors.white.withOpacity(0)], stops: [.55, 1]).createShader(r),
-                child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [cc.withOpacity(.32), cc.withOpacity(0)], stops: [0, .92]))),
+                child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [cc.withOpacity(.28), cc.withOpacity(0)], stops: [0, .92]))),
               ),
             ),
           ),
         Column(children: [
         Padding(
-          padding: EdgeInsets.fromLTRB(14, 14, 8, 4),
+          padding: EdgeInsets.fromLTRB(16, 16, 6, 6),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (hasPic) ...[
-              if (ExPic.isPhoto(ex.name))
-                PressFx(child: GestureDetector(
-                  onTap: _zoomPic,
-                  child: Stack(children: [
-                    ExPic(name: ex.name, size: 82),
-                    Positioned(
-                      right: 4,
-                      bottom: 4,
-                      child: Container(width: 16, height: 16, decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(5)), child: Icon(Icons.open_in_full, size: 9, color: Colors.white)),
-                    ),
-                  ]),
-                ))
-              else
-                ExPic(name: ex.name, size: 82),
+              PressFx(child: GestureDetector(onTap: ExPic.isPhoto(ex.name) ? _zoomPic : null, child: ExPic(name: ex.name, size: 72))),
               SizedBox(width: 14),
             ],
             Expanded(
-              child: Padding(
-                padding: EdgeInsets.only(top: 2),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  PressFx(child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: widget.onToggle, child: Text(ex.name, style: disp(22, h: 1.18)))),
-                  SizedBox(height: 4),
-                  if (ex.cardio && ex.muscle.isNotEmpty) Text(ex.muscle, style: TextStyle(fontSize: 14, color: dim)),
-                  if (!ex.cardio) ..._facts(ex),
-                ]),
-              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                GestureDetector(behavior: HitTestBehavior.opaque, onTap: widget.onToggle, child: Text(ex.name, style: TextStyle(fontSize: 20, height: 1.15, fontWeight: FontWeight.w700, letterSpacing: -.1, color: txt))),
+                SizedBox(height: 2),
+                Text([if (ex.muscle.isNotEmpty) ex.muscle, if (!ex.cardio && ex.target != null) 'goal ${_hold ? '${ex.target} sets' : '${ex.target} \u00d7 ${widget.range.$1}\u2013${widget.range.$2}'}'].join(', '), style: TextStyle(fontSize: 15, color: dim)),
+                if (_howto(ex.name) != null)
+                  PressFx(child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _showHowto(ex),
+                    child: Padding(padding: EdgeInsets.fromLTRB(0, 4, 16, 6), child: Text('How to do it', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: goldTxt))),
+                  )),
+              ]),
             ),
-            SizedBox(
-              width: 32,
-              height: 36,
-              child: PressFx(child: IconButton(padding: EdgeInsets.zero, onPressed: widget.onToggle, icon: Icon(Icons.keyboard_arrow_up, color: dim, size: 24))),
-            ),
-            SizedBox(
-              width: 32,
-              height: 36,
-              child: PopupMenuButton<String>(
-                padding: EdgeInsets.zero,
-                color: panel2,
-                onSelected: _menu,
-                icon: Icon(Icons.more_vert, color: dim, size: 20),
-                itemBuilder: (_) => _menuItems(),
-              ),
-            ),
+            PressFx(child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _exMenu,
+              child: SizedBox(width: 44, height: 40, child: Icon(Icons.more_vert_rounded, color: txt, size: 24, semanticLabel: 'Exercise options')),
+            )),
           ]),
         ),
         if (widget.ss != null) _ssStrip(ex),
-        if (!ex.cardio) _tiles(ex),
         if (ex.cardio) _cardioPanel(ex) else _strengthBody(ex),
         ]),
       ]),
@@ -1871,7 +1849,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             ClipRRect(borderRadius: BorderRadius.circular(18), child: ExPic(name: widget.ex.name, size: MediaQuery.of(ctx).size.width - 40)),
             SizedBox(height: 10),
-            Text(widget.ex.name.toUpperCase(), style: TextStyle(fontFamily: 'Oswald', fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white)),
+            Text(calm(widget.ex.name), style: TextStyle(fontFamily: 'Figtree', fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white)),
           ]),
         )),
       ),
@@ -1892,7 +1870,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
       context: context,
       isScrollControlled: true,
       backgroundColor: panel,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (ctx) => SafeArea(
         child: ConstrainedBox(
           constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * .85),
@@ -1901,16 +1879,16 @@ class _ExerciseCardState extends State<ExerciseCard> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 if (ExPic.has(ex.name)) ...[ExPic(name: ex.name, size: 58), SizedBox(width: 12)],
-                Expanded(child: Text(ex.name.toUpperCase(), style: TextStyle(fontFamily: 'Oswald', fontSize: 19, fontWeight: FontWeight.w700, letterSpacing: .4))),
+                Expanded(child: Text(calm(ex.name), style: TextStyle(fontFamily: 'Figtree', fontSize: 19, fontWeight: FontWeight.w700))),
               ]),
               SizedBox(height: 14),
-              Text('HOW TO', style: TextStyle(fontFamily: 'JBMono', fontSize: 10.5, letterSpacing: 1.5, color: gold, fontWeight: FontWeight.w700)),
+              Text('How to', style: TextStyle(fontFamily: 'Figtree', fontSize: 12, color: goldTxt, fontWeight: FontWeight.w700)),
               SizedBox(height: 8),
               for (int i = 0; i < steps.length; i++)
                 Padding(
                   padding: EdgeInsets.only(bottom: 10),
                   child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    CircleAvatar(radius: 11, backgroundColor: gold.withOpacity(.18), child: Text('${i + 1}', style: TextStyle(fontSize: 11, color: gold, fontWeight: FontWeight.w800))),
+                    CircleAvatar(radius: 11, backgroundColor: gold.withOpacity(.18), child: Text('${i + 1}', style: TextStyle(fontSize: 12.5, color: goldTxt, fontWeight: FontWeight.w800))),
                     SizedBox(width: 10),
                     Expanded(child: Text(steps[i], style: TextStyle(fontSize: 14, height: 1.4))),
                   ]),
@@ -1944,16 +1922,21 @@ class _ExerciseCardState extends State<ExerciseCard> {
     final act = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: panel,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      isScrollControlled: true,
       builder: (ctx) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          SizedBox(height: 8),
-          if (!widget.ex.cardio && widget.onToggleWarm != null) ListTile(leading: Icon(Icons.local_fire_department_outlined, color: dim), title: Text(isWarm ? 'Make working set' : 'Mark as warm-up', style: TextStyle(fontWeight: FontWeight.w600)), onTap: () => Navigator.pop(ctx, 'warm')),
-          ListTile(leading: Icon(Icons.sticky_note_2_outlined, color: dim), title: Text(st.note != null && st.note!.isNotEmpty ? 'Edit note' : 'Add note', style: TextStyle(fontWeight: FontWeight.w600)), onTap: () => Navigator.pop(ctx, 'note')),
-          ListTile(leading: Icon(Icons.edit_outlined, color: dim), title: Text('Edit set', style: TextStyle(fontWeight: FontWeight.w600)), onTap: () => Navigator.pop(ctx, 'edit')),
-          ListTile(leading: Icon(Icons.delete_outline, color: Color(0xFFE5686B)), title: Text('Delete set', style: TextStyle(fontWeight: FontWeight.w600, color: Color(0xFFE5686B))), onTap: () => Navigator.pop(ctx, 'del')),
-          SizedBox(height: 6),
-        ]),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(20, 22, 20, 12),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(_best(st), style: disp(25)),
+            if (_time(st.ts).isNotEmpty) Text('${isWarm ? 'Warm-up' : 'Logged'} at ${_time(st.ts)}', style: TextStyle(fontSize: 15, color: dim)),
+            SizedBox(height: 4),
+            SheetRow(icon: Icons.edit_outlined, title: 'Edit set', onTap: () => Navigator.pop(ctx, 'edit')),
+            SheetRow(icon: Icons.sticky_note_2_outlined, title: st.note != null && st.note!.isNotEmpty ? 'Edit note' : 'Add note', onTap: () => Navigator.pop(ctx, 'note')),
+            if (!widget.ex.cardio && widget.onToggleWarm != null) SheetRow(icon: Icons.local_fire_department_outlined, title: isWarm ? 'Make working set' : 'Mark as warm-up', onTap: () => Navigator.pop(ctx, 'warm')),
+            SheetRow(icon: Icons.delete_outline_rounded, title: 'Delete set', danger: true, last: true, onTap: () => Navigator.pop(ctx, 'del')),
+          ]),
+        ),
       ),
     );
     if (act == null || !mounted) return;
@@ -1995,30 +1978,29 @@ class _ExerciseCardState extends State<ExerciseCard> {
       child: PressFx(child: InkWell(
         onTap: widget.busy ? null : () => _setMenu(st, isWarm),
         child: Container(
-          padding: EdgeInsets.symmetric(vertical: 7),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Icon(isWarm ? Icons.local_fire_department_outlined : Icons.check_rounded, size: 21, color: isWarm ? dim : (Pal.light ? Color(0xFF2E7D3A) : ok)),
-              SizedBox(width: 8),
-              SizedBox(width: 64, child: Text(isWarm ? 'Warm-up' : 'Set $label', maxLines: 1, style: TextStyle(fontSize: isWarm ? 13.5 : 15, color: dim))),
-              Text(_hold ? holdSet(st.kg, st.reps, widget.unit) : '${_fmt(st.kg)} ${widget.unit} × ${st.reps}', style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w600, color: isWarm ? dim : txt)),
-              if (up) ...[SizedBox(width: 6), PressFx(child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => _upInfo(int.tryParse(label) == null ? 0 : int.parse(label) - 1, st, prev), child: Padding(padding: EdgeInsets.all(4), child: Icon(Icons.arrow_upward, size: 14, color: ok))))],
-              if (st.isPR) ...[
+          constraints: BoxConstraints(minHeight: 46),
+          padding: EdgeInsets.fromLTRB(4, 0, 4, 0),
+          decoration: BoxDecoration(border: Border(top: BorderSide(color: line))),
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SizedBox(
+              height: 45,
+              child: Row(children: [
+                SizedBox(width: isWarm ? 78 : 56, child: Text(isWarm ? 'Warm-up' : 'Set $label', maxLines: 1, style: TextStyle(fontSize: 15, color: dim))),
+                Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(_hold ? holdSet(st.kg, st.reps, widget.unit) : '${_fmt(st.kg)} ${widget.unit} \u00d7 ${st.reps}', maxLines: 1, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: isWarm ? dim : txt)))),
+                if (up) PressFx(child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => _upInfo(int.tryParse(label) == null ? 0 : int.parse(label) - 1, st, prev), child: Padding(padding: EdgeInsets.all(8), child: Icon(Icons.arrow_upward_rounded, size: 16, color: okTxt)))),
                 SizedBox(width: 8),
-                PrTag(setId: st.id, onTap: () => _prInfo(st)),
-              ],
-              Spacer(),
-              Text(_time(st.ts), style: TextStyle(fontSize: 13, color: dim)),
-              SizedBox(width: 6),
-              Icon(Icons.more_vert, size: 18, color: dim),
-            ]),
+                Spacer(),
+                if (st.isPR) ...[PrTag(setId: st.id, onTap: () => _prInfo(st)), SizedBox(width: 10)],
+                Icon(isWarm ? Icons.local_fire_department_outlined : Icons.check_rounded, size: 22, color: isWarm ? dim : okTxt),
+              ]),
+            ),
             if (st.note != null)
               Padding(
-                padding: EdgeInsets.only(left: 29, top: 4),
+                padding: EdgeInsets.only(bottom: 9),
                 child: Container(
                   padding: EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(8)),
-                  child: Text(st.note!, style: TextStyle(color: dim, fontSize: 12)),
+                  child: Text(st.note!, style: TextStyle(color: dim, fontSize: 13)),
                 ),
               ),
           ]),
@@ -2027,8 +2009,9 @@ class _ExerciseCardState extends State<ExerciseCard> {
     );
   }
 
-  /// A big number you can type in, with - and + under it.
+  /// A big number you can type in, with - and + beside it.
   Widget _bigNum(TextEditingController c, String label, {bool decimal = false, required double step}) {
+    final f = identical(c, wCtl) ? _wFocus : _rFocus;
     void by(double d) {
       final v = (double.tryParse(c.text.trim().replaceAll(',', '.')) ?? 0) + d;
       final low = decimal ? 0.0 : 1.0;
@@ -2039,27 +2022,42 @@ class _ExerciseCardState extends State<ExerciseCard> {
     Widget btn(IconData i, String say, double d) => PressFx(child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () => by(d),
-          child: SizedBox(width: 50, height: 46, child: Icon(i, size: 26, color: txt, semanticLabel: say)),
+          child: SizedBox(width: 68, height: 62, child: Icon(i, size: 26, color: txt, semanticLabel: say)),
         ));
+    final st = TextStyle(fontFamily: 'Figtree', fontSize: 30, fontWeight: FontWeight.w700, height: 1.2, color: txt);
     return Container(
-      padding: EdgeInsets.only(top: 6, bottom: 2),
-      decoration: wellDeco(18),
-      child: Column(children: [
-        TextField(
-          controller: c,
-          onChanged: (_) => setState(() {}),
-          onTap: () => c.selection = TextSelection(baseOffset: 0, extentOffset: c.text.length),
-          keyboardType: TextInputType.numberWithOptions(decimal: decimal),
-          textAlign: TextAlign.center,
-          maxLines: 1,
-          style: disp(42, h: 1.2),
-          decoration: InputDecoration(hintText: '0', hintStyle: disp(42, h: 1.2, color: dim.withOpacity(.45)), isCollapsed: true, contentPadding: EdgeInsets.symmetric(horizontal: 6, vertical: 2), border: InputBorder.none),
+      height: 62,
+      margin: EdgeInsets.only(bottom: 8),
+      decoration: raisedDeco(18),
+      child: Row(children: [
+        btn(Icons.remove_rounded, 'Less $label', -step),
+        Expanded(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => f.requestFocus(),
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+              ConstrainedBox(
+                constraints: BoxConstraints(minWidth: 20, maxWidth: 120),
+                child: IntrinsicWidth(
+                  child: TextField(
+                    controller: c,
+                    focusNode: f,
+                    onChanged: (_) => setState(() {}),
+                    onTap: () => c.selection = TextSelection(baseOffset: 0, extentOffset: c.text.length),
+                    keyboardType: TextInputType.numberWithOptions(decimal: decimal),
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    style: st,
+                    decoration: InputDecoration(hintText: '0', hintStyle: st.copyWith(color: dim.withOpacity(.5)), isCollapsed: true, contentPadding: EdgeInsets.symmetric(vertical: 4), border: InputBorder.none),
+                  ),
+                ),
+              ),
+              SizedBox(width: 6),
+              Text(label, style: TextStyle(fontSize: 17, color: dim)),
+            ]),
+          ),
         ),
-        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          btn(Icons.remove_rounded, 'Less $label', -step),
-          Text(label, style: TextStyle(fontSize: 14, color: dim)),
-          btn(Icons.add_rounded, 'More $label', step),
-        ]),
+        btn(Icons.add_rounded, 'More $label', step),
       ]),
     );
   }
@@ -2074,7 +2072,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
           decoration: InputDecoration(
             hintText: hint,
             filled: true,
-            fillColor: panel2,
+            fillColor: panel3,
             contentPadding: EdgeInsets.zero,
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
           ),
@@ -2124,15 +2122,15 @@ class _NameFieldState extends State<_NameField> {
       TextField(
         controller: ctl,
         focusNode: focus,
-        textCapitalization: TextCapitalization.characters,
+        textCapitalization: TextCapitalization.sentences,
         textInputAction: TextInputAction.done,
         onSubmitted: (_) => _commit(),
         maxLength: 60,
-        style: TextStyle(fontFamily: 'Oswald', fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: .78, color: txt),
+        style: TextStyle(fontFamily: 'Figtree', fontSize: 26, fontWeight: FontWeight.w700, color: txt),
         decoration: InputDecoration(
           counterText: '',
-          hintText: 'NAME YOUR WORKOUT',
-          hintStyle: TextStyle(fontFamily: 'Oswald', fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: .66, color: faint),
+          hintText: 'Name your workout',
+          hintStyle: TextStyle(fontFamily: 'Figtree', fontSize: 22, fontWeight: FontWeight.w700, color: faint),
           border: InputBorder.none,
           isDense: true,
           contentPadding: EdgeInsets.fromLTRB(0, 4, 30, 9),
@@ -2299,24 +2297,4 @@ class _ElapsedTextState extends State<_ElapsedText> {
     final txtv = h > 0 ? '$h:${((secs % 3600) ~/ 60).toString().padLeft(2, '0')}:${(secs % 60).toString().padLeft(2, '0')}' : fmtMMSS(secs);
     return Text(txtv, style: TextStyle(color: txt, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()]));
   }
-}
-
-
-class _SheetBarbell extends CustomPainter {
-  _SheetBarbell(this.c);
-  final Color c;
-  @override
-  void paint(Canvas cv, Size s) {
-    final p = Paint()..color = c;
-    final w = s.width, h = s.height;
-    RRect r(double x, double y, double ww, double hh) => RRect.fromRectAndRadius(Rect.fromLTWH(x, y, ww, hh), Radius.circular(1.5));
-    cv.drawRRect(r(0, h * .2, w * .14, h * .6), p);
-    cv.drawRRect(r(w * .18, 0, w * .14, h), p);
-    cv.drawRRect(r(w * .32, h * .42, w * .36, h * .16), p);
-    cv.drawRRect(r(w * .68, 0, w * .14, h), p);
-    cv.drawRRect(r(w * .86, h * .2, w * .14, h * .6), p);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter old) => false;
 }

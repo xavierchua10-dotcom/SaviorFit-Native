@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'widgets.dart';
+import 'body_stage.dart';
+import 'hero_tile.dart';
 import 'package:flutter/services.dart';
 
 import 'theme.dart';
@@ -44,67 +46,47 @@ class Templates {
   }
 }
 
-/// Pick a template. Returns it when tapped.
+/// Pick a template: all of them in one list. Tap one to see it, then start it. Returns the one you start.
 class TemplatesScreen extends StatelessWidget {
   TemplatesScreen({super.key});
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(backgroundColor: bg, elevation: 0, title: Text('TEMPLATES', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600, letterSpacing: .5))),
-      body: ListView(padding: EdgeInsets.fromLTRB(14, 4, 14, 40), children: [
+      appBar: AppBar(title: Text('Templates')),
+      body: ListView(padding: EdgeInsets.fromLTRB(16, 0, 16, 40), children: [
         for (final c in Templates.categories)
-          if (Templates.all.any((t) => t.category == c[0]))
-            Container(
-              margin: EdgeInsets.only(bottom: 8),
-              decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: c[0] == 'beginner' ? gold.withOpacity(.5) : line)),
-              child: ListTile(
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                title: Text(c[1].toUpperCase(), style: TextStyle(fontFamily: 'Oswald', fontWeight: FontWeight.w600, fontSize: 16)),
-                subtitle: Text('${c[2]} · ${Templates.all.where((t) => t.category == c[0]).length} templates', style: TextStyle(color: dim, fontSize: 12)),
-                trailing: Icon(Icons.chevron_right, color: dim),
-                onTap: () async {
-                  final t = await Navigator.of(context).push<Tpl>(MaterialPageRoute(builder: (_) => _CategoryScreen(cat: c[0], title: c[1])));
-                  if (t != null && context.mounted) Navigator.of(context).pop(t);
-                },
+          if (Templates.all.any((t) => t.category == c[0])) ...[
+            SectionTitle(c[1], top: 20),
+            Transform.translate(offset: Offset(0, -6), child: Padding(padding: EdgeInsets.only(left: 4), child: Text(c[2], style: TextStyle(fontSize: 15, color: dim)))),
+            for (final t in Templates.all.where((t) => t.category == c[0]))
+              ListRow(
+                pic: t.exercises.isEmpty ? null : t.exercises.first.name,
+                title: t.label,
+                sub: '${t.exercises.length} exercises, ${muscleWords([for (final e in t.exercises) e.muscle]).toLowerCase()}',
+                onTap: () => showTemplate(context, t, () => Navigator.of(context).pop(t)),
               ),
-            ),
+          ],
       ]),
     );
   }
 }
 
-class _CategoryScreen extends StatelessWidget {
-  _CategoryScreen({required this.cat, required this.title});
-  final String cat;
-  final String title;
-  @override
-  Widget build(BuildContext context) {
-    final list = Templates.all.where((t) => t.category == cat).toList();
-    return Scaffold(
-      appBar: AppBar(backgroundColor: bg, elevation: 0, title: Text(title.toUpperCase(), style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600, letterSpacing: .5))),
-      body: ListView(padding: EdgeInsets.fromLTRB(14, 4, 14, 40), children: [
-        for (final t in list)
-          Container(
-            margin: EdgeInsets.only(bottom: 8),
-            decoration: cardDeco(22),
-            child: PressFx(child: InkWell(
-              borderRadius: BorderRadius.circular(16),
-              onTap: () => Navigator.of(context).pop(t),
-              child: Padding(
-                padding: EdgeInsets.all(14),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    Expanded(child: Text(t.label.toUpperCase(), style: TextStyle(fontFamily: 'Oswald', fontWeight: FontWeight.w600, fontSize: 16))),
-                    Text('${t.exercises.length} ex', style: TextStyle(color: gold, fontFamily: 'JBMono', fontSize: 12, fontWeight: FontWeight.w700)),
-                    Icon(Icons.chevron_right, color: dim),
-                  ]),
-                  SizedBox(height: 6),
-                  for (final e in t.exercises) Padding(padding: EdgeInsets.only(top: 2), child: Text('${e.name}${e.sets != null ? '  ·  ${e.sets} sets' : ''}', style: TextStyle(color: dim, fontSize: 12))),
-                ]),
-              ),
-            )),
-          ),
+/// One template with the muscles it trains. [onStart] runs after this page closes.
+Future<void> showTemplate(BuildContext context, Tpl t, VoidCallback onStart) async {
+  final go = await Navigator.of(context).push<bool>(MaterialPageRoute(
+    builder: (ctx) => Scaffold(
+      appBar: AppBar(title: Text(t.label)),
+      body: Column(children: [
+        Expanded(
+          child: ListView(padding: EdgeInsets.fromLTRB(16, 0, 16, 20), children: [
+            SizedBox(height: 250, child: BodyStage(id: t.key, look: lookOf([for (final e in t.exercises) (e.muscle, e.sets ?? 3)]), fill: .92)),
+            SizedBox(height: 12),
+            for (final e in t.exercises) ListRow(pic: e.name, title: e.name, sub: [if (e.sets != null) '${e.sets} sets', e.muscle.toLowerCase()].join(', ')),
+          ]),
+        ),
+        SafeArea(top: false, child: Padding(padding: EdgeInsets.fromLTRB(16, 10, 16, 14), child: SizedBox(width: double.infinity, child: TileBtn('Start ${t.label}', onTap: () => Navigator.pop(ctx, true))))),
       ]),
-    );
-  }
+    ),
+  ));
+  if (go == true && context.mounted) onStart();
 }

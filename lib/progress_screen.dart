@@ -11,6 +11,7 @@ import 'steps.dart';
 import 'steps_ui.dart';
 import 'progress_share.dart';
 import 'tips.dart';
+import 'insights_tab.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -173,7 +174,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: panel,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (ctx) => _NamePicker(names: all),
     );
     if (v == null) return;
@@ -201,7 +202,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
     final nDone = data.done.length;
     final hasCardio = hasCardioHistory(data);
     final stepsOn = StepsCtl.I.supported;
-    if (names.isEmpty && !hasCardio && !stepsOn) return _empty(nDone);
+    if (names.isEmpty && !hasCardio && !stepsOn && widget.kind == null) return _empty(nDone);
     final showSwitch = (hasCardio && names.isNotEmpty) || stepsOn;
     final kinds = <String>[if (names.isNotEmpty || !hasCardio) 'Strength', if (hasCardio) 'Cardio', if (stepsOn) 'Steps'];
     final kind = stepsMode ? 'Steps' : (cardioMode ? 'Cardio' : 'Strength');
@@ -234,20 +235,21 @@ class _ProgressScreenState extends State<ProgressScreen> {
             ]),
           );
     if (stepsMode) {
-      return ListView(padding: EdgeInsets.fromLTRB(20, 18, 20, 112), children: [kindSwitch(), StepsView()]);
+      return ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, 100), children: [kindSwitch(), StepsView()]);
     }
-    if (names.isEmpty && !hasCardio) {
-      return ListView(padding: EdgeInsets.fromLTRB(20, 18, 20, 112), children: [kindSwitch(), SizedBox(height: 40), Center(child: Text('Log a workout to see strength progress.', style: TextStyle(color: dim)))]);
+    if (names.isEmpty && !hasCardio && !cardioMode) {
+      return ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, 100), children: [kindSwitch(), EmptyPage(icon: Icons.show_chart_rounded, title: 'No lifts yet', text: 'Log an exercise and its chart starts here.', button: InsightsCtl.browse == null ? null : 'Browse templates', onTap: InsightsCtl.browse)]);
     }
     if (!cardioMode && names.isEmpty && widget.kind != null) {
-      return ListView(padding: EdgeInsets.fromLTRB(20, 18, 20, 112), children: [SizedBox(height: 40), Center(child: Text('Log a workout to see strength progress.', style: TextStyle(color: dim)))]);
+      return ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, 100), children: [EmptyPage(icon: Icons.show_chart_rounded, title: 'No lifts yet', text: 'Log an exercise and its chart starts here.', button: InsightsCtl.browse == null ? null : 'Browse templates', onTap: InsightsCtl.browse)]);
     }
     if (cardioMode || names.isEmpty) {
-      return ListView(padding: EdgeInsets.fromLTRB(20, 18, 20, 112), children: [
+      return ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, 100), children: [
         kindSwitch(),
         CardioProgress(
           data: data,
           act: cardioAct,
+          onAdd: InsightsCtl.addCardio,
           onPick: () => _choose(names),
           onPro: widget.onPro ?? () {},
           uid: widget.uid,
@@ -286,13 +288,13 @@ class _ProgressScreenState extends State<ProgressScreen> {
         margin: EdgeInsets.only(left: 8),
         padding: EdgeInsets.symmetric(horizontal: 7, vertical: 3),
         decoration: BoxDecoration(color: (up ? ok : Color(0xFFC1443C)).withValues(alpha: .15), borderRadius: BorderRadius.circular(8)),
-        child: Text('${up ? '▲' : '▼'} ${d(diff.abs())}', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: up ? ok : Color(0xFFE0645C))),
+        child: Text('${up ? '▲' : '▼'} ${d(diff.abs())}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: up ? ok : Color(0xFFE0645C))),
       );
     }
 
     final unit = hold ? 'sec' : data.unit;
     final up = last != null && prev != null ? last.e1rm - prev.e1rm : 0.0;
-    return ListView(padding: EdgeInsets.fromLTRB(20, 18, 20, 112), children: [
+    return ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, 100), children: [
       kindSwitch(),
       PressFx(child: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -311,12 +313,12 @@ class _ProgressScreenState extends State<ProgressScreen> {
       )),
       SizedBox(height: 16),
       Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-        Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.bottomLeft, child: Text(d(bestE), style: disp(72, h: 1.1)))),
+        Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.bottomLeft, child: Text(d(bestE), style: disp(66, h: 1.1)))),
         SizedBox(width: 12),
         Padding(
           padding: EdgeInsets.only(bottom: 11),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (up.abs() >= .05) Text('${up > 0 ? 'up' : 'down'} ${d(up.abs())} $unit', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: up > 0 ? (Pal.light ? Color(0xFF2E7D3A) : ok) : (Pal.light ? Color(0xFFB23A32) : Color(0xFFE87C74)))),
+            if (up.abs() >= .05) Text('${up > 0 ? 'up' : 'down'} ${d(up.abs())} $unit', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: up > 0 ? (okTxt) : (Pal.light ? Color(0xFFB23A32) : Color(0xFFE87C74)))),
             Row(children: [
               Text(hold ? 'seconds, best hold' : '$unit, likely best for 1 rep', style: TextStyle(fontSize: 14, color: dim)),
               if (!hold) InfoDot(data: data, term: '1rm'),
@@ -401,7 +403,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
           ),
       ]),
       if (!_pro && _freeCut(_points(name)) )
-        Padding(padding: EdgeInsets.only(top: 8), child: Center(child: Text('Showing your last 3 months · Pro shows your full history', style: TextStyle(fontSize: 11, color: faint)))),
+        Padding(padding: EdgeInsets.only(top: 8), child: Center(child: Text('Showing your last 3 months · Pro shows your full history', style: TextStyle(fontSize: 12.5, color: faint)))),
       SizedBox(height: 14),
       if (last != null)
         Container(
@@ -437,9 +439,9 @@ class _ProgressScreenState extends State<ProgressScreen> {
             setState(() => win = k);
           },
           child: Container(
-            height: 42,
+            height: 38,
             alignment: Alignment.center,
-            decoration: on ? raisedDeco(13) : BoxDecoration(color: Colors.transparent),
+            decoration: BoxDecoration(color: on ? panel : Colors.transparent, borderRadius: BorderRadius.circular(11)),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               if (locked) Padding(padding: EdgeInsets.only(right: 4), child: Icon(Icons.lock_outline, size: 13, color: dim)),
               Text(t, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: on ? txt : dim)),
@@ -449,7 +451,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
       );
     }
 
-    return Container(margin: EdgeInsets.only(bottom: 14), padding: EdgeInsets.fromLTRB(4, 4, 4, 6), decoration: wellDeco(17), child: Row(children: [b('1m', '1M'), b('3m', '3M'), b('6m', '6M'), b('all', 'All')]));
+    return Container(margin: EdgeInsets.only(bottom: 14), padding: EdgeInsets.all(3), decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(14)), child: Row(children: [b('1m', '1M'), b('3m', '3M'), b('6m', '6M'), b('all', 'All')]));
   }
 
   List<Widget> _tipBlock(String name) {
@@ -458,7 +460,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
         Container(
           margin: EdgeInsets.only(bottom: 6),
           padding: EdgeInsets.all(16),
-          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: gold.withOpacity(.4))),
+          decoration: cardDeco(),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
               Container(width: 36, height: 36, decoration: BoxDecoration(color: gold.withOpacity(.14), shape: BoxShape.circle), child: Icon(Icons.lock_outline, size: 18, color: gold)),
@@ -466,23 +468,23 @@ class _ProgressScreenState extends State<ProgressScreen> {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text((data.trialStart != null && !data.isPro) ? 'Your trial has ended' : 'Unlock the full picture', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-                  Text(data.trialAvailable ? 'Free for 30 days · no card needed' : 'Get Pro to bring it all back', style: TextStyle(fontSize: 12, color: faint)),
+                  Text(data.trialAvailable ? 'Free for 30 days · no card needed' : 'Get Pro to bring it all back', style: TextStyle(fontSize: 13, color: faint)),
                 ]),
               ),
             ]),
             SizedBox(height: 12),
             Wrap(spacing: 6, runSpacing: 6, children: [
               for (final t in ['Tips & Target', 'All-time charts', 'Weekly & monthly', 'Weight trend'])
-                Container(padding: EdgeInsets.symmetric(horizontal: 10, vertical: 5), decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(12)), child: Text(t, style: TextStyle(fontSize: 11.5, color: dim))),
+                Container(padding: EdgeInsets.symmetric(horizontal: 10, vertical: 5), decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(12)), child: Text(t, style: TextStyle(fontSize: 12.5, color: dim))),
             ]),
             SizedBox(height: 12),
             PressFx(child: GestureDetector(
               onTap: widget.onPro,
               child: Container(
-                height: 44,
+                height: 50,
                 alignment: Alignment.center,
-                decoration: goldDeco(12),
-                child: Text(data.trialAvailable ? 'TRY PRO FREE' : 'GO PRO', style: TextStyle(fontFamily: 'Oswald', fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 1, color: ink)),
+                decoration: goldDeco(25),
+                child: Text(data.trialAvailable ? 'Try Pro free' : 'Go Pro', style: TextStyle(fontFamily: 'Figtree', fontSize: 16, fontWeight: FontWeight.w700, color: ink)),
               ),
             )),
           ]),
@@ -513,7 +515,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
             Container(
               margin: EdgeInsets.only(top: 10),
               padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: wellDeco(12),
+              decoration: raisedDeco(14),
               child: Text(tip.target, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Pal.light ? Color(0xFF8A5C00) : gold)),
             ),
         ]),
@@ -563,7 +565,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
         ),
       )),
       if (asc.isEmpty)
-        Text('No PRs yet. Your next heavier or stronger set will be your first.', style: TextStyle(color: faint, fontSize: 12))
+        Text('No PRs yet. Your next heavier or stronger set will be your first.', style: TextStyle(color: faint, fontSize: 13))
       else
         Container(
           padding: EdgeInsets.fromLTRB(16, 6, 16, 6),
@@ -576,14 +578,14 @@ class _ProgressScreenState extends State<ProgressScreen> {
                 child: Row(children: [
                   Container(width: 8, height: 8, decoration: BoxDecoration(shape: BoxShape.circle, color: i == 0 ? gold : faint)),
                   SizedBox(width: 12),
-                  SizedBox(width: 70, child: Text(_fmtShort(shown[i].p.when), style: TextStyle(fontSize: 12, color: faint))),
+                  SizedBox(width: 70, child: Text(_fmtShort(shown[i].p.when), style: TextStyle(fontSize: 13, color: faint))),
                   Expanded(
                     child: Text.rich(TextSpan(children: [
                       TextSpan(text: '${hold ? shown[i].p.reps.toString() : data.w(shown[i].p.kg)}${hold ? ' s' : ' ${data.unit} × ${shown[i].p.reps}'}', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-                      if (i == 0 && asc.length > 1) TextSpan(text: '  LATEST', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: gold, letterSpacing: .8)),
+                      if (i == 0 && asc.length > 1) TextSpan(text: '  Latest', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: goldTxt)),
                     ])),
                   ),
-                  if (shown[i].chip.isNotEmpty) Text(shown[i].chip, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: ok)),
+                  if (shown[i].chip.isNotEmpty) Text(shown[i].chip, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: okTxt)),
                 ]),
               ),
           ]),
@@ -591,7 +593,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
       if (can && !open)
         PressFx(child: GestureDetector(
           onTap: () => setState(() => prOpen = true),
-          child: Padding(padding: EdgeInsets.only(top: 10), child: Center(child: Text('Show all $total ⌄', style: TextStyle(fontSize: 12.5, color: gold, fontWeight: FontWeight.w700)))),
+          child: Padding(padding: EdgeInsets.only(top: 10), child: Center(child: Text('Show all $total ⌄', style: TextStyle(fontSize: 13, color: goldTxt, fontWeight: FontWeight.w700)))),
         )),
     ];
   }
@@ -606,7 +608,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
         padding: EdgeInsets.all(22),
         decoration: cardDeco(22),
         child: Column(children: [
-          Text('Your progress starts here', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Oswald', fontSize: 22, fontWeight: FontWeight.w600, letterSpacing: .6)),
+          Text('Your progress starts here', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Figtree', fontSize: 22, fontWeight: FontWeight.w600)),
           SizedBox(height: 8),
           Text('Log a few sessions and your charts and records appear.', textAlign: TextAlign.center, style: TextStyle(color: faint, fontSize: 13, height: 1.4)),
           SizedBox(height: 18),
@@ -615,7 +617,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
             child: LinearProgressIndicator(value: shown / 3, minHeight: 6, backgroundColor: panel2, color: gold),
           ),
           SizedBox(height: 8),
-          Text('$shown of 3 sessions', style: TextStyle(fontSize: 12, color: dim)),
+          Text('$shown of 3 sessions', style: TextStyle(fontSize: 13, color: dim)),
           SizedBox(height: 18),
           if (widget.onStart != null)
             PressFx(child: GestureDetector(
@@ -623,7 +625,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
               child: Container(
                 padding: EdgeInsets.symmetric(horizontal: 26, vertical: 12),
                 decoration: goldDeco(14),
-                child: Text('Start session ${shown + 1}', style: TextStyle(fontFamily: 'Oswald', fontSize: 15, letterSpacing: 2, fontWeight: FontWeight.w600, color: ink)),
+                child: Text('Start session ${shown + 1}', style: TextStyle(fontFamily: 'Figtree', fontSize: 15, fontWeight: FontWeight.w600, color: ink)),
               ),
             )),
         ]),
@@ -662,7 +664,7 @@ class _NamePickerState extends State<_NamePicker> {
               itemBuilder: (ctx, i) => ListTile(
                 leading: l[i].startsWith('cardio:') ? Icon(Icons.favorite, color: Color(0xFF4FC3D9), size: 22) : ExPic(name: l[i], size: 38),
                 title: Text(l[i].startsWith('cardio:') ? l[i].substring(7) : l[i]),
-                subtitle: l[i].startsWith('cardio:') ? Text('Cardio', style: TextStyle(fontSize: 11, color: faint)) : null,
+                subtitle: l[i].startsWith('cardio:') ? Text('Cardio', style: TextStyle(fontSize: 12.5, color: faint)) : null,
                 onTap: () => Navigator.pop(ctx, l[i]),
               ),
             ),
@@ -692,7 +694,7 @@ class _ChartPainter extends CustomPainter {
   final bool weight;
 
   void _text(Canvas c, String t, Offset o, {Color? col, double sz = 12, bool center = false, bool right = false, bool bold = false}) {
-    final tp = TextPainter(text: TextSpan(text: t, style: TextStyle(fontFamily: 'Inter', color: col ?? dim, fontSize: sz, fontWeight: bold ? FontWeight.w600 : FontWeight.w400)), textDirection: TextDirection.ltr)..layout();
+    final tp = TextPainter(text: TextSpan(text: t, style: TextStyle(fontFamily: 'Figtree', color: col ?? dim, fontSize: sz, fontWeight: bold ? FontWeight.w600 : FontWeight.w400)), textDirection: TextDirection.ltr)..layout();
     var dx = o.dx;
     if (center) dx -= tp.width / 2;
     if (right) dx -= tp.width;

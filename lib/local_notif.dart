@@ -189,11 +189,11 @@ Future<void> askNotificationsOnce(BuildContext context, {required String uid, re
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: panel,
-        title: Text('Turn on notifications?', style: TextStyle(fontFamily: 'Oswald', fontSize: 20, fontWeight: FontWeight.w600)),
+        title: Text('Turn on notifications?', style: TextStyle(fontFamily: 'Figtree', fontSize: 20, fontWeight: FontWeight.w600)),
         content: Text('Get a ping when your rest timer ends, and a reminder on the days you usually train. You can change this any time in Settings.', style: TextStyle(color: dim, height: 1.4)),
         actions: [
           PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Not now', style: TextStyle(color: dim)))),
-          PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Turn on', style: TextStyle(color: gold, fontWeight: FontWeight.w700)))),
+          PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Turn on', style: TextStyle(color: goldTxt, fontWeight: FontWeight.w700)))),
         ],
       ),
     );

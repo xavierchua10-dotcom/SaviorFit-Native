@@ -264,7 +264,7 @@ class _PricingState extends State<PricingScreen> {
           SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(t, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: txt)),
-            Text(s, style: TextStyle(fontSize: 12.5, color: dim, height: 1.35)),
+            Text(s, style: TextStyle(fontSize: 13, color: dim, height: 1.35)),
           ])),
         ]),
       );
@@ -278,12 +278,12 @@ class _PricingState extends State<PricingScreen> {
           padding: EdgeInsets.fromLTRB(12, 14, 12, 14),
           decoration: BoxDecoration(color: on ? gold.withOpacity(.12) : panel2, borderRadius: BorderRadius.circular(16), border: Border.all(color: on ? gold : line, width: on ? 2 : 1)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (tag != null) Container(margin: EdgeInsets.only(bottom: 6), padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2), decoration: goldDeco(99), child: Text(tag, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: ink))) else SizedBox(height: 24),
-            Text(name, style: TextStyle(fontSize: 12, color: dim, fontWeight: FontWeight.w600)),
+            if (tag != null) Container(margin: EdgeInsets.only(bottom: 6), padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2), decoration: goldDeco(99), child: Text(tag, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: ink))) else SizedBox(height: 24),
+            Text(name, style: TextStyle(fontSize: 13, color: dim, fontWeight: FontWeight.w600)),
             SizedBox(height: 2),
-            Text(price, style: TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w700, color: txt)),
+            Text(price, style: TextStyle(fontFamily: 'Figtree', fontSize: 24, fontWeight: FontWeight.w700, color: txt)),
             SizedBox(height: 2),
-            Text(sub, style: TextStyle(fontSize: 11, color: dim)),
+            Text(sub, style: TextStyle(fontSize: 12.5, color: dim)),
           ]),
         ),
       )),
@@ -297,8 +297,8 @@ class _PricingState extends State<PricingScreen> {
           padding: EdgeInsets.symmetric(vertical: 16),
           decoration: BoxDecoration(color: busy ? panel3 : gold, borderRadius: BorderRadius.circular(18)),
           child: Column(children: [
-            Text(t, style: TextStyle(fontFamily: 'Oswald', fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: 1.5, color: ink)),
-            if (small != null) Padding(padding: EdgeInsets.only(top: 2), child: Text(small, style: TextStyle(fontSize: 11, color: ink.withOpacity(.75)))),
+            Text(t, style: TextStyle(fontFamily: 'Figtree', fontSize: 16, fontWeight: FontWeight.w700, color: ink)),
+            if (small != null) Padding(padding: EdgeInsets.only(top: 2), child: Text(small, style: TextStyle(fontSize: 12.5, color: ink.withOpacity(.75)))),
           ]),
         ),
       ));
@@ -313,11 +313,11 @@ class _PricingState extends State<PricingScreen> {
         SizedBox(height: 30),
         Icon(Icons.lock_outline, size: 54, color: gold),
         SizedBox(height: 14),
-        Text('Sign up to go Pro', style: TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w700, color: txt)),
+        Text('Sign up to go Pro', style: TextStyle(fontFamily: 'Figtree', fontSize: 24, fontWeight: FontWeight.w700, color: txt)),
         SizedBox(height: 8),
         Text('Guest data does not hold a subscription. Make a free account first. Your guest data moves with you.', textAlign: TextAlign.center, style: TextStyle(color: dim, height: 1.4)),
         SizedBox(height: 24),
-        _cta('SIGN UP / LOG IN', () {
+        _cta('Sign up / log in', () {
           Navigator.pop(context, 'signup');
         }),
       ]);
@@ -326,7 +326,7 @@ class _PricingState extends State<PricingScreen> {
         SizedBox(height: 30),
         Icon(Icons.verified, size: 54, color: gold),
         SizedBox(height: 14),
-        Text('You are on the house', style: TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w700, color: txt)),
+        Text('You are on the house', style: TextStyle(fontFamily: 'Figtree', fontSize: 24, fontWeight: FontWeight.w700, color: txt)),
         SizedBox(height: 8),
         Text('Developer account. Permanent Pro, no payment needed.', textAlign: TextAlign.center, style: TextStyle(color: dim)),
       ]);
@@ -337,7 +337,7 @@ class _PricingState extends State<PricingScreen> {
           padding: EdgeInsets.all(18),
           decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(20), border: Border.all(color: gold.withOpacity(.5))),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('PRO MEMBER', style: TextStyle(fontFamily: 'JBMono', fontSize: 11, letterSpacing: 1.5, color: gold, fontWeight: FontWeight.w700)),
+            Text('Pro member', style: TextStyle(fontFamily: 'Figtree', fontSize: 12.5, color: goldTxt, fontWeight: FontWeight.w700)),
             SizedBox(height: 8),
             Text(d.email, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: txt)),
             SizedBox(height: 4),
@@ -345,7 +345,7 @@ class _PricingState extends State<PricingScreen> {
           ]),
         ),
         SizedBox(height: 18),
-        if (d.paidActive) _cta('MANAGE SUBSCRIPTION', _manage),
+        if (d.paidActive) _cta('Manage subscription', _manage),
         if (!d.paidActive && billing) ...[
           SizedBox(height: 4),
           Row(children: [
@@ -354,13 +354,13 @@ class _PricingState extends State<PricingScreen> {
             _planCard('annual', 'Annual', _price(skuAnnual, priceAnnual, '/yr'), '5 months free', tag: 'SAVE ~42%'),
           ]),
           SizedBox(height: 12),
-          _cta('SUBSCRIBE NOW', _buy),
+          _cta('Subscribe now', _buy),
         ],
       ]);
     } else {
       final trial = d.trialAvailable;
       body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Center(child: Text('Lift smarter\nwith Pro', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Oswald', fontSize: 30, fontWeight: FontWeight.w700, height: 1.1, color: txt))),
+        Center(child: Text('Lift smarter\nwith Pro', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Figtree', fontSize: 30, fontWeight: FontWeight.w700, height: 1.1, color: txt))),
         SizedBox(height: 4),
         Center(child: Text('Everything in Basic, plus:', style: TextStyle(color: dim))),
         SizedBox(height: 18),
@@ -394,21 +394,21 @@ class _PricingState extends State<PricingScreen> {
             ]),
           ),
         ] else if (trial) ...[
-          _cta('START 30-DAY FREE TRIAL', () => setState(() => confirmTrial = true), small: 'No card needed'),
+          _cta('Start 30-day free trial', () => setState(() => confirmTrial = true), small: 'No card needed'),
           SizedBox(height: 10),
           if (billing) _ghost('Or subscribe — ${plan == 'annual' ? _price(skuAnnual, priceAnnual, '/yr') + '/yr' : _price(skuMonthly, priceMonthly, '/mo') + '/mo'}', _buy),
         ] else
           _cta('SUBSCRIBE — ${plan == 'annual' ? _price(skuAnnual, priceAnnual, '/yr') + '/yr' : _price(skuMonthly, priceMonthly, '/mo') + '/mo'}', _buy),
-        if (!billing) Padding(padding: EdgeInsets.only(top: 10), child: Text('Subscriptions use Google Play Billing. Not available on this phone or build yet.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: dim))),
-        if (msg != null) Padding(padding: EdgeInsets.only(top: 8), child: Text(msg!, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: dim))),
+        if (!billing) Padding(padding: EdgeInsets.only(top: 10), child: Text('Subscriptions use Google Play Billing. Not available on this phone or build yet.', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: dim))),
+        if (msg != null) Padding(padding: EdgeInsets.only(top: 8), child: Text(msg!, textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: dim))),
         SizedBox(height: 6),
         if (billing) Center(child: PressFx(child: TextButton(onPressed: _restore, child: Text('Restore purchases', style: TextStyle(color: dim))))),
-        Text('Secure checkout via Google Play. Manage or cancel anytime.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: faint)),
+        Text('Secure checkout via Google Play. Manage or cancel anytime.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: faint)),
       ]);
     }
     return Scaffold(
       backgroundColor: bg,
-      appBar: AppBar(backgroundColor: bg, elevation: 0, leading: PressFx(child: IconButton(icon: Icon(Icons.close, color: txt), onPressed: () => Navigator.pop(context))), title: Text('SaviorFit Pro', style: TextStyle(fontFamily: 'Oswald', fontWeight: FontWeight.w600, color: txt))),
+      appBar: AppBar(backgroundColor: bg, elevation: 0, leading: PressFx(child: IconButton(icon: Icon(Icons.close, color: txt), onPressed: () => Navigator.pop(context))), title: Text('SaviorFit Pro', style: TextStyle(fontFamily: 'Figtree', fontWeight: FontWeight.w600, color: txt))),
       body: ListView(padding: EdgeInsets.fromLTRB(18, 4, 18, 40), children: [body]),
     );
   }

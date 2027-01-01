@@ -50,23 +50,21 @@ class _NameWorkoutScreenState extends State<NameWorkoutScreen> {
         child: Column(children: [
           Expanded(
             child: ListView(
-              padding: EdgeInsets.fromLTRB(24, 20, 24, 20),
+              padding: EdgeInsets.fromLTRB(16, 8, 16, 20),
               children: [
-                Text('NEW WORKOUT', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 2, color: gold)),
-                SizedBox(height: 10),
-                Text('What are you training today?', style: TextStyle(fontFamily: 'Oswald', fontSize: 30, fontWeight: FontWeight.w700, height: 1.1, color: dim)),
+                Text('What are you training today?', style: TextStyle(fontSize: 33, height: 1.1, letterSpacing: -.3, fontWeight: FontWeight.w700, color: txt)),
                 SizedBox(height: 26),
                 TextField(
                   controller: ctl,
                   autofocus: true,
                   maxLength: 40,
-                  textCapitalization: TextCapitalization.characters,
+                  textCapitalization: TextCapitalization.sentences,
                   textInputAction: TextInputAction.done,
                   onSubmitted: (_) => _go(),
-                  style: TextStyle(fontFamily: 'Oswald', fontSize: 36, fontWeight: FontWeight.w700, letterSpacing: .5),
+                  style: TextStyle(fontFamily: 'Figtree', fontSize: 28, fontWeight: FontWeight.w700),
                   cursorColor: gold,
                   decoration: InputDecoration(
-                    hintText: 'NAME YOUR WORKOUT',
+                    hintText: 'Name your workout',
                     hintStyle: TextStyle(color: faint.withOpacity(.55)),
                     counterText: '',
                     contentPadding: EdgeInsets.only(bottom: 12),
@@ -78,16 +76,12 @@ class _NameWorkoutScreenState extends State<NameWorkoutScreen> {
                 Wrap(spacing: 8, runSpacing: 8, children: [
                   for (final n in ideas)
                     PressFx(child: GestureDetector(
-                      onTap: () => ctl.value = TextEditingValue(text: n.toUpperCase(), selection: TextSelection.collapsed(offset: n.length)),
+                      onTap: () => ctl.value = TextEditingValue(text: n, selection: TextSelection.collapsed(offset: n.length)),
                       child: Container(
                         height: 38,
                         padding: EdgeInsets.symmetric(horizontal: 15),
-                        decoration: BoxDecoration(
-                          color: ctl.text.trim().toLowerCase() == n.toLowerCase() ? gold.withOpacity(.2) : panel2,
-                          borderRadius: BorderRadius.circular(19),
-                          border: Border.all(color: ctl.text.trim().toLowerCase() == n.toLowerCase() ? gold : line),
-                        ),
-                        child: Center(widthFactor: 1, child: Text(n, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: ctl.text.trim().toLowerCase() == n.toLowerCase() ? gold : txt))),
+                        decoration: BoxDecoration(color: ctl.text.trim().toLowerCase() == n.toLowerCase() ? txt : panel, borderRadius: BorderRadius.circular(19)),
+                        child: Center(widthFactor: 1, child: Text(n, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: ctl.text.trim().toLowerCase() == n.toLowerCase() ? bg : txt))),
                       ),
                     )),
                 ]),
@@ -95,19 +89,9 @@ class _NameWorkoutScreenState extends State<NameWorkoutScreen> {
             ),
           ),
           Padding(
-            padding: EdgeInsets.fromLTRB(24, 8, 24, 12),
+            padding: EdgeInsets.fromLTRB(16, 8, 16, 14),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              PressFx(child: GestureDetector(
-                onTap: _go,
-                child: Container(
-                  height: 58,
-                  width: double.infinity,
-                  alignment: Alignment.center,
-                  decoration: goldDeco(20),
-                  child: Text('START WORKOUT', style: TextStyle(fontFamily: 'Oswald', fontSize: 17, fontWeight: FontWeight.w700, letterSpacing: 1.8, color: Color(0xFF1C1500))),
-                ),
-              )),
-              TextButton(onPressed: () => Navigator.of(context).pop(null), child: Text('Cancel', style: TextStyle(color: dim, fontSize: 14))),
+              SizedBox(width: double.infinity, child: TileBtn('Pick exercises', onTap: _go)),
             ]),
           ),
         ]),

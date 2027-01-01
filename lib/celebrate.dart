@@ -11,7 +11,7 @@ import 'models.dart';
 import 'theme.dart';
 import 'tips.dart';
 
-const _tierName = ['LOCKED', 'BRONZE', 'SILVER', 'GOLD'];
+const _tierName = ['Locked', 'Bronze', 'Silver', 'Gold'];
 const _tierColor = [Color(0xFF565B64), Color(0xFFC7763D), Color(0xFFB8BFC8), Color(0xFFF2B134)];
 
 const _sus = [
@@ -175,7 +175,7 @@ class Celebrate {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: panel,
-        title: Text(c.title, style: TextStyle(fontFamily: 'Oswald', fontWeight: FontWeight.w600)),
+        title: Text(c.title, style: TextStyle(fontFamily: 'Figtree', fontWeight: FontWeight.w600)),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(c.message, style: TextStyle(color: dim, height: 1.4)),
           if (c.example != null) ...[
@@ -183,11 +183,11 @@ class Celebrate {
             Container(
               padding: EdgeInsets.all(10),
               decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(10)),
-              child: Text(c.example!, style: TextStyle(fontFamily: 'JBMono', fontSize: 12.5)),
+              child: Text(c.example!, style: TextStyle(fontFamily: 'Figtree', fontSize: 13)),
             ),
           ],
         ]),
-        actions: [PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Got it', style: TextStyle(color: gold, fontWeight: FontWeight.w700))))],
+        actions: [PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Got it', style: TextStyle(color: goldTxt, fontWeight: FontWeight.w700))))],
       ),
     );
   }
@@ -204,7 +204,7 @@ class InfoDot extends StatelessWidget {
         onTap: () => Celebrate.showInfo(context, data, term),
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-          child: Container(width: 15, height: 15, alignment: Alignment.center, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: dim)), child: Text('i', style: TextStyle(fontSize: 9.5, color: dim, fontWeight: FontWeight.w700, height: 1))),
+          child: Container(width: 15, height: 15, alignment: Alignment.center, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: dim)), child: Text('i', style: TextStyle(fontSize: 12, color: dim, fontWeight: FontWeight.w700, height: 1))),
         ),
       ));
 }
@@ -239,11 +239,8 @@ class _PrTagState extends State<PrTag> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) {
     final tag = PressFx(child: GestureDetector(
       onTap: widget.onTap,
-      child: Container(
-        padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(6)),
-        child: Text('PR', style: TextStyle(color: Color(0xFF1A1300), fontSize: 10, fontWeight: FontWeight.w800)),
-      ),
+      behavior: HitTestBehavior.opaque,
+      child: Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('Record', style: TextStyle(color: goldTxt, fontSize: 15, fontWeight: FontWeight.w600))),
     ));
     final c = _c;
     if (c == null) return tag;
@@ -350,16 +347,16 @@ class _TrophyCardState extends State<_TrophyCard> with SingleTickerProviderState
                 ),
               ),
               SizedBox(height: 6),
-              Text(widget.kick, style: TextStyle(fontFamily: 'JBMono', fontSize: 12, letterSpacing: 3, fontWeight: FontWeight.w700, color: col)),
+              Text(widget.kick, style: TextStyle(fontFamily: 'Figtree', fontSize: 13, fontWeight: FontWeight.w700, color: col)),
               SizedBox(height: 8),
-              Text(widget.title, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Oswald', fontSize: 30, fontWeight: FontWeight.w700, height: 1.1)),
+              Text(widget.title, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Figtree', fontSize: 30, fontWeight: FontWeight.w700, height: 1.1)),
               if (widget.sub != null) ...[SizedBox(height: 8), Text(widget.sub!, textAlign: TextAlign.center, style: TextStyle(color: dim, fontSize: 15, height: 1.3))],
               if (widget.chip != null) ...[
                 SizedBox(height: 14),
                 Container(
                   padding: EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                   decoration: BoxDecoration(color: col.withOpacity(.14), borderRadius: BorderRadius.circular(20), border: Border.all(color: col.withOpacity(.5))),
-                  child: Text(widget.chip!, style: TextStyle(fontFamily: 'JBMono', fontSize: 12, fontWeight: FontWeight.w700, color: col, letterSpacing: .8)),
+                  child: Text(widget.chip!, style: TextStyle(fontFamily: 'Figtree', fontSize: 13, fontWeight: FontWeight.w700, color: col)),
                 ),
               ],
             ]),
@@ -461,14 +458,14 @@ class _AchBannerState extends State<_AchBanner> {
                 SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    Text('ACHIEVEMENT UNLOCKED${more > 0 ? '  +$more MORE' : ''}', style: TextStyle(fontFamily: 'JBMono', fontSize: 10, letterSpacing: 1.4, fontWeight: FontWeight.w700, color: col)),
+                    Text('Achievement unlocked${more > 0 ? '  +$more MORE' : ''}', style: TextStyle(fontFamily: 'Figtree', fontSize: 12, fontWeight: FontWeight.w700, color: col)),
                     SizedBox(height: 2),
-                    Text('${b.name} · ${tn[0]}${tn.substring(1).toLowerCase()}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600)),
-                    Text(b.desc.replaceAll('{n}', b.fmt(need)), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: dim)),
+                    Text('${b.name} · ${tn[0]}${tn.substring(1).toLowerCase()}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Figtree', fontSize: 18, fontWeight: FontWeight.w600)),
+                    Text(b.desc.replaceAll('{n}', b.fmt(need)), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: dim)),
                   ]),
                 ),
                 SizedBox(width: 8),
-                Text('VIEW', style: TextStyle(fontFamily: 'JBMono', fontSize: 11, fontWeight: FontWeight.w700, color: col, letterSpacing: 1)),
+                Text('View', style: TextStyle(fontFamily: 'Figtree', fontSize: 12.5, fontWeight: FontWeight.w700, color: col)),
               ]),
             ),
           )),
