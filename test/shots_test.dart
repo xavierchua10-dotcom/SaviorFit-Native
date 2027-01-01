@@ -325,19 +325,26 @@ void main() {
     await open(t, active: pushNow(3));
     await snap(t, 'log');
     print('CHECK before=${await savedSets(t)}');
+    await tap(t, find.text('+ Add set 4'), 4);
     await tap(t, find.bySemanticsLabel('More kg'), 2);
     await tap(t, find.bySemanticsLabel('Less reps'), 2);
-    await t.tap(find.text('Log set 4').hitTestable().first);
+    await snap(t, 'log-add');
+    await t.tap(find.text('Save set 4').hitTestable().first);
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
+    await t.pump(const Duration(milliseconds: 120));
+    await t.pump(const Duration(milliseconds: 100));
+    await snap(t, 'log-flash');
     await settle(t, 10);
     print('CHECK after=${await savedSets(t)}');
     await snap(t, 'log-rest');
     await tap(t, find.text('Barbell Bench Press'), 6);
     await snap(t, 'log-back');
-    await tap(t, find.text('Add warm-up'), 3);
+    await tap(t, find.text('Barbell Bench Press'), 6);
+    await tap(t, find.text('+ Warm-up'), 4);
     await snap(t, 'log-warm');
-    await tap(t, find.text('Log warm-up'), 8);
-    print('CHECK warm=${await savedSets(t)} ; back to working: ${find.text('Log set 5').evaluate().length}');
-    await tap(t, find.text('Set 1'), 8);
+    await tap(t, find.text('Save warm-up'), 8);
+    print('CHECK warm=${await savedSets(t)} ; back to working: ${find.text('+ Add set 5').evaluate().length}');
+    await tap(t, find.text('80 kg × 9'), 8);
     await snap(t, 'set-menu');
     await t.tapAt(const Offset(150, 40));
     await settle(t, 6);
@@ -351,7 +358,7 @@ void main() {
     await snap(t, 'ex-menu');
     await t.tapAt(const Offset(150, 40));
     await settle(t, 6);
-    await tap(t, find.text('How to do it'), 8);
+    await tap(t, find.text('How to'), 8);
     await snap(t, 'how');
   });
 
@@ -379,7 +386,7 @@ void main() {
     }
 
     await open(t, active: pushNow(2));
-    await tap(t, find.text('Say it'), 6);
+    await tap(t, find.bySemanticsLabel('Say your set'), 6);
     await snap(t, 'say-1');
     await hear('85', false);
     await snap(t, 'say-2');
@@ -390,7 +397,7 @@ void main() {
     await snap(t, 'say-4');
     print('CHECK said=${await savedSets(t)}');
     await settle(t, 40);
-    await tap(t, find.text('Say it'), 6);
+    await tap(t, find.bySemanticsLabel('Say your set'), 6);
     await hear('what is this', true);
     await settle(t, 4);
     await snap(t, 'say-5');
@@ -493,7 +500,7 @@ void main() {
   shot('pages', (t) async {
     await open(t);
     await tap(t, find.text('History').last, 8);
-    await tap(t, find.text('See every set'), 8);
+    await tap(t, find.text('Upper Body'), 8);
     await snap(t, 'detail');
     await tap(t, find.byTooltip('Workout options'), 8);
     await snap(t, 'detail-menu');
@@ -634,7 +641,9 @@ void main() {
     small(t);
     await open(t, active: pushNow(2));
     await snap(t, 'small-log');
-    await tap(t, find.text('Log set 3'), 10);
+    await tap(t, find.text('+ Add set 3'), 5);
+    await snap(t, 'small-add');
+    await tap(t, find.text('Save set 3'), 14);
     await snap(t, 'small-rest');
   });
   shot('small-new', (t) async {
