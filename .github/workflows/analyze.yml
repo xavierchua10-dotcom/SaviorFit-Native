@@ -40,13 +40,15 @@ jobs:
           open('pubspec.yaml', 'w').write(s)
           PY
           cat pubspec.yaml | head -50
-          sudo apt-get install -y -qq fonts-noto-color-emoji fonts-dejavu-core >/dev/null
+          sudo apt-get install -y -qq fonts-noto-color-emoji fonts-dejavu-core faketime >/dev/null
       - run: flutter pub get
       - name: Take the pictures
         run: |
           set +e
           mkdir -p out
-          flutter test --reporter expanded test/shots_test.dart > out/log.txt 2>&1
+          for n in $(grep -oE "shot\('[a-z-]+'" test/shots_test.dart | sed "s/shot('//; s/'//"); do
+            faketime -f '@2027-01-15 18:40:00' flutter test --no-pub --reporter expanded --name "^$n\$" test/shots_test.dart >> out/log.txt 2>&1
+          done
           tail -40 out/log.txt
       - name: Put them on a branch
         if: always()
