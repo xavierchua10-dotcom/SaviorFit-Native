@@ -165,7 +165,7 @@ class _TourState extends State<TourScreen> {
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: () {},
-            child: TweenAnimationBuilder<Rect?>(
+            child: h == null ? CustomPaint(painter: _SpotPainter(null)) : TweenAnimationBuilder<Rect?>(
               tween: RectTween(begin: h, end: h),
               duration: const Duration(milliseconds: 220),
               builder: (_, r, __) => CustomPaint(painter: _SpotPainter(ready ? (r ?? h) : null)),
@@ -240,7 +240,7 @@ class _HelpState extends State<HelpScreen> {
     final howHit = lq.isEmpty ? <String>[] : [for (final k in howto.keys) if (k.toLowerCase().contains(lq)) k];
     return Scaffold(
       backgroundColor: bg,
-      appBar: AppBar(backgroundColor: bg, elevation: 0, title: Text('Help', style: TextStyle(fontFamily: 'Figtree', fontWeight: FontWeight.w600, color: txt)), iconTheme: IconThemeData(color: txt)),
+      appBar: AppBar(backgroundColor: bg, elevation: 0, title: Text('Help'), iconTheme: IconThemeData(color: txt)),
       body: ListView(padding: EdgeInsets.fromLTRB(16, 4, 16, 40), children: [
         TextField(
           onChanged: (v) => setState(() => q = v.trim()),

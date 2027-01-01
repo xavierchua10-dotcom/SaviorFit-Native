@@ -114,13 +114,13 @@ class _ChallengeCardState extends State<ChallengeCard> {
             padding: EdgeInsets.only(right: 6),
             child: go
                 ? PressFx(child: FilledButton(onPressed: f, style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Colors.black), child: Text(t, maxLines: 1, softWrap: false, style: TextStyle(fontWeight: FontWeight.w800))))
-                : PressFx(child: OutlinedButton(onPressed: f, style: OutlinedButton.styleFrom(foregroundColor: txt, side: BorderSide(color: line)), child: Text(t))),
+                : PressFx(child: OutlinedButton(onPressed: f, style: OutlinedButton.styleFrom(foregroundColor: txt, backgroundColor: panel3), child: Text(t))),
           ),
         );
 
     return Container(
       padding: EdgeInsets.all(16),
-      decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: done ? ok.withOpacity(.6) : line)),
+      decoration: raisedDeco(22),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Text('Daily challenge', style: TextStyle(color: dim, fontSize: 12.5, fontWeight: FontWeight.w700)),
@@ -144,7 +144,7 @@ class _ChallengeCardState extends State<ChallengeCard> {
           ))
         else ...[
           if (ch.reps) ...[
-            ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: (n / ch.target).clamp(0, 1).toDouble(), minHeight: 10, backgroundColor: panel2, color: gold)),
+            ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: (n / ch.target).clamp(0, 1).toDouble(), minHeight: 10, backgroundColor: panel3, color: gold)),
             SizedBox(height: 6),
             Text('$n / ${ch.target}', style: TextStyle(fontFamily: 'Figtree', fontWeight: FontWeight.w700)),
             SizedBox(height: 10),

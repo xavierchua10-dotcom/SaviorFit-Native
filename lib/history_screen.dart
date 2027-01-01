@@ -527,10 +527,11 @@ class SessionDetail extends StatelessWidget {
                   padding: EdgeInsets.symmetric(vertical: 8),
                   child: Row(children: [
                     SizedBox(width: 54, child: Text('Set ${i + 1}', style: TextStyle(fontSize: 15, color: dim))),
+                    Expanded(child: Row(children: [
                     Flexible(child: Text(Eff.isHold(e.name) ? holdSet(e.sets[i].kg, e.sets[i].reps, data.unit) : '${data.w(e.sets[i].kg)} ${data.unit} \u00d7 ${e.sets[i].reps}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: txt))),
                     if (e.sets[i].isPR) Padding(padding: EdgeInsets.only(left: 10), child: Text('Record', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: goldTxt))),
+                    ])),
                     if (e.sets[i].ts != null) ...[
-                      Spacer(),
                       Text(SessionTile._time(e.sets[i].ts), style: TextStyle(fontFamily: 'Figtree', fontSize: 14, color: dim)),
                     ],
                   ]),

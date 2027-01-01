@@ -18,7 +18,7 @@ const _dowShort = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 String fmtDay(DateTime? d) => d == null ? '' : '${_dowShort[d.weekday - 1]} ${_months[d.month - 1]} ${d.day}';
 String fmtDur(Duration d) {
   final m = (d.inSeconds / 60).round();
-  return m >= 60 ? '${m ~/ 60} h ${(m % 60).toString().padLeft(2, '0')} min' : '$m min';
+  return m >= 60 ? '${m ~/ 60} h${m % 60 == 0 ? '' : ' ${m % 60} min'}' : '$m min';
 }
 String fmtClock(Duration d) {
   final h = d.inHours, m = d.inMinutes % 60, s = d.inSeconds % 60;

@@ -194,7 +194,7 @@ class _RestDayState extends State<RestDayScreen> {
 
   Widget _card(Widget child, {EdgeInsets? pad}) => Container(
         margin: EdgeInsets.only(bottom: 12),
-        padding: pad ?? EdgeInsets.all(14),
+        padding: pad ?? EdgeInsets.fromLTRB(18, 16, 18, 16),
         decoration: cardDeco(22),
         child: child,
       );
@@ -202,9 +202,9 @@ class _RestDayState extends State<RestDayScreen> {
   Widget _head(String a, String b) => Padding(
         padding: EdgeInsets.only(bottom: 10),
         child: Row(children: [
-          Text(a, style: TextStyle(fontFamily: 'Figtree', fontSize: 13, fontWeight: FontWeight.w600, color: dim)),
+          Text(a, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: txt)),
           Spacer(),
-          Text(b, style: TextStyle(fontFamily: 'Figtree', fontSize: 12.5, color: faint)),
+          Text(b, style: TextStyle(fontSize: 14, color: dim)),
         ]),
       );
 
@@ -270,24 +270,24 @@ class _RestDayState extends State<RestDayScreen> {
       _head('Recovery', '$ready of ${rows.length} ready'),
       for (final r in rows)
         Padding(
-          padding: EdgeInsets.symmetric(vertical: 5),
+          padding: EdgeInsets.symmetric(vertical: 7),
           child: Row(children: [
-            SizedBox(width: 78, child: Text(r.name, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: txt))),
+            SizedBox(width: 86, child: Text(r.name, style: TextStyle(fontSize: 15.5, color: txt))),
             Expanded(
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(4),
                 child: Stack(children: [
-                  Container(height: 8, color: panel3),
-                  FractionallySizedBox(widthFactor: r.pct, child: Container(height: 8, color: r.days == 0 ? gold : gold.withOpacity(.65))),
+                  Container(height: 6, color: panel2),
+                  FractionallySizedBox(widthFactor: r.pct, child: Container(height: 6, color: r.days == 0 ? good : gold)),
                 ]),
               ),
             ),
             SizedBox(
               width: 70,
               child: Text(
-                r.days == 0 ? 'Ready' : (r.hrs < 24 ? '${r.hrs} ${r.hrs == 1 ? 'HR' : 'Hrs'}' : '${r.days} ${r.days == 1 ? 'Day' : 'Days'}'),
+                r.days == 0 ? 'Ready' : (r.hrs < 24 ? '${r.hrs} ${r.hrs == 1 ? 'hour' : 'hours'}' : '${r.days} ${r.days == 1 ? 'day' : 'days'}'),
                 textAlign: TextAlign.right,
-                style: TextStyle(fontFamily: 'Figtree', fontSize: 12.5, fontWeight: FontWeight.w700, color: r.days == 0 ? txt : gold),
+                style: TextStyle(fontSize: 14, color: r.days == 0 ? okTxt : dim),
               ),
             ),
           ]),
@@ -325,14 +325,14 @@ class _RestDayState extends State<RestDayScreen> {
               padding: EdgeInsets.symmetric(vertical: 8),
               child: Row(children: [
                 Container(
-                  width: 22,
-                  height: 22,
+                  width: 34,
+                  height: 34,
                   alignment: Alignment.center,
-                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(7), color: checked.contains(i) ? gold : Colors.transparent, border: Border.all(color: checked.contains(i) ? gold : line, width: 1.5)),
-                  child: checked.contains(i) ? Icon(Icons.check, size: 15, color: Color(0xFF1C1500)) : null,
+                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(11), color: checked.contains(i) ? ok : panel2),
+                  child: checked.contains(i) ? Icon(Icons.check_rounded, size: 21, color: Colors.white) : null,
                 ),
                 SizedBox(width: 12),
-                Expanded(child: Text(_restList[i], style: TextStyle(fontSize: 14, color: checked.contains(i) ? dim : txt, decoration: checked.contains(i) ? TextDecoration.lineThrough : null))),
+                Expanded(child: Text(_restList[i], style: TextStyle(fontSize: 16, color: checked.contains(i) ? dim : txt, decoration: checked.contains(i) ? TextDecoration.lineThrough : null))),
               ]),
             ),
           )),
@@ -350,14 +350,14 @@ class _RestDayState extends State<RestDayScreen> {
         Row(children: [
           Text('Rest day tip', style: TextStyle(fontFamily: 'Figtree', fontSize: 12, fontWeight: FontWeight.w700, color: goldTxt)),
           Spacer(),
-          Text('${i + 1} OF ${tips.length}', style: TextStyle(fontFamily: 'Figtree', fontSize: 12, color: faint)),
+          Text('${i + 1} of ${tips.length}', style: TextStyle(fontFamily: 'Figtree', fontSize: 12, color: faint)),
         ]),
         SizedBox(height: 8),
         Text('${t['title']}', style: TextStyle(fontFamily: 'Figtree', fontSize: 20, fontWeight: FontWeight.w600, color: txt)),
         SizedBox(height: 4),
         Text('${t['teaser']}', style: TextStyle(fontSize: 13, color: dim, height: 1.4)),
         SizedBox(height: 10),
-        Row(children: [Text('Read more · 1 min', style: TextStyle(fontFamily: 'Figtree', fontSize: 12, fontWeight: FontWeight.w700, color: dim)), Spacer(), Text('›', style: TextStyle(fontSize: 18, color: dim))]),
+        Row(children: [Text('Read more (1 min)', style: TextStyle(fontFamily: 'Figtree', fontSize: 12, fontWeight: FontWeight.w700, color: dim)), Spacer(), Text('›', style: TextStyle(fontSize: 18, color: dim))]),
       ])),
     ));
   }
@@ -400,8 +400,8 @@ class _RestDayState extends State<RestDayScreen> {
           child: Container(
             padding: EdgeInsets.symmetric(vertical: 10),
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: tab == id ? gold : Colors.transparent, borderRadius: BorderRadius.circular(12)),
-            child: Text(label, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: tab == id ? ink : dim)),
+            decoration: BoxDecoration(color: tab == id ? panel : Colors.transparent, borderRadius: BorderRadius.circular(11)),
+            child: Text(label, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: tab == id ? txt : dim)),
           ),
         )),
       );
@@ -410,7 +410,7 @@ class _RestDayState extends State<RestDayScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: bg,
-      appBar: AppBar(backgroundColor: bg, elevation: 0, leading: PressFx(child: IconButton(icon: Icon(Icons.close, color: txt), onPressed: () => Navigator.pop(context))), title: Text('Rest Day Mode', style: TextStyle(fontFamily: 'Figtree', fontWeight: FontWeight.w600, color: txt))),
+      appBar: AppBar(backgroundColor: bg, elevation: 0, leading: PressFx(child: IconButton(icon: Icon(Icons.close, color: txt), onPressed: () => Navigator.pop(context))), title: Text('Rest Day Mode')),
       body: ListView(
         padding: EdgeInsets.fromLTRB(16, 4, 16, 30),
         children: [
@@ -443,7 +443,7 @@ class _TipState extends State<TipScreen> {
     final body = [for (final p in (t['body'] as List)) '$p'];
     return Scaffold(
       backgroundColor: bg,
-      appBar: AppBar(backgroundColor: bg, elevation: 0, leading: PressFx(child: IconButton(icon: Icon(Icons.arrow_back, color: txt), onPressed: () => Navigator.pop(context))), title: Text('Rest Day Tip', style: TextStyle(fontFamily: 'Figtree', fontWeight: FontWeight.w600, color: txt))),
+      appBar: AppBar(backgroundColor: bg, elevation: 0, leading: PressFx(child: IconButton(icon: Icon(Icons.arrow_back, color: txt), onPressed: () => Navigator.pop(context))), title: Text('Rest Day Tip')),
       body: ListView(padding: EdgeInsets.fromLTRB(20, 8, 20, 20), children: [
         Text('${t['tag']}, 1 min read', style: TextStyle(fontFamily: 'Figtree', fontSize: 12.5, fontWeight: FontWeight.w700, color: goldTxt)),
         SizedBox(height: 8),
@@ -538,7 +538,7 @@ class _StretchRunnerState extends State<StretchRunner> {
       }
       return Scaffold(
         backgroundColor: bg,
-        appBar: AppBar(backgroundColor: bg, elevation: 0, leading: PressFx(child: IconButton(icon: Icon(Icons.close, color: txt), onPressed: () => Navigator.pop(context))), title: Text('Stretch', style: TextStyle(fontFamily: 'Figtree', color: txt))),
+        appBar: AppBar(backgroundColor: bg, elevation: 0, leading: PressFx(child: IconButton(icon: Icon(Icons.close, color: txt), onPressed: () => Navigator.pop(context))), title: Text('Stretch')),
         body: Center(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Icon(Icons.check_circle_outline, size: 64, color: teal),
@@ -563,8 +563,8 @@ class _StretchRunnerState extends State<StretchRunner> {
         backgroundColor: bg,
         elevation: 0,
         leading: PressFx(child: IconButton(icon: Icon(Icons.close, color: txt), onPressed: () => Navigator.pop(context))),
-        title: Text('Stretch', style: TextStyle(fontFamily: 'Figtree', color: txt)),
-        actions: [Center(child: Padding(padding: EdgeInsets.only(right: 16), child: Text('${i + 1} OF ${widget.steps.length}', style: TextStyle(fontFamily: 'Figtree', fontSize: 12.5, color: dim))))],
+        title: Text('Stretch'),
+        actions: [Center(child: Padding(padding: EdgeInsets.only(right: 16), child: Text('${i + 1} of ${widget.steps.length}', style: TextStyle(fontFamily: 'Figtree', fontSize: 12.5, color: dim))))],
       ),
       body: Padding(
         padding: EdgeInsets.fromLTRB(16, 0, 16, 0),

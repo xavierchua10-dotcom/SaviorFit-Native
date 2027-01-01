@@ -326,7 +326,7 @@ class _ExerciseSearchState extends State<ExerciseSearchScreen> {
         child: Container(
           margin: EdgeInsets.only(top: 6, bottom: 4),
           padding: EdgeInsets.all(14),
-          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(14), border: Border.all(color: goldDim)),
+          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(14), border: null),
           child: Row(children: [
             Icon(Icons.add_circle_outline, color: gold),
             SizedBox(width: 10),
@@ -380,7 +380,7 @@ class _ExerciseSearchState extends State<ExerciseSearchScreen> {
                         controller: ctl,
                         onChanged: (v) => setState(() => q = v),
                         style: TextStyle(fontSize: 16, color: txt),
-                        decoration: InputDecoration(hintText: 'Search $total exercises', hintStyle: TextStyle(color: dim), isCollapsed: true, border: InputBorder.none),
+                        decoration: InputDecoration(hintText: 'Search exercises', hintStyle: TextStyle(color: dim), isCollapsed: true, border: InputBorder.none),
                       ),
                     ),
                     if (q.isNotEmpty)

@@ -72,7 +72,7 @@ Future<void> showBell(BuildContext context, UserData d, VoidCallback onUpgrade) 
               width: double.infinity,
               margin: EdgeInsets.only(bottom: 10),
               padding: EdgeInsets.all(14),
-              decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(16), border: Border.all(color: n.urgent ? gold.withOpacity(.6) : line)),
+              decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(16)),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(n.title, style: TextStyle(fontWeight: FontWeight.w800, color: txt)),
                 SizedBox(height: 4),
@@ -182,7 +182,7 @@ class AchievementsScreen extends StatelessWidget {
     final got = list.where((b) => b.tier > 0).length;
     return Scaffold(
       backgroundColor: bg,
-      appBar: AppBar(backgroundColor: bg, elevation: 0, iconTheme: IconThemeData(color: txt), title: Text('Achievements', style: TextStyle(fontFamily: 'Figtree', fontWeight: FontWeight.w600, color: txt))),
+      appBar: AppBar(backgroundColor: bg, elevation: 0, iconTheme: IconThemeData(color: txt), title: Text('Achievements')),
       body: ListView(padding: EdgeInsets.fromLTRB(16, 4, 16, 40), children: [
         Text('$got of ${list.length} unlocked', style: TextStyle(color: dim, fontFamily: 'Figtree', fontSize: 13)),
         SizedBox(height: 12),
@@ -190,7 +190,7 @@ class AchievementsScreen extends StatelessWidget {
           Container(
             margin: EdgeInsets.only(bottom: 10),
             padding: EdgeInsets.all(14),
-            decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: b.tier > 0 ? _tierCol[b.tier].withOpacity(.6) : line)),
+            decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(26)),
             child: Row(children: [
               Container(
                 width: 52,

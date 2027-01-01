@@ -52,9 +52,9 @@ class HeroTile extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       decoration: heroDeco(),
       child: LayoutBuilder(builder: (context, box) {
-        final w = box.maxWidth, ww = w * (two ? .52 : .54);
+        final w = box.maxWidth, ww = w * (two ? .5 : .54);
         return Stack(children: [
-          Positioned(left: 0, right: 0, top: 0, bottom: two ? 64 : 0, child: BodyStage(id: id, look: look, lit: lit, x: .44, foot: 76)),
+          Positioned(left: 0, right: 0, top: 0, bottom: two ? 64 : 0, child: BodyStage(id: id, look: look, lit: lit, x: two ? .5 : .46, foot: 76)),
           Positioned(left: 0, right: 0, top: 0, bottom: two ? 64 : 0, child: BodyFade(color: panel, bottomTo: two ? 110 : 128)),
           Positioned(
             left: 20,
@@ -72,8 +72,8 @@ class HeroTile extends StatelessWidget {
                   const SizedBox(height: 2),
                   FitTitle(title, width: ww),
                   const SizedBox(height: 8),
-                  if (text.isNotEmpty) Text(text, maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, height: 1.4, color: txt)),
-                  if (more.isNotEmpty) Text(more, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, height: 1.4, color: dim)),
+                  if (text.isNotEmpty) SizedBox(width: w * .46, child: Text(text, maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, height: 1.4, color: txt))),
+                  if (more.isNotEmpty) SizedBox(width: w * .46, child: Text(more, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, height: 1.4, color: dim))),
                 ]),
               ),
             ),

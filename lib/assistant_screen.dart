@@ -1248,7 +1248,7 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
 
   Color get _pageBg => bg;
 
-  Color get _botBg => Pal.light ? panel : Color(0xFF262A36);
+  Color get _botBg => panel;
 
   Widget _bubble(_Msg m) {
     final w = MediaQuery.of(context).size.width;
@@ -1296,7 +1296,7 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
             Container(
               padding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               constraints: BoxConstraints(maxWidth: w * .88),
-              decoration: BoxDecoration(color: _botBg, borderRadius: BorderRadius.circular(16), border: Border.all(color: line.withOpacity(.7))),
+              decoration: BoxDecoration(color: _botBg, borderRadius: BorderRadius.circular(16)),
               child: Text(m.text, style: TextStyle(color: txt, fontSize: 14.5, height: 1.4)),
             ),
           if (m.undo != null)
@@ -1318,7 +1318,7 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
   Widget _cardShell(Widget child, {bool hot = false}) => Container(
         padding: EdgeInsets.all(14),
         constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .88),
-        decoration: BoxDecoration(color: _botBg, borderRadius: BorderRadius.circular(20), border: Border.all(color: hot ? gold.withOpacity(.6) : line.withOpacity(.6))),
+        decoration: BoxDecoration(color: _botBg, borderRadius: BorderRadius.circular(20), border: hot ? Border.all(color: gold, width: 1.5) : null),
         child: child,
       );
 

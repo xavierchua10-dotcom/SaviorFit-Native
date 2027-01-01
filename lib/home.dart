@@ -160,6 +160,7 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    GymHere.note.addListener(_again);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _widgetStart();
     });
@@ -169,6 +170,7 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     LogHomeCtl.clear(this);
+    GymHere.note.removeListener(_again);
     super.dispose();
   }
 
@@ -186,6 +188,10 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
     final cs = _cands();
     if (cs.isEmpty || cs.first.kind == _Kind.rest || cs.first.kind == _Kind.picker) return;
     _start(cs.first);
+  }
+
+  void _again() {
+    if (mounted) setState(() {});
   }
 
   static DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
@@ -375,8 +381,6 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
         child: Padding(
           padding: EdgeInsets.fromLTRB(20, 14, 20, 16),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: line, borderRadius: BorderRadius.circular(4)))),
-            SizedBox(height: 14),
             Text('Rest smarter', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: goldTxt)),
             SizedBox(height: 4),
             Text('Deload week', style: TextStyle(fontFamily: 'Figtree', fontSize: 24, fontWeight: FontWeight.w600, color: txt)),
@@ -528,7 +532,7 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
     // the big tile takes the room that is left, so everything fits on one screen
     final mq = MediaQuery.of(context);
     final deload = _deloadN();
-    final left = mq.size.height - mq.padding.top - 60 - (68 + mq.padding.bottom) - 6 - 12 - 20 - 54 - (fresh ? 142 : 112) - (deload > 0 ? 70 : 0);
+    final left = mq.size.height - mq.padding.top - 60 - (68 + mq.padding.bottom) - 6 - 12 - 20 - 54 - (fresh ? 142 : 112) - (deload > 0 ? 70 : 0) - (GymHere.note.value ? 58 : 0);
     final heroH = left.clamp(fresh ? 318.0 : 250.0, 480.0).toDouble();
     GymHere.height = heroH;
 

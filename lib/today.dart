@@ -296,7 +296,7 @@ class _TodaySheetState extends State<_TodaySheet> {
               Text('Done', style: TextStyle(color: okTxt, fontWeight: FontWeight.w800, fontSize: 13)),
           ]),
         ),
-        SectionTitle('Daily challenge', top: 22),
+        SizedBox(height: 12),
         ChallengeCard(data: d, uid: widget.uid, onData: (nd) {
           setState(() => d = nd);
           widget.onData(nd);

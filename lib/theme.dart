@@ -35,7 +35,7 @@ BoxDecoration cardDeco([double r = 26]) => BoxDecoration(color: panel, borderRad
 BoxDecoration raisedDeco([double r = 20]) => BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(r));
 
 /// The one gold button on a screen.
-BoxDecoration goldDeco([double r = 27]) => BoxDecoration(color: gold, borderRadius: BorderRadius.circular(r));
+BoxDecoration goldDeco([double r = 27]) => BoxDecoration(color: gold, borderRadius: BorderRadius.circular(r < 24 ? 30 : r));
 
 /// A box you type or look something up in.
 BoxDecoration wellDeco([double r = 18]) => BoxDecoration(color: panel, borderRadius: BorderRadius.circular(r));

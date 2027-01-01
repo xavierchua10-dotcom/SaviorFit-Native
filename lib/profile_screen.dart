@@ -102,7 +102,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return v is bool ? v : def;
   }
 
-  Widget _onOff(String key, {bool def = true}) => Seg(options: ['ON', 'Off'], selected: _on(key, def: def) ? 0 : 1, onChanged: (i) => _save(key, i == 0, data.copyWith(settingsPatch: {key: i == 0})));
+  Widget _onOff(String key, {bool def = true}) => Seg(options: ['On', 'Off'], selected: _on(key, def: def) ? 0 : 1, onChanged: (i) => _save(key, i == 0, data.copyWith(settingsPatch: {key: i == 0})));
 
   Future<void> _pickReminder() async {
     final auto = await showDialog<bool>(
@@ -284,7 +284,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final span = share >= .5
         ? [TextSpan(text: 'Most of your sets are for '), TextSpan(text: names[top], style: TextStyle(fontWeight: FontWeight.w700))]
         : [TextSpan(text: 'A mix of '), TextSpan(text: names[keys[0]], style: TextStyle(fontWeight: FontWeight.w700)), TextSpan(text: ' and '), TextSpan(text: names[keys[1]], style: TextStyle(fontWeight: FontWeight.w700))];
-    final shade = {'s': gold, 'm': gold.withOpacity(.6), 'e': gold.withOpacity(.28)};
+    final shade = {for (int i = 0; i < 3; i++) keys[i]: [gold, gold.withOpacity(.5), panel3][i]};
     Widget leg(String k, String t) => Row(mainAxisSize: MainAxisSize.min, children: [
           Container(width: 8, height: 8, decoration: BoxDecoration(color: shade[k], shape: BoxShape.circle)),
           SizedBox(width: 6),
@@ -449,7 +449,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           key: TourCtl.key('unitsRow'),
           label: 'Units',
           sub: 'Applies to new and existing entries',
-          trailing: Seg(options: ['KG', 'LB'], selected: data.unit == 'lb' ? 1 : 0, onChanged: (i) => _save('unit', i == 1 ? 'lb' : 'kg', data.copyWith(unit: i == 1 ? 'lb' : 'kg'))),
+          trailing: Seg(options: ['kg', 'lb'], selected: data.unit == 'lb' ? 1 : 0, onChanged: (i) => _save('unit', i == 1 ? 'lb' : 'kg', data.copyWith(unit: i == 1 ? 'lb' : 'kg'))),
         ),
         SettingsRow(
           key: TourCtl.key('bwRow'),
@@ -470,12 +470,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
         SettingsRow(
           label: 'Rest timer sound',
           sub: 'Chime when rest ends',
-          trailing: Seg(options: ['ON', 'Off'], selected: data.restSound ? 0 : 1, onChanged: (i) => _save('restTimerSound', i == 0, data.copyWith(restSound: i == 0))),
+          trailing: Seg(options: ['On', 'Off'], selected: data.restSound ? 0 : 1, onChanged: (i) => _save('restTimerSound', i == 0, data.copyWith(restSound: i == 0))),
         ),
         SettingsRow(
           label: 'Rest timer vibrate',
           sub: 'Vibration pulse when rest ends',
-          trailing: Seg(options: ['ON', 'Off'], selected: data.restVibrate ? 0 : 1, onChanged: (i) => _save('restTimerVibrate', i == 0, data.copyWith(restVibrate: i == 0))),
+          trailing: Seg(options: ['On', 'Off'], selected: data.restVibrate ? 0 : 1, onChanged: (i) => _save('restTimerVibrate', i == 0, data.copyWith(restVibrate: i == 0))),
         ),
           ]),
           SectionTitle('Logging', top: 4),
@@ -497,7 +497,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         SettingsRow(
           label: 'Haptic feedback',
           sub: 'Short vibration when you log a set, hit a PR, finish a session',
-          trailing: Seg(options: ['ON', 'Off'], selected: data.haptic ? 0 : 1, onChanged: (i) => _save('hapticFeedback', i == 0, data.copyWith(haptic: i == 0))),
+          trailing: Seg(options: ['On', 'Off'], selected: data.haptic ? 0 : 1, onChanged: (i) => _save('hapticFeedback', i == 0, data.copyWith(haptic: i == 0))),
         ),
         SettingsRow(label: 'Set flash effect', sub: 'Pulses the sets counter when you log a set', trailing: _onOff('setFlashEffect')),
           ]),
@@ -506,9 +506,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
         SettingsRow(
           label: 'Notifications',
           sub: data.isGuest ? 'Create an account to turn this on' : 'A ping when your rest timer ends, even with the app closed',
-          trailing: Seg(options: ['ON', 'Off'], selected: (data.rawDoc['fcmToken'] is String && '${data.rawDoc['fcmToken']}'.isNotEmpty) ? 0 : 1, onChanged: (i) => _togglePush(i == 0)),
+          trailing: Seg(options: ['On', 'Off'], selected: (data.rawDoc['fcmToken'] is String && '${data.rawDoc['fcmToken']}'.isNotEmpty) ? 0 : 1, onChanged: (i) => _togglePush(i == 0)),
         ),
-        SettingsRow(label: 'Workout reminder', sub: 'On days you usually train (every other day until we know them). Skipped if you already worked out.', trailing: Seg(options: ['ON', 'Off'], selected: _on('workoutReminder', def: true) ? 0 : 1, onChanged: (i) async {
+        SettingsRow(label: 'Workout reminder', sub: 'On days you usually train (every other day until we know them). Skipped if you already worked out.', trailing: Seg(options: ['On', 'Off'], selected: _on('workoutReminder', def: true) ? 0 : 1, onChanged: (i) async {
           if (i == 0) await LocalNotif.ask();
           await _save('workoutReminder', i == 0, data.copyWith(settingsPatch: {'workoutReminder': i == 0}));
         })),
