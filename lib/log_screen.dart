@@ -717,7 +717,6 @@ class LogScreenState extends State<LogScreen> {
       final hasEx = s.exercises.isNotEmpty;
       final canFin = hasEx && !busy;
       children.addAll([
-        SizedBox(height: 6),
         Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
           Expanded(
             child: GestureDetector(
@@ -756,7 +755,7 @@ class LogScreenState extends State<LogScreen> {
             ),
           )),
         ]),
-        SizedBox(height: 8),
+        SizedBox(height: 4),
         DefaultTextStyle(
           style: TextStyle(fontFamily: 'Inter', fontSize: 14, color: dim),
           child: Row(children: [
@@ -765,7 +764,7 @@ class LogScreenState extends State<LogScreen> {
             AnimatedScale(scale: _flash ? 1.28 : 1, duration: Duration(milliseconds: 180), curve: Curves.easeOut, child: Text(s.setCount == 1 ? '1 set' : '${s.setCount} sets')),
           ]),
         ),
-        SizedBox(height: hasEx ? 16 : 18),
+        SizedBox(height: hasEx ? 4 : 18),
       ]);
       for (final ex in s.exercises) {
         children.add(ExerciseCard(
@@ -968,7 +967,26 @@ class _ExerciseCardState extends State<ExerciseCard> {
   int _freshN = 0;
   bool _popOn = false;
   Timer? _popTimer;
+  final _logKey = GlobalKey();
+
+  /// The gold button must never hide behind the chat or rest bar: slide the page up just enough when it does.
+  void _showLogButton() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        final c = _logKey.currentContext;
+        if (!mounted || c == null || !widget.open) return;
+        final box = c.findRenderObject();
+        final view = Scrollable.maybeOf(c)?.context.findRenderObject();
+        if (box is! RenderBox || view is! RenderBox || !box.attached || !view.attached) return;
+        final bottom = box.localToGlobal(Offset(0, box.size.height), ancestor: view).dy;
+        if (bottom <= view.size.height - 176 || bottom > view.size.height * 2) return;
+        Scrollable.of(c).position.animateTo(
+              (Scrollable.of(c).position.pixels + bottom - (view.size.height - 176)).clamp(0.0, Scrollable.of(c).position.maxScrollExtent).toDouble(),
+              duration: Duration(milliseconds: 260),
+              curve: Curves.easeOut,
+            );
+      });
+
   void _firePop(int setNo) {
+    _showLogButton();
     setState(() {
       _pop++;
       _freshN = setNo;
@@ -1345,6 +1363,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
   @override
   void initState() {
     super.initState();
+    if (widget.open && widget.ex.sets.isNotEmpty) _showLogButton();
     PlateBus.pick.addListener(_plate);
     HoldStore.rev.addListener(_holdChanged);
     if (_hold) HoldStore.load();
@@ -1505,7 +1524,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
     final lb = widget.lastBest;
     final st = TextStyle(fontSize: 14, height: 1.4, color: dim);
     return [
-      if (ex.target != null) Text('Do ${_hold ? '${ex.target} sets' : '${ex.target} \u00d7 ${widget.range.$1}\u2013${widget.range.$2}'}', style: st),
+      Text([if (ex.muscle.isNotEmpty) ex.muscle, if (ex.target != null) (_hold ? '${ex.target} sets' : '${ex.target} \u00d7 ${widget.range.$1}\u2013${widget.range.$2}')].join(', '), style: st),
       if (lb != null)
         PressFx(child: GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -1606,8 +1625,9 @@ class _ExerciseCardState extends State<ExerciseCard> {
                     )),
                   ),
               ],
-              SizedBox(height: 12),
+              SizedBox(height: 10),
               SizedBox(
+                  key: _logKey,
                   width: double.infinity,
                   height: 62,
                   child: Stack(clipBehavior: Clip.none, children: [
@@ -1764,7 +1784,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
     }
     final cc = widget.cardColor;
     return Container(
-      margin: EdgeInsets.only(bottom: 14),
+      margin: EdgeInsets.only(top: 10, bottom: 14),
       clipBehavior: Clip.antiAlias,
       decoration: cardDeco(26),
       child: Stack(children: [
@@ -1784,14 +1804,14 @@ class _ExerciseCardState extends State<ExerciseCard> {
           ),
         Column(children: [
         Padding(
-          padding: EdgeInsets.fromLTRB(16, 16, 8, 6),
+          padding: EdgeInsets.fromLTRB(14, 14, 8, 4),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (hasPic) ...[
               if (ExPic.isPhoto(ex.name))
                 PressFx(child: GestureDetector(
                   onTap: _zoomPic,
                   child: Stack(children: [
-                    ExPic(name: ex.name, size: 88),
+                    ExPic(name: ex.name, size: 82),
                     Positioned(
                       right: 4,
                       bottom: 4,
@@ -1800,7 +1820,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
                   ]),
                 ))
               else
-                ExPic(name: ex.name, size: 88),
+                ExPic(name: ex.name, size: 82),
               SizedBox(width: 14),
             ],
             Expanded(
@@ -1809,9 +1829,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   PressFx(child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: widget.onToggle, child: Text(ex.name, style: disp(22, h: 1.18)))),
                   SizedBox(height: 4),
-                  Row(children: [
-                    if (ex.muscle.isNotEmpty) Flexible(child: Text(ex.muscle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: dim))),
-                  ]),
+                  if (ex.cardio && ex.muscle.isNotEmpty) Text(ex.muscle, style: TextStyle(fontSize: 14, color: dim)),
                   if (!ex.cardio) ..._facts(ex),
                 ]),
               ),
@@ -1977,7 +1995,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
       child: PressFx(child: InkWell(
         onTap: widget.busy ? null : () => _setMenu(st, isWarm),
         child: Container(
-          padding: EdgeInsets.symmetric(vertical: 9),
+          padding: EdgeInsets.symmetric(vertical: 7),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
               Icon(isWarm ? Icons.local_fire_department_outlined : Icons.check_rounded, size: 21, color: isWarm ? dim : (Pal.light ? Color(0xFF2E7D3A) : ok)),

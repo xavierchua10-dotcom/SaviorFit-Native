@@ -66,6 +66,14 @@ class SaviorFitApp extends StatelessWidget {
               cardColor: panel,
               dialogTheme: DialogThemeData(backgroundColor: panel),
               iconTheme: IconThemeData(color: txt),
+              // small messages float above the tab bar instead of covering it
+              snackBarTheme: SnackBarThemeData(
+                behavior: SnackBarBehavior.floating,
+                backgroundColor: Pal.light ? const Color(0xFF2A2F38) : const Color(0xFFE9E6DF),
+                contentTextStyle: TextStyle(fontFamily: 'Inter', fontSize: 15, fontWeight: FontWeight.w500, color: Pal.light ? const Color(0xFFF5F1E7) : const Color(0xFF1C1E23)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                insetPadding: const EdgeInsets.fromLTRB(20, 0, 20, 92),
+              ),
               colorScheme: Pal.light ? const ColorScheme.light(primary: gold) : const ColorScheme.dark(primary: gold),
             ),
             home: StreamBuilder<User?>(
