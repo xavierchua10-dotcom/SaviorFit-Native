@@ -1388,7 +1388,7 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
     return _cardShell(
       hot: ready,
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _cardHead(ready ? 'YOUR PLAN \u00b7 ABOUT ${p.est} MIN' : 'Plan started', ready),
+        _cardHead(ready ? 'Your plan, about ${p.est} min' : 'Plan started', ready),
         SizedBox(height: 6),
         Text(p.title, style: TextStyle(fontFamily: 'Figtree', fontSize: 20, fontWeight: FontWeight.w700, color: txt)),
         SizedBox(height: 6),

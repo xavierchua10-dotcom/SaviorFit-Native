@@ -130,11 +130,12 @@ jobs:
           MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
         run: |
           set +e
-          flutter build apk --release --build-number=${{ github.run_number }} --dart-define=MAPS_API_KEY="$MAPS_API_KEY" --dart-define=ANDROID_PKG=com.saviorfitlogger.saviorfit_native --dart-define=ANDROID_CERT=2E0743C942B24F9BE06353B53CA22C74D39B90C8 2>&1 | tee build.log
+          flutter build apk --release --target-platform android-arm64 --build-number=${{ github.run_number }} --dart-define=MAPS_API_KEY="$MAPS_API_KEY" --dart-define=ANDROID_PKG=com.saviorfitlogger.saviorfit_native --dart-define=ANDROID_CERT=2E0743C942B24F9BE06353B53CA22C74D39B90C8 2>&1 | tee build.log
           rc=${PIPESTATUS[0]}
           if [ $rc -ne 0 ]; then
             grep -E "Error|error:|FAILURE|What went wrong|Could not|lib/.*:[0-9]+" build.log | head -40 | while IFS= read -r l; do echo "::error::${l:0:400}"; done
           fi
+          [ $rc -eq 0 ] && cp build/app/outputs/flutter-apk/app-release.apk SaviorFit-Test-${{ github.run_number }}.apk
           exit $rc
       - uses: actions/upload-artifact@v4
         continue-on-error: true
@@ -145,4 +146,4 @@ jobs:
         with:
           tag_name: test-${{ github.run_number }}
           name: Test build ${{ github.run_number }}
-          files: build/app/outputs/flutter-apk/app-release.apk
+          files: SaviorFit-Test-${{ github.run_number }}.apk
