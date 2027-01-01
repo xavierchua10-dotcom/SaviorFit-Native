@@ -465,7 +465,7 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin, Wi
             if (!newHere) StreakPill(weeks: profileStats(cur).streak, onTap: () => go(3), compact: timer.running || timer.justDone),
             RestClock(
               timer: timer,
-              idle: HeaderBtn(key: TourCtl.key('restBtn'), svg: svgClock, onTap: () => showRestPicker(context, cur.restSeconds, timer)),
+              idle: SizedBox(width: 10), // start it from the workout tools, or by saving a set
             ),
           ]),
         ),
