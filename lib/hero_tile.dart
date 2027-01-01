@@ -52,9 +52,9 @@ class HeroTile extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       decoration: heroDeco(),
       child: LayoutBuilder(builder: (context, box) {
-        final w = box.maxWidth, ww = w * (two ? .5 : .54);
+        final w = box.maxWidth, ww = w * (two ? .56 : .54);
         return Stack(children: [
-          Positioned(left: 0, right: 0, top: 0, bottom: two ? 64 : 0, child: BodyStage(id: id, look: look, lit: lit, x: two ? .5 : .46, foot: 76)),
+          Positioned(left: 0, right: 0, top: 0, bottom: two ? 64 : 0, child: BodyStage(id: id, look: look, lit: lit, x: two ? .54 : .46, foot: 76)),
           Positioned(left: 0, right: 0, top: 0, bottom: two ? 64 : 0, child: BodyFade(color: panel, bottomTo: two ? 110 : 128)),
           Positioned(
             left: 20,
@@ -67,10 +67,10 @@ class HeroTile extends StatelessWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
                     if (icon != null) ...[Icon(icon, size: 17, color: goldTxt), const SizedBox(width: 5)],
-                    Expanded(child: Text(tag, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, color: dim))),
+                    SizedBox(width: w * .46 - (icon == null ? 0 : 22), child: Text(tag, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, color: dim))),
                   ]),
                   const SizedBox(height: 2),
-                  FitTitle(title, width: ww),
+                  two ? FitTitle(title, width: ww, max: 30, lines: 2) : FitTitle(title, width: ww),
                   const SizedBox(height: 8),
                   if (text.isNotEmpty) SizedBox(width: w * .46, child: Text(text, maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, height: 1.4, color: txt))),
                   if (more.isNotEmpty) SizedBox(width: w * .46, child: Text(more, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, height: 1.4, color: dim))),
@@ -87,9 +87,10 @@ class HeroTile extends StatelessWidget {
 
 /// The workout name as big as it fits. Never breaks a word.
 class FitTitle extends StatelessWidget {
-  const FitTitle(this.text, {super.key, required this.width, this.max = 36});
+  const FitTitle(this.text, {super.key, required this.width, this.max = 36, this.lines = 3});
   final String text;
   final double width, max;
+  final int lines; // most lines it may take
   @override
   Widget build(BuildContext context) {
     final scaler = MediaQuery.textScalerOf(context);
@@ -108,7 +109,7 @@ class FitTitle extends StatelessWidget {
       final t = TextPainter(text: TextSpan(text: text, style: st(size)), textDirection: TextDirection.ltr, textScaler: scaler)..layout(maxWidth: width);
       final n = t.computeLineMetrics().length;
       t.dispose();
-      if (n <= (size > 31 ? 2 : 3)) break;
+      if (n <= (size > 31 ? 2 : lines)) break;
     }
     return Text(text, maxLines: 3, overflow: TextOverflow.ellipsis, style: st(size));
   }

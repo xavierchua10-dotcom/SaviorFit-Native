@@ -122,7 +122,8 @@ class _BodyStageState extends State<BodyStage> with SingleTickerProviderStateMix
     if (old.id != widget.id) {
       _begin();
     } else {
-      _cam.want(widget.look.on, widget.lit);
+      final r = widget.reel;
+      _cam.want(r == null ? widget.look.on : r[math.max(0, _step)].on, widget.lit);
       _wake();
     }
   }

@@ -1660,10 +1660,10 @@ class _GymHereState extends State<GymHere> with WidgetsBindingObserver {
               id: 'gym${next.id}',
               height: GymHere.height,
               icon: Icons.place_outlined,
-              tag: '$name, $n$th visit',
+              tag: name,
               title: calm(next.title),
               text: muscleWords([for (final e in next.exercises) e.muscle]),
-              more: 'Last done here ${_ago(next.when!)}',
+              more: '$n$th visit, last done here ${_ago(next.when!)}',
               look: lookOf([for (final e in next.exercises) if (!e.cardio) (e.muscle, e.sets.length)]),
               buttons: Row(children: [
                 Expanded(child: TileBtn('Start', onTap: widget.busy ? null : () => widget.onRepeat(next))),
