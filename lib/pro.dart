@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
@@ -8,6 +9,7 @@ import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'models.dart';
+import 'pro_show.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -103,7 +105,7 @@ class PricingScreen extends StatefulWidget {
 class _PricingState extends State<PricingScreen> {
   late UserData data = widget.data;
   String plan = 'annual';
-  bool busy = false, confirmTrial = false, billing = false;
+  bool busy = false, confirmTrial = false, billing = false, asked = false; // asked = Google Play has answered
   String? msg;
   final Map<String, ProductDetails> products = {};
   StreamSubscription<List<PurchaseDetails>>? sub;
@@ -113,6 +115,10 @@ class _PricingState extends State<PricingScreen> {
     super.initState();
     PlayBilling.screenOpen = true;
     _initBilling();
+    // Google Play slow to answer: show the standard prices until it does
+    Future<void>.delayed(const Duration(seconds: 6), () {
+      if (mounted && !asked) setState(() => asked = true);
+    });
   }
 
   @override
@@ -127,7 +133,7 @@ class _PricingState extends State<PricingScreen> {
       final iap = InAppPurchase.instance;
       billing = await iap.isAvailable();
       if (!billing) {
-        if (mounted) setState(() {});
+        if (mounted) setState(() => asked = true);
         return;
       }
       sub = iap.purchaseStream.listen(_onPurchases, onError: (_) {});
@@ -139,7 +145,7 @@ class _PricingState extends State<PricingScreen> {
     } catch (_) {
       billing = false;
     }
-    if (mounted) setState(() {});
+    if (mounted) setState(() => asked = true);
   }
 
   Future<void> _onPurchases(List<PurchaseDetails> list) async {
@@ -252,166 +258,170 @@ class _PricingState extends State<PricingScreen> {
     _snack('This plan was not bought through Google Play, so it cannot be changed here.');
   }
 
-  String _price(String sku, double fallback, String per) {
+  String _price(String sku, double fallback) {
     final p = products[sku];
-    return p != null ? p.price : '\$${fallback.toStringAsFixed(2)}';
+    return p != null ? p.price : (asked ? '\$${fallback.toStringAsFixed(2)}' : '…');
   }
 
-  Widget _feat(String t, String s) => Padding(
-        padding: EdgeInsets.only(bottom: 12),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(Icons.check_circle, color: gold, size: 20),
-          SizedBox(width: 12),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(t, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: txt)),
-            Text(s, style: TextStyle(fontSize: 13, color: dim, height: 1.35)),
-          ])),
-        ]),
-      );
+  String get _payLine => plan == 'annual' ? '${_price(skuAnnual, priceAnnual)}/yr' : '${_price(skuMonthly, priceMonthly)}/mo';
 
-  Widget _planCard(String key, String name, String price, String sub, {String? tag}) {
+  /// How much cheaper a year is, from the prices Google Play shows this person. 0 = do not say it.
+  int get _yearOff {
+    final y = products[skuAnnual], m = products[skuMonthly];
+    final double a, b;
+    if (y != null && m != null) {
+      if (y.currencyCode != m.currencyCode) return 0;
+      a = y.rawPrice;
+      b = m.rawPrice;
+    } else if (asked && products.isEmpty) {
+      a = priceAnnual;
+      b = priceMonthly;
+    } else {
+      return 0;
+    }
+    return b <= 0 || a <= 0 ? 0 : math.max(0, ((1 - a / (b * 12)) * 100).round());
+  }
+
+  Widget _planBtn(String key, String name, String price) {
     final on = plan == key;
     return Expanded(
-      child: PressFx(child: GestureDetector(
-        onTap: () => setState(() => plan = key),
-        child: Container(
-          padding: EdgeInsets.fromLTRB(12, 14, 12, 14),
-          decoration: BoxDecoration(color: on ? gold.withOpacity(.12) : panel2, borderRadius: BorderRadius.circular(16), border: Border.all(color: on ? gold : line, width: on ? 2 : 1)),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (tag != null) Container(margin: EdgeInsets.only(bottom: 6), padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2), decoration: goldDeco(99), child: Text(tag, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: ink))) else SizedBox(height: 24),
-            Text(name, style: TextStyle(fontSize: 13, color: dim, fontWeight: FontWeight.w600)),
-            SizedBox(height: 2),
-            Text(price, style: TextStyle(fontFamily: 'Figtree', fontSize: 24, fontWeight: FontWeight.w700, color: txt)),
-            SizedBox(height: 2),
-            Text(sub, style: TextStyle(fontSize: 12.5, color: dim)),
-          ]),
-        ),
-      )),
+      child: Semantics(
+        button: true,
+        selected: on,
+        child: PressFx(child: GestureDetector(
+          onTap: () => setState(() => plan = key),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(13, 9, 13, 9),
+            decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: on ? gold : panel, width: 2)),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(name, style: TextStyle(fontSize: 13.5, height: 1.3, color: key == 'annual' ? goldTxt : dim)),
+                Text(price, style: TextStyle(fontSize: 19, height: 1.25, fontWeight: FontWeight.w700, color: txt)),
+              ]),
+            ),
+          ),
+        )),
+      ),
     );
   }
 
-  Widget _cta(String t, VoidCallback? f, {String? small}) => PressFx(child: GestureDetector(
-        onTap: busy ? null : f,
-        child: Container(
-          width: double.infinity,
-          padding: EdgeInsets.symmetric(vertical: 16),
-          decoration: BoxDecoration(color: busy ? panel3 : gold, borderRadius: BorderRadius.circular(18)),
-          child: Column(children: [
-            Text(t, style: TextStyle(fontFamily: 'Figtree', fontSize: 16, fontWeight: FontWeight.w700, color: ink)),
-            if (small != null) Padding(padding: EdgeInsets.only(top: 2), child: Text(small, style: TextStyle(fontSize: 12.5, color: ink.withOpacity(.75)))),
-          ]),
-        ),
-      ));
+  Widget _plans() {
+    final off = _yearOff;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 9),
+      child: Row(children: [
+        _planBtn('annual', off > 0 ? 'Yearly, $off% off' : 'Yearly', _price(skuAnnual, priceAnnual)),
+        const SizedBox(width: 8),
+        _planBtn('monthly', 'Monthly', _price(skuMonthly, priceMonthly)),
+      ]),
+    );
+  }
+
+  Widget _list() {
+    const all = ['Coach plan', 'Next-time tips', 'Ask your coach', 'Photo notes', 'Full charts', 'Weekly review', 'Workout recap', '7-day Brief', 'Pro PDF'];
+    Widget cell(int i) => Expanded(
+          child: i >= all.length
+              ? const SizedBox.shrink()
+              : Row(children: [
+                  Icon(Icons.check_rounded, size: 17, color: okTxt),
+                  const SizedBox(width: 7),
+                  Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(all[i], style: TextStyle(fontSize: 14.5, color: txt)))),
+                ]),
+        );
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 15, 16, 12),
+      decoration: cardDeco(),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('All of this in Pro', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: txt)),
+        const SizedBox(height: 7),
+        for (int i = 0; i < all.length; i += 2) SizedBox(height: 33, child: Row(children: [cell(i), const SizedBox(width: 8), cell(i + 1)])),
+      ]),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     // re-read the doc after reloads
     final d = data;
-    Widget body;
+    final member = d.isPro, trial = d.trialAvailable, canPay = !d.isGuest && !d.isDev && !d.paidActive;
+    Widget note(String t) => Padding(padding: const EdgeInsets.only(top: 10), child: Text(t, textAlign: TextAlign.center, style: TextStyle(fontSize: 14, height: 1.4, color: dim)));
+    List<Widget> foot = const [];
     if (d.isGuest) {
-      body = Column(children: [
-        SizedBox(height: 30),
-        Icon(Icons.lock_outline, size: 54, color: gold),
-        SizedBox(height: 14),
-        Text('Sign up to go Pro', style: TextStyle(fontFamily: 'Figtree', fontSize: 24, fontWeight: FontWeight.w700, color: txt)),
-        SizedBox(height: 8),
-        Text('Guest data does not hold a subscription. Make a free account first. Your guest data moves with you.', textAlign: TextAlign.center, style: TextStyle(color: dim, height: 1.4)),
-        SizedBox(height: 24),
-        _cta('Sign up / log in', () {
-          Navigator.pop(context, 'signup');
-        }),
-      ]);
-    } else if (d.isDev) {
-      body = Column(children: [
-        SizedBox(height: 30),
-        Icon(Icons.verified, size: 54, color: gold),
-        SizedBox(height: 14),
-        Text('You are on the house', style: TextStyle(fontFamily: 'Figtree', fontSize: 24, fontWeight: FontWeight.w700, color: txt)),
-        SizedBox(height: 8),
-        Text('Developer account. Permanent Pro, no payment needed.', textAlign: TextAlign.center, style: TextStyle(color: dim)),
-      ]);
-    } else if (d.isPro) {
-      body = Column(children: [
-        Container(
-          width: double.infinity,
-          padding: EdgeInsets.all(18),
-          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(20)),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Pro member', style: TextStyle(fontFamily: 'Figtree', fontSize: 12.5, color: goldTxt, fontWeight: FontWeight.w700)),
-            SizedBox(height: 8),
-            Text(d.email, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: txt)),
-            SizedBox(height: 4),
-            Text(d.planLabel, style: TextStyle(color: dim)),
+      foot = [
+        Padding(padding: const EdgeInsets.only(bottom: 10), child: Text('Make a free account first. Your workouts move with you.', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: dim))),
+        TileBtn('Sign up / log in', onTap: () => Navigator.pop(context, 'signup')),
+      ];
+    } else if (d.paidActive && !d.isDev) {
+      foot = [TileBtn('Manage subscription', onTap: _manage)];
+    } else if (member && !d.isDev) {
+      // on the free trial: can already subscribe
+      if (billing) foot = [_plans(), TileBtn('Subscribe for $_payLine', onTap: busy ? null : _buy)];
+    } else if (trial && confirmTrial) {
+      foot = [
+        Text('Start your free trial?', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: txt)),
+        const SizedBox(height: 3),
+        Text('30 days of full Pro starts now. Once per account.', style: TextStyle(color: dim, fontSize: 14)),
+        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(child: TileBtn('Cancel', card: true, padding: 12, onTap: busy ? null : () => setState(() => confirmTrial = false))),
+          const SizedBox(width: 10),
+          Expanded(child: TileBtn(busy ? 'Starting…' : 'Yes, start', padding: 12, onTap: busy ? null : _startTrial)),
+        ]),
+      ];
+    } else if (trial) {
+      foot = [
+        _plans(),
+        TileBtn('Start 30-day free trial', onTap: busy ? null : () => setState(() => confirmTrial = true)),
+        SizedBox(
+          height: 40,
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Text(billing ? 'No card needed, or ' : 'No card needed', style: TextStyle(fontSize: 14, color: dim)),
+            if (billing)
+              Semantics(
+                button: true,
+                child: PressFx(child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: busy ? null : _buy,
+                  child: SizedBox(height: 40, child: Center(child: Text('subscribe now', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: goldTxt)))),
+                )),
+              ),
           ]),
         ),
-        SizedBox(height: 18),
-        if (d.paidActive) _cta('Manage subscription', _manage),
-        if (!d.paidActive && billing) ...[
-          SizedBox(height: 4),
-          Row(children: [
-            _planCard('monthly', 'Monthly', _price(skuMonthly, priceMonthly, '/mo'), 'Cancel anytime'),
-            SizedBox(width: 10),
-            _planCard('annual', 'Annual', _price(skuAnnual, priceAnnual, '/yr'), '5 months free', tag: 'SAVE ~42%'),
-          ]),
-          SizedBox(height: 12),
-          _cta('Subscribe now', _buy),
-        ],
-      ]);
-    } else {
-      final trial = d.trialAvailable;
-      body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Center(child: Text('Lift smarter\nwith Pro', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Figtree', fontSize: 30, fontWeight: FontWeight.w700, height: 1.1, color: txt))),
-        SizedBox(height: 4),
-        Center(child: Text('Everything in Basic, plus:', style: TextStyle(color: dim))),
-        SizedBox(height: 18),
-        _feat('Coach plan', 'A full workout built from your own numbers, then guided set by set'),
-        _feat('Tips & Target', 'A clear goal for your next session, set 1 prefilled with your last best'),
-        _feat('Full Progress', 'All-time charts, weekly and monthly views, weight trend'),
-        _feat('AI Log Assistant', 'Ask your gym coach, up to 60 messages a day'),
-        _feat('7-day Brief', 'Keep your activity feed for 7 days, not 24 hours'),
-        _feat('Pro PDF receipts', 'Modern layout with overload tips'),
-        SizedBox(height: 8),
-        Row(children: [
-          _planCard('monthly', 'Monthly', _price(skuMonthly, priceMonthly, '/mo'), 'Cancel anytime'),
-          SizedBox(width: 10),
-          _planCard('annual', 'Annual', _price(skuAnnual, priceAnnual, '/yr'), '5 months free', tag: 'SAVE ~42%'),
-        ]),
-        SizedBox(height: 14),
-        if (trial && confirmTrial) ...[
-          Container(
-            padding: EdgeInsets.all(14),
-            decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(16)),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Start your free trial?', style: TextStyle(fontWeight: FontWeight.w800, color: txt)),
-              SizedBox(height: 4),
-              Text('30 days of full Pro starts now. Once per account.', style: TextStyle(color: dim, fontSize: 13)),
-              SizedBox(height: 12),
-              Row(children: [
-                Expanded(child: PressFx(child: OutlinedButton(onPressed: busy ? null : () => setState(() => confirmTrial = false), child: Text('Cancel')))),
-                SizedBox(width: 10),
-                Expanded(child: PressFx(child: FilledButton(onPressed: busy ? null : _startTrial, style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: ink), child: Text(busy ? 'Starting…' : 'Yes, start')))),
-              ]),
-            ]),
-          ),
-        ] else if (trial) ...[
-          _cta('Start 30-day free trial', () => setState(() => confirmTrial = true), small: 'No card needed'),
-          SizedBox(height: 10),
-          if (billing) _ghost('Or subscribe — ${plan == 'annual' ? _price(skuAnnual, priceAnnual, '/yr') + '/yr' : _price(skuMonthly, priceMonthly, '/mo') + '/mo'}', _buy),
-        ] else
-          _cta('Subscribe for ${plan == 'annual' ? _price(skuAnnual, priceAnnual, '/yr') + '/yr' : _price(skuMonthly, priceMonthly, '/mo') + '/mo'}', _buy),
-        if (!billing) Padding(padding: EdgeInsets.only(top: 10), child: Text('Subscriptions use Google Play Billing. Not available on this phone or build yet.', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: dim))),
-        if (msg != null) Padding(padding: EdgeInsets.only(top: 8), child: Text(msg!, textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: dim))),
-        SizedBox(height: 6),
-        if (billing) Center(child: PressFx(child: TextButton(onPressed: _restore, child: Text('Restore purchases', style: TextStyle(color: dim))))),
-        Text('Secure checkout via Google Play. Manage or cancel anytime.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: faint)),
-      ]);
+      ];
+    } else if (!d.isDev) {
+      foot = [_plans(), TileBtn('Subscribe for $_payLine', onTap: busy ? null : _buy)];
     }
     return Scaffold(
       backgroundColor: bg,
-      appBar: AppBar(backgroundColor: bg, elevation: 0, leading: PressFx(child: IconButton(icon: Icon(Icons.close, color: txt), onPressed: () => Navigator.pop(context))), title: Text('SaviorFit Pro')),
-      body: ListView(padding: EdgeInsets.fromLTRB(18, 4, 18, 40), children: [body]),
+      appBar: AppBar(backgroundColor: bg, elevation: 0, iconTheme: IconThemeData(color: txt), title: Text('SaviorFit Pro')),
+      body: ListView(padding: const EdgeInsets.fromLTRB(16, 2, 16, 18), children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 2, 4, 12),
+          child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(member ? 'You have Pro' : 'Lift smarter with Pro', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w700, height: 1.15, letterSpacing: -.3, color: txt))),
+        ),
+        if (member) Padding(padding: const EdgeInsets.fromLTRB(4, 0, 4, 14), child: Text(d.planLabel, style: TextStyle(fontSize: 15, color: dim))),
+        ProShow(unit: d.unit),
+        const SizedBox(height: 10),
+        _list(),
+        const SizedBox(height: 4),
+        if (canPay) ...[
+          note('Logging stays free and unlimited.\nPay and cancel in Google Play.'),
+          if (asked && !billing) note('Google Play payment is not available on this phone or build yet.'),
+          if (msg != null) note(msg!),
+          if (billing) Center(child: PressFx(child: TextButton(onPressed: _restore, child: Text('Restore purchases', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: dim))))),
+        ],
+      ]),
+      bottomNavigationBar: foot.isEmpty
+          ? null
+          : Material(
+              color: bg,
+              child: SafeArea(
+                top: false,
+                child: Padding(padding: EdgeInsets.fromLTRB(16, 10, 16, trial && !confirmTrial && !member ? 2 : 14), child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: foot)),
+              ),
+            ),
     );
   }
-
-  Widget _ghost(String t, VoidCallback f) => PressFx(child: GestureDetector(onTap: busy ? null : f, child: Container(width: double.infinity, padding: EdgeInsets.symmetric(vertical: 12), alignment: Alignment.center, child: Text(t, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: dim)))));
 }
