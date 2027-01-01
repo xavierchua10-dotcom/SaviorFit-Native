@@ -1,0 +1,18 @@
+00:00 +0: loading /home/runner/work/SaviorFit-Native/SaviorFit-Native/test/shots_test.dart
+00:00 +0: coach
+saved coach-plan 1080x2090
+saved coach-plan-2 1080x2090
+saved coach-1 1080x2090
+coach step 2: [LET’S GO]
+saved coach-2 1080x2090
+coach step 3: [START]
+saved coach-3 1080x2090
+coach step 4: [DONE SET]
+saved coach-4 1080x2090
+coach step 5: [NEXT]
+saved coach-5 1080x2090
+coach step 6: [NEXT]
+saved coach-6 1080x2090
+coach step 7: [NEXT]
+saved coach-7 1080x2090
+00:15 +1: All tests passed!
