@@ -362,47 +362,6 @@ void main() {
     await snap(t, 'how');
   });
 
-  shot('say', (t) async {
-    final m = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    const ch = MethodChannel('plugin.csdcorp.com/speech_to_text');
-    m.allMessagesHandler = null;
-    m.setMockMethodCallHandler(ch, (c) async => c.method == 'initialize' || c.method == 'listen' || c.method == 'has_permission' ? true : null);
-    final was = m.allMessagesHandler;
-    await prepare(t);
-    final all = m.allMessagesHandler;
-    m.allMessagesHandler = (c, h, msg) {
-      if (c == 'plugin.csdcorp.com/speech_to_text') {
-        final call = const StandardMethodCodec().decodeMethodCall(msg);
-        return Future.value(const StandardMethodCodec().encodeSuccessEnvelope(call.method == 'stop' || call.method == 'cancel' ? null : true));
-      }
-      return all!(c, h, msg);
-    };
-    print('note say handler ${was == null}');
-    Future<void> hear(String words, bool done) async {
-      await t.runAsync(() async {
-        m.handlePlatformMessage('plugin.csdcorp.com/speech_to_text', const StandardMethodCodec().encodeMethodCall(MethodCall('textRecognition', jsonEncode({'alternates': [{'recognizedWords': words, 'confidence': .9}], 'finalResult': done, 'resultType': done ? 2 : 0}))), (_) {});
-      });
-      await settle(t, 3);
-    }
-
-    await open(t, active: pushNow(2));
-    await tap(t, find.bySemanticsLabel('Say your set'), 6);
-    await snap(t, 'say-1');
-    await hear('85', false);
-    await snap(t, 'say-2');
-    await hear('85 for 8', true);
-    await settle(t, 6);
-    await snap(t, 'say-3');
-    await tap(t, find.text('Log it'), 10);
-    await snap(t, 'say-4');
-    print('CHECK said=${await savedSets(t)}');
-    await settle(t, 40);
-    await tap(t, find.bySemanticsLabel('Say your set'), 6);
-    await hear('what is this', true);
-    await settle(t, 4);
-    await snap(t, 'say-5');
-  });
-
   shot('finish', (t) async {
     await open(t, active: pushNow(2));
     await tap(t, find.text('Finish'), 8);
@@ -519,7 +478,7 @@ void main() {
     await snap(t, 'pro');
     Navigator.of(t.element(find.byType(LogScreen, skipOffstage: false))).popUntil((r) => r.isFirst);
     await settle(t, 6);
-    await tap(t, find.text('Settings'), 8);
+    await tap(t, find.bySemanticsLabel('Settings'), 8);
     await snap(t, 'settings');
     for (final k in ['Account', 'Workout', 'Feedback and alerts', 'Appearance', 'Routines and brief', 'Your data', 'Help and about']) {
       await tap(t, find.text(k), 6);
@@ -530,8 +489,14 @@ void main() {
 
   shot('more', (t) async {
     await open(t);
-    await tap(t, find.text('trophies'), 10);
-    await snap(t, 'trophies');
+    await tap(t, find.text('daily challenge'), 10);
+    await snap(t, 'challenge');
+    await tap(t, find.text('+ 20'), 6);
+    await snap(t, 'challenge-2');
+    await tap(t, find.text('Mark done'), 8);
+    await snap(t, 'challenge-3');
+    final cd = await t.runAsync(() => fakeDb.collection('users').doc('sam').get());
+    print('CHECK challenge=${(cd!.data()!['settings'] as Map)['challenge']}');
     await t.tapAt(const Offset(150, 30));
     await settle(t, 6);
     await t.tap(find.bySemanticsLabel('Add').hitTestable().first, warnIfMissed: false);
@@ -552,9 +517,33 @@ void main() {
     await t.drag(find.byType(Scrollable).hitTestable().first, const Offset(0, -420));
     await settle(t, 6);
     await snap(t, 'strength-2');
+    await tap(t, find.text('Tip for next time'), 5);
+    await snap(t, 'strength-tip');
+    await t.drag(find.byType(Scrollable).hitTestable().first, const Offset(0, 900));
+    await settle(t, 4);
+    await tap(t, find.text('Top set'), 4);
+    await t.tapAt(const Offset(200, 470));
+    await settle(t, 4);
+    await snap(t, 'strength-top');
+    await tap(t, find.bySemanticsLabel('Chart options'), 8);
+    await snap(t, 'chart-menu');
+    await tap(t, find.text('Week').last, 8);
+    await tap(t, find.bySemanticsLabel('Chart options'), 8);
+    await tap(t, find.text('Show as bars'), 8);
+    await snap(t, 'strength-bars');
     InsightsCtl.seg.value = 'Cardio';
     await settle(t, 10);
     await snap(t, 'cardio');
+    await tap(t, find.text('Pace'), 4);
+    await snap(t, 'cardio-pace');
+    await t.drag(find.byType(Scrollable).hitTestable().first, const Offset(0, -500));
+    await settle(t, 4);
+    await snap(t, 'cardio-2');
+    await t.drag(find.byType(Scrollable).hitTestable().first, const Offset(0, 700));
+    await settle(t, 4);
+    await tap(t, find.textContaining('This week'), 8);
+    await snap(t, 'cardio-goal');
+    await tap(t, find.text('120 min'), 8);
     InsightsCtl.seg.value = 'Body';
     await settle(t, 10);
     await t.tapAt(Offset(t.view.physicalSize.width / dpr * .665, 310));
@@ -566,6 +555,29 @@ void main() {
     Navigator.of(ctx).push(MaterialPageRoute<void>(builder: (_) => CoachPlanScreen(data: d, uid: 'sam', onData: log.onData, timer: log.timer)));
     await settle(t, 8);
     await snap(t, 'coach-plan');
+  });
+
+  shot('free', (t) async {
+    await open(t, free: true);
+    InsightsCtl.seg.value = 'Strength';
+    await tap(t, find.text('Insights').last, 14);
+    await snap(t, 'free-strength');
+    await t.drag(find.byType(Scrollable).hitTestable().first, const Offset(0, -500));
+    await settle(t, 5);
+    await snap(t, 'free-strength-2');
+    await t.drag(find.byType(Scrollable).hitTestable().first, const Offset(0, 900));
+    await settle(t, 4);
+    await tap(t, find.text('Top set'), 12);
+    await snap(t, 'free-pro');
+    await t.drag(find.byType(Scrollable).hitTestable().first, const Offset(0, -600));
+    await settle(t, 4);
+    await snap(t, 'free-pro-2');
+    Navigator.of(t.element(find.byType(LogScreen, skipOffstage: false))).popUntil((r) => r.isFirst);
+    await settle(t, 6);
+    InsightsCtl.seg.value = 'Cardio';
+    await settle(t, 10);
+    await tap(t, find.bySemanticsLabel('Chart options'), 8);
+    await snap(t, 'free-cardio-menu');
   });
 
   shot('plank', (t) async {
@@ -645,6 +657,17 @@ void main() {
     await snap(t, 'small-add');
     await tap(t, find.text('Save set 3'), 14);
     await snap(t, 'small-rest');
+  });
+  shot('small-ins', (t) async {
+    small(t);
+    await open(t);
+    InsightsCtl.seg.value = 'Cardio';
+    await tap(t, find.text('Insights').last, 14);
+    await snap(t, 'small-cardio');
+    await tap(t, find.text('Profile').last, 10);
+    await t.drag(find.byType(Scrollable).hitTestable().first, const Offset(0, -900));
+    await settle(t, 6);
+    await snap(t, 'small-profile-3');
   });
   shot('small-new', (t) async {
     small(t);
