@@ -885,8 +885,8 @@ Widget _wideButton(String label, VoidCallback onTap, {bool filled = false}) {
       child: Container(
         height: 52,
         alignment: Alignment.center,
-        decoration: BoxDecoration(color: filled ? gold : null, borderRadius: BorderRadius.circular(14), border: Border.all(color: gold.withOpacity(.6))),
-        child: Text(label, style: TextStyle(fontFamily: 'Oswald', fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: 1.5, color: filled ? Colors.black : gold)),
+        decoration: filled ? goldDeco(18) : raisedDeco(18),
+        child: Text(label[0] + label.substring(1).toLowerCase(), style: disp(20, color: filled ? inkOnGold : txt, w: filled ? FontWeight.w700 : FontWeight.w600)),
       ),
     ),
   );
