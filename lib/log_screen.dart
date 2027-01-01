@@ -758,7 +758,7 @@ class LogScreenState extends State<LogScreen> {
           ] else
             TileBtn('Cancel', card: true, height: 46, padding: 18, onTap: () => setState(() => _building = false)),
         ]),
-        SizedBox(height: hasEx ? 2 : 14),
+        SizedBox(height: hasEx ? 10 : 14),
       ]);
       for (final ex in s.exercises) {
         children.add(ExerciseCard(
