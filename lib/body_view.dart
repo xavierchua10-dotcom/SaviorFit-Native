@@ -38,6 +38,9 @@ class _View {
   String? sel;
   double w = 1, h = 1;
   double bot = _bot; // room kept free under the figure
+  // the figure stands right of the words; zoomed in it moves to the middle
+  double get ox => w * .175 * (1 - ((zoom - 1) / .35).clamp(0.0, 1.0));
+  double get edge => zoom > 1.02 ? _gutter : 2;
   final dots = <_Dot>[for (final k in mgOrder) _Dot(k)];
   // filled by the painter, used to find the muscle under a tap
   Float32List sx = Float32List(0), sy = Float32List(0);
@@ -46,7 +49,7 @@ class _View {
   BodyMesh? mesh;
 }
 
-const _top = 48.0, _bot = 44.0, _gutter = 42.0;
+const _top = 12.0, _bot = 30.0, _gutter = 42.0;
 
 class BodyView extends StatefulWidget {
   BodyView({super.key, required this.data, this.footer, this.expand = false, this.onDotTap});
@@ -231,13 +234,11 @@ class _BodyViewState extends State<BodyView> with SingleTickerProviderStateMixin
     final height = math.min(MediaQuery.of(context).size.height * .62, 560.0);
     final hasFooter = widget.footer != null;
     // the colour key and cardio strip must not cover the feet
-    _v.bot = hasFooter ? 122 : _bot;
+    _v.bot = hasFooter ? 92 : _bot;
     return Container(
       height: widget.expand ? null : height,
       constraints: widget.expand ? BoxConstraints(minHeight: 380) : null,
-      decoration: BoxDecoration(color: sceneBg, borderRadius: BorderRadius.circular(22), border: Border.all(color: line)),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(21),
+      child: ClipRect(
         child: _failed
             ? Center(child: Text('Model failed to load', style: TextStyle(color: dim)))
             : _mesh == null
@@ -280,10 +281,23 @@ class _BodyViewState extends State<BodyView> with SingleTickerProviderStateMixin
                         child: CustomPaint(size: Size.infinite, painter: _BodyPainter(_v, _mesh!, stats, _repaint)),
                       ),
                     ),
-                    Positioned(left: 10, right: 10, top: 10, child: Align(alignment: Alignment.centerLeft, child: _Banner(stats: stats, onTap: () => _bannerSheet(stats)))),
+                    Positioned(
+                      left: 0,
+                      top: 6,
+                      bottom: hasFooter ? 92 : 10,
+                      width: math.max(130.0, MediaQuery.of(context).size.width * .36),
+                      child: ValueListenableBuilder<int>(
+                        valueListenable: _repaint,
+                        child: LayoutBuilder(builder: (context, box) => FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.topLeft, child: SizedBox(width: box.maxWidth, child: _SideWords(stats: stats, onTap: () => _bannerSheet(stats))))),
+                        builder: (context, _, child) {
+                          final away = _v.sel != null || _v.tzoom > 1.02;
+                          return IgnorePointer(ignoring: away, child: AnimatedOpacity(opacity: away ? 0 : 1, duration: Duration(milliseconds: 180), child: child));
+                        },
+                      ),
+                    ),
                     Positioned(
                       right: 10,
-                      bottom: hasFooter ? 132 : 56,
+                      bottom: hasFooter ? 98 : 20,
                       child: ValueListenableBuilder<int>(
                         valueListenable: _repaint,
                         builder: (context, _, __) {
@@ -307,16 +321,16 @@ class _BodyViewState extends State<BodyView> with SingleTickerProviderStateMixin
                         },
                       ),
                     ),
-                    Positioned(left: 10, right: 10, bottom: hasFooter ? 86 : 10, child: IgnorePointer(child: _Legend())),
-                    if (hasFooter) Positioned(left: 12, right: 12, bottom: 12, child: widget.footer!),
+                    if (hasFooter) Positioned(left: 0, right: 0, bottom: 0, child: widget.footer!),
                   ]),
       ),
     );
   }
 }
 
-class _Banner extends StatelessWidget {
-  _Banner({required this.stats, required this.onTap});
+/// Left of the body: how many muscles still need work, and what the colours mean. Tap the number for the full list.
+class _SideWords extends StatelessWidget {
+  _SideWords({required this.stats, required this.onTap});
   final Map<String, MgStat> stats;
   final VoidCallback onTap;
   @override
@@ -331,65 +345,36 @@ class _Banner extends StatelessWidget {
         if (s.sets == 0) zero++;
       }
     }
-    String nm(List<String> a) => a.length > 2 ? '${a.length} muscles' : a.join(' & ');
-    Color c;
-    String bold, rest;
-    if (over.isNotEmpty) {
-      c = Color(0xFFE6473F);
-      bold = nm(over);
-      rest = ' past weekly cap';
-    } else if (under.isNotEmpty) {
-      c = gold;
-      bold = nm(under);
-      rest = zero == under.length ? ' untrained this week' : ' still under target';
-    } else {
-      c = Color(0xFF47C773);
-      bold = 'Balanced week';
-      rest = ' \u00b7 every muscle in range';
-    }
-    return PressFx(child: GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        decoration: BoxDecoration(color: c.withValues(alpha: .10), borderRadius: BorderRadius.circular(99), border: Border.all(color: c.withValues(alpha: .34))),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.lightbulb_outline_rounded, size: 16, color: c),
-          SizedBox(width: 9),
-          Flexible(
-            child: Text.rich(
-              TextSpan(children: [TextSpan(text: bold, style: TextStyle(fontWeight: FontWeight.w600, color: c)), TextSpan(text: rest, style: TextStyle(color: txt))]),
-              style: TextStyle(fontSize: 12.5),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          SizedBox(width: 8),
-          Text('\u203a', style: TextStyle(fontSize: 16, color: c, height: 1)),
+    final list = over.isNotEmpty ? over : under;
+    final n = list.length;
+    final m = n == 1 ? 'muscle' : 'muscles';
+    final words = over.isNotEmpty
+        ? '$m past the weekly cap'
+        : under.isNotEmpty
+            ? (zero == under.length ? '$m not trained this week' : '$m still ${n == 1 ? 'needs' : 'need'} work this week')
+            : 'Every muscle is in range this week';
+    Widget item(String t, String st) => Padding(
+          padding: EdgeInsets.only(top: 11),
+          child: Row(children: [
+            Container(width: 13, height: 13, decoration: BoxDecoration(color: _stColor(st), shape: BoxShape.circle, border: Pal.light ? Border.all(color: Color(0x33000000)) : null)),
+            SizedBox(width: 10),
+            Flexible(child: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: txt))),
+          ]),
+        );
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      PressFx(child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (n > 0) Text('$n', style: disp(80, h: 1.1)) else Padding(padding: EdgeInsets.only(bottom: 6), child: Icon(Icons.check_rounded, size: 64, color: ok)),
+          Text(words, style: TextStyle(fontSize: 16, height: 1.35, color: txt)),
+          if (n > 0 && n <= 2) Padding(padding: EdgeInsets.only(top: 4), child: Text(list.join(' and '), style: TextStyle(fontSize: 14, color: dim))),
+          Padding(padding: EdgeInsets.only(top: 6), child: Text('See all  \u203a', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Pal.light ? Color(0xFF9A6700) : gold))),
         ]),
-      ),
-    ));
-  }
-}
-
-class _Legend extends StatelessWidget {
-  _Legend();
-  @override
-  Widget build(BuildContext context) {
-    Widget item(String t, Color c) => Row(mainAxisSize: MainAxisSize.min, children: [
-          Container(width: 8, height: 8, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
-          SizedBox(width: 4),
-          Text(t, style: TextStyle(fontFamily: 'JBMono', fontSize: 9.5, color: Color(0xFFC7CCD3))),
-        ]);
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-      decoration: BoxDecoration(color: Color(0xD1141A1E), borderRadius: BorderRadius.circular(99), border: Border.all(color: Color(0x1FFFFFFF))),
-      child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        item('Untrained', _stColor('off')),
-        item('Building', _stColor('build')),
-        item('On target', _stColor('good')),
-        item('Over cap', _stColor('over')),
-      ]),
-    );
+      )),
+      SizedBox(height: 14),
+      IgnorePointer(child: Column(children: [item('On target', 'good'), item('Building', 'build'), item('Untrained', 'off'), item('Over cap', 'over')])),
+    ]);
   }
 }
 
@@ -423,14 +408,15 @@ class _BodyPainter extends CustomPainter {
     final tanH = math.tan(11 * math.pi / 180);
     final dist = (0.55 / tanH) * (H / math.max(80.0, H - _top - v.bot)) / v.zoom;
     final c = math.cos(v.yaw), s = math.sin(v.yaw);
-    final shift = (_top - v.bot) / H, aspect = W / H, ty = v.ty;
+    final shift = (_top - v.bot) / H, aspect = W / H, ty = v.ty, ox = v.ox;
+    _paintFloor(canvas, W, H, tanH, dist, shift, aspect, ox);
     final pp = m.pos, nn = m.nrm;
     for (int i = 0; i < m.nV; i++) {
       final x = pp[i * 3], y = pp[i * 3 + 1], z = pp[i * 3 + 2];
       final wx = x * c + z * s, wz = -x * s + z * c;
       final zcv = dist - wz;
       final inv = 1 / (zcv * tanH);
-      sx[i] = (wx * inv / aspect * .5 + .5) * W;
+      sx[i] = (wx * inv / aspect * .5 + .5) * W + ox;
       sy[i] = (1 - (((y - ty) * inv - shift) * .5 + .5)) * H;
       zc[i] = zcv;
       final nx = nn[i * 3] * c + nn[i * 3 + 2] * s, ny = nn[i * 3 + 1], nz = -nn[i * 3] * s + nn[i * 3 + 2] * c;
@@ -513,6 +499,17 @@ class _BodyPainter extends CustomPainter {
     _paintZoom(canvas, size);
   }
 
+  /// A soft light behind the body and its shadow on the floor.
+  void _paintFloor(Canvas canvas, double W, double H, double tanH, double dist, double shift, double aspect, double ox) {
+    final inv = 1 / (dist * tanH);
+    double yAt(double wy) => (1 - (((wy - v.ty) * inv - shift) * .5 + .5)) * H;
+    final cx = W / 2 + ox, foot = yAt(0), tall = foot - yAt(1);
+    final glow = Rect.fromCenter(center: Offset(cx, yAt(.6)), width: tall * .95, height: tall * 1.15);
+    canvas.drawOval(glow, Paint()..shader = RadialGradient(colors: Pal.light ? [Color(0xCCFFFFFF), Color(0x00FFFFFF)] : [Color(0x5E8098B8), Color(0x008098B8)]).createShader(glow));
+    final floor = Rect.fromCenter(center: Offset(cx, foot), width: tall * .52, height: tall * .075);
+    canvas.drawOval(floor, Paint()..shader = RadialGradient(colors: [Colors.black.withValues(alpha: Pal.light ? .26 : .62), Colors.black.withValues(alpha: 0)]).createShader(floor));
+  }
+
   void _paintDots(Canvas canvas, Size size, double c, double s, double tanH, double dist, double shift, double aspect) {
     final W = size.width, H = size.height;
     _Dot? selDot;
@@ -536,9 +533,9 @@ class _BodyPainter extends CustomPainter {
       final a = best!;
       final wx = a[0] * c + a[2] * s, wz = -a[0] * s + a[2] * c;
       final inv = 1 / ((dist - wz) * tanH);
-      final px = (wx * inv / aspect * .5 + .5) * W;
+      final px = (wx * inv / aspect * .5 + .5) * W + v.ox;
       final py = (1 - (((a[1] - v.ty) * inv - shift) * .5 + .5)) * H;
-      final ok = bestDir > .38 && py > _top - 10 && py < H - v.bot + 10 && px > 8 && px < W - _gutter + 6;
+      final ok = bestDir > .38 && py > _top - 10 && py < H - v.bot + 10 && px > 8 && px < W - v.edge + 6;
       final double op = ((bestDir - .38) / .25).clamp(0.0, 1.0).toDouble();
       d.x = px;
       d.y = py;
@@ -570,7 +567,7 @@ class _BodyPainter extends CustomPainter {
   void _paintCard(Canvas canvas, Size size, _Dot d, MgStat st) {
     final W = size.width, H = size.height;
     const cw = 128.0, ch = 84.0;
-    final maxX = W - _gutter;
+    final maxX = W - v.edge;
     var left = d.x < W / 2;
     var cx = left ? d.x - 22 - cw : d.x + 22;
     if (cx < 4 || cx + cw > maxX) {

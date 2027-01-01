@@ -234,16 +234,16 @@ class _ProgressScreenState extends State<ProgressScreen> {
             ]),
           );
     if (stepsMode) {
-      return ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, 130), children: [kindSwitch(), StepsView()]);
+      return ListView(padding: EdgeInsets.fromLTRB(20, 18, 20, 112), children: [kindSwitch(), StepsView()]);
     }
     if (names.isEmpty && !hasCardio) {
-      return ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, 130), children: [kindSwitch(), SizedBox(height: 40), Center(child: Text('Log a workout to see strength progress.', style: TextStyle(color: dim)))]);
+      return ListView(padding: EdgeInsets.fromLTRB(20, 18, 20, 112), children: [kindSwitch(), SizedBox(height: 40), Center(child: Text('Log a workout to see strength progress.', style: TextStyle(color: dim)))]);
     }
     if (!cardioMode && names.isEmpty && widget.kind != null) {
-      return ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, 130), children: [SizedBox(height: 40), Center(child: Text('Log a workout to see strength progress.', style: TextStyle(color: dim)))]);
+      return ListView(padding: EdgeInsets.fromLTRB(20, 18, 20, 112), children: [SizedBox(height: 40), Center(child: Text('Log a workout to see strength progress.', style: TextStyle(color: dim)))]);
     }
     if (cardioMode || names.isEmpty) {
-      return ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, 130), children: [
+      return ListView(padding: EdgeInsets.fromLTRB(20, 18, 20, 112), children: [
         kindSwitch(),
         CardioProgress(
           data: data,
@@ -262,7 +262,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
     final vw = _pro ? view : 0;
     final pts = _bucket(_applyWin(all), vw);
     final showWeight = _pro && !hold && pts.length >= 2 && all.any((p) => p.top > 0);
-    final trendCol = all.length < 2 ? gold : (all.last.e1rm > all.first.e1rm ? Color(0xFF5FB86A) : (all.last.e1rm < all.first.e1rm ? Color(0xFFC1443C) : gold));
+    final trendCol = all.length >= 2 && all.last.e1rm < all.first.e1rm ? Color(0xFFE0645C) : gold; // red only when it went down
     final fac = hold ? 1.0 : data.factor;
     final last = all.isNotEmpty ? all.last : null;
     final prev = all.length > 1 ? all[all.length - 2] : null;
@@ -290,57 +290,44 @@ class _ProgressScreenState extends State<ProgressScreen> {
       );
     }
 
-    Widget block(String label, Widget value) => Expanded(
-          child: Container(
-            padding: EdgeInsets.fromLTRB(14, 12, 14, 12),
-            decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(22)),
+    final unit = hold ? 'sec' : data.unit;
+    final up = last != null && prev != null ? last.e1rm - prev.e1rm : 0.0;
+    return ListView(padding: EdgeInsets.fromLTRB(20, 18, 20, 112), children: [
+      kindSwitch(),
+      PressFx(child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _choose(names),
+        child: Row(children: [
+          ExPic(name: name, size: 56),
+          SizedBox(width: 14),
+          Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Flexible(child: Text(label, style: TextStyle(fontSize: 10, color: faint, letterSpacing: 1.2, fontWeight: FontWeight.w700))),
-                if (label == 'EST. BEST 1RM') InfoDot(data: data, term: '1rm'),
-                if (label == 'LATEST TOP SET') InfoDot(data: data, term: 'topset'),
-              ]),
-              SizedBox(height: label.startsWith('EST') || label.startsWith('LATEST') ? 3 : 6),
-              value,
+              Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: disp(23, h: 1.18)),
+              if (muscle.isNotEmpty) Text(muscle, style: TextStyle(fontSize: 14, color: dim)),
             ]),
           ),
-        );
-
-    final unit = hold ? 'S' : data.unit.toUpperCase();
-    return ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, 130), children: [
-      kindSwitch(),
-      if (muscle.isNotEmpty) Padding(padding: EdgeInsets.only(bottom: 4), child: Text(muscle.toUpperCase(), style: TextStyle(fontSize: 11, color: faint, letterSpacing: 1.6, fontWeight: FontWeight.w700))),
-      PressFx(child: GestureDetector(
-        onTap: () => _choose(names),
-        child: Container(
-          padding: EdgeInsets.fromLTRB(10, 10, 14, 10),
-          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(22)),
-          child: Row(children: [
-            ExPic(name: name, size: 44),
-            SizedBox(width: 12),
-            Expanded(child: Text(name.toUpperCase(), maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Oswald', fontSize: 19, fontWeight: FontWeight.w600, letterSpacing: .6))),
-            Icon(Icons.keyboard_arrow_down_rounded, color: gold),
+          Icon(Icons.keyboard_arrow_down_rounded, size: 28, color: dim),
+        ]),
+      )),
+      SizedBox(height: 16),
+      Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+        Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.bottomLeft, child: Text(d(bestE), style: disp(72, h: 1.1)))),
+        SizedBox(width: 12),
+        Padding(
+          padding: EdgeInsets.only(bottom: 11),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (up.abs() >= .05) Text('${up > 0 ? 'up' : 'down'} ${d(up.abs())} $unit', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: up > 0 ? (Pal.light ? Color(0xFF2E7D3A) : ok) : (Pal.light ? Color(0xFFB23A32) : Color(0xFFE87C74)))),
+            Row(children: [
+              Text(hold ? 'seconds, best hold' : '$unit, likely best for 1 rep', style: TextStyle(fontSize: 14, color: dim)),
+              if (!hold) InfoDot(data: data, term: '1rm'),
+            ]),
           ]),
         ),
-      )),
-      SizedBox(height: 12),
-      Row(children: [
-        block(hold ? 'BEST HOLD' : 'EST. BEST 1RM', Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Text(d(bestE), style: TextStyle(fontFamily: 'Oswald', fontSize: 26, fontWeight: FontWeight.w700, color: gold, height: 1)),
-          Padding(padding: EdgeInsets.only(left: 4, bottom: 2), child: Text(unit, style: TextStyle(fontSize: 11, color: faint))),
-          if (last != null && prev != null) delta(last.e1rm, prev.e1rm),
-        ])),
-        SizedBox(width: 10),
-        block(hold ? 'LATEST BEST HOLD' : 'LATEST TOP SET', Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Text(last == null ? '-' : d(last.top), style: TextStyle(fontFamily: 'Oswald', fontSize: 26, fontWeight: FontWeight.w700, height: 1)),
-          Padding(padding: EdgeInsets.only(left: 4, bottom: 2), child: Text(unit, style: TextStyle(fontSize: 11, color: faint))),
-          if (last != null && prev != null) delta(last.top, prev.top),
-        ])),
       ]),
       SizedBox(height: 14),
       if (all.length >= 2) _rangeRow(),
       Row(children: [
-        Expanded(child: Text(page == 0 ? (hold ? 'Hold time trend' : 'Est. 1RM trend') : 'Weight & 1RM bars', style: TextStyle(fontSize: 12, color: dim, fontWeight: FontWeight.w600))),
+        Expanded(child: Text(page == 0 ? (hold ? 'Hold time' : 'Likely 1 rep max') : 'Weight and 1 rep max', style: TextStyle(fontSize: 14, color: dim))),
         if (last != null)
           PressFx(child: GestureDetector(
             onTap: () {
@@ -360,10 +347,11 @@ class _ProgressScreenState extends State<ProgressScreen> {
                   : 'My $name progress: top set ${d(last.top)} $unit, est. 1RM ${d(bestE)} $unit$dtxt. Tracked with SaviorFit Logger.');
             },
             child: Container(
-              margin: EdgeInsets.only(right: 8),
-              padding: EdgeInsets.all(7),
-              decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(16)),
-              child: Icon(Icons.ios_share, size: 15, color: gold),
+              margin: EdgeInsets.only(right: 10),
+              width: 40,
+              height: 40,
+              decoration: raisedDeco(20),
+              child: Icon(Icons.ios_share, size: 17, color: txt),
             ),
           )),
         PressFx(child: GestureDetector(
@@ -375,12 +363,13 @@ class _ProgressScreenState extends State<ProgressScreen> {
             setState(() => view = (view + 1) % 3);
           },
           child: Container(
-            padding: EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-            decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(16)),
+            height: 40,
+            padding: EdgeInsets.symmetric(horizontal: 14),
+            decoration: raisedDeco(20),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Svg(svgCalendar, size: 11, color: gold),
-              SizedBox(width: 6),
-              Text(_views[vw], style: TextStyle(fontSize: 12, color: gold, fontWeight: FontWeight.w700)),
+              Svg(svgCalendar, size: 14, color: txt),
+              SizedBox(width: 7),
+              Text(_views[vw], style: TextStyle(fontSize: 14, color: txt, fontWeight: FontWeight.w600)),
             ]),
           ),
         )),
@@ -388,8 +377,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
       SizedBox(height: 8),
       Container(
         height: 220,
-        padding: EdgeInsets.fromLTRB(6, 12, 12, 8),
-        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(22)),
+        padding: EdgeInsets.fromLTRB(0, 8, 0, 4),
         child: pts.length < 2
             ? Center(child: Text(view == 0 ? 'Log this exercise once more to see a chart' : 'Not enough history for a ${view == 1 ? 'weekly' : 'monthly'} view yet', textAlign: TextAlign.center, style: TextStyle(color: faint, fontSize: 13)))
             : PageView(
@@ -414,7 +402,19 @@ class _ProgressScreenState extends State<ProgressScreen> {
       ]),
       if (!_pro && _freeCut(_points(name)) )
         Padding(padding: EdgeInsets.only(top: 8), child: Center(child: Text('Showing your last 3 months · Pro shows your full history', style: TextStyle(fontSize: 11, color: faint)))),
-      SizedBox(height: 12),
+      SizedBox(height: 14),
+      if (last != null)
+        Container(
+          padding: EdgeInsets.symmetric(vertical: 14),
+          decoration: BoxDecoration(border: Border(top: BorderSide(color: line.withOpacity(.65)))),
+          child: Row(children: [
+            Text(hold ? 'Latest best hold' : 'Latest top set', style: TextStyle(fontSize: 15, color: txt)),
+            if (!hold) InfoDot(data: data, term: 'topset'),
+            Spacer(),
+            Text('${d(last.top)} $unit', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: txt)),
+            if (prev != null) delta(last.top, prev.top),
+          ]),
+        ),
       ..._tipBlock(name),
       ..._prSection(name, prs, hold),
     ]);
@@ -437,20 +437,19 @@ class _ProgressScreenState extends State<ProgressScreen> {
             setState(() => win = k);
           },
           child: Container(
-            margin: EdgeInsets.symmetric(horizontal: 3),
-            padding: EdgeInsets.symmetric(vertical: 7),
-            decoration: BoxDecoration(color: on ? gold.withOpacity(.16) : Colors.transparent, borderRadius: BorderRadius.circular(10), border: Border.all(color: on ? gold : line)),
+            height: 42,
             alignment: Alignment.center,
+            decoration: on ? raisedDeco(13) : BoxDecoration(color: Colors.transparent),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              if (locked) Padding(padding: EdgeInsets.only(right: 4), child: Icon(Icons.lock_outline, size: 10, color: faint)),
-              Text(t, style: TextStyle(fontFamily: 'JBMono', fontSize: 11, fontWeight: FontWeight.w700, color: on ? gold : (locked ? faint : dim))),
+              if (locked) Padding(padding: EdgeInsets.only(right: 4), child: Icon(Icons.lock_outline, size: 13, color: dim)),
+              Text(t, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: on ? txt : dim)),
             ]),
           ),
         )),
       );
     }
 
-    return Padding(padding: EdgeInsets.only(bottom: 10), child: Row(children: [b('1m', '1M'), b('3m', '3M'), b('6m', '6M'), b('all', 'ALL')]));
+    return Container(margin: EdgeInsets.only(bottom: 14), padding: EdgeInsets.fromLTRB(4, 4, 4, 6), decoration: wellDeco(17), child: Row(children: [b('1m', '1M'), b('3m', '3M'), b('6m', '6M'), b('all', 'All')]));
   }
 
   List<Widget> _tipBlock(String name) {
@@ -482,7 +481,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
               child: Container(
                 height: 44,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(12)),
+                decoration: goldDeco(12),
                 child: Text(data.trialAvailable ? 'TRY PRO FREE' : 'GO PRO', style: TextStyle(fontFamily: 'Oswald', fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 1, color: ink)),
               ),
             )),
@@ -502,9 +501,9 @@ class _ProgressScreenState extends State<ProgressScreen> {
       Container(
         margin: EdgeInsets.only(bottom: 6),
         padding: EdgeInsets.fromLTRB(16, 14, 16, 14),
-        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(22)),
+        decoration: cardDeco(22),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('NEXT SESSION TARGET', style: TextStyle(fontFamily: 'JBMono', fontSize: 10.5, letterSpacing: 1.4, fontWeight: FontWeight.w700, color: gold)),
+          Text('Next time', style: disp(19)),
           SizedBox(height: 8),
           Text.rich(TextSpan(children: [
             TextSpan(text: '${tip.headline}: ', style: TextStyle(fontWeight: FontWeight.w700)),
@@ -514,8 +513,8 @@ class _ProgressScreenState extends State<ProgressScreen> {
             Container(
               margin: EdgeInsets.only(top: 10),
               padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(color: gold.withOpacity(.12), borderRadius: BorderRadius.circular(10)),
-              child: Text(tip.target, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: gold)),
+              decoration: wellDeco(12),
+              child: Text(tip.target, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Pal.light ? Color(0xFF8A5C00) : gold)),
             ),
         ]),
       ),
@@ -553,11 +552,11 @@ class _ProgressScreenState extends State<ProgressScreen> {
         child: Padding(
           padding: EdgeInsets.only(top: 14, bottom: 8),
           child: Row(children: [
-            Text('PERSONAL RECORDS', style: TextStyle(fontFamily: 'Oswald', fontSize: 12.5, fontWeight: FontWeight.w600, letterSpacing: 1.75, color: dim)),
+            Text('Personal records', style: disp(19)),
             InfoDot(data: data, term: 'records'),
             Spacer(),
             if (can) ...[
-              Text('$total IN TOTAL', style: TextStyle(fontFamily: 'JBMono', fontSize: 10, letterSpacing: 1, color: faint, fontWeight: FontWeight.w700)),
+              Text('$total in total', style: TextStyle(fontSize: 14, color: dim)),
               Icon(open ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded, color: gold, size: 20),
             ],
           ]),
@@ -568,7 +567,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
       else
         Container(
           padding: EdgeInsets.fromLTRB(16, 6, 16, 6),
-          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(22)),
+          decoration: cardDeco(22),
           child: Column(children: [
             for (int i = 0; i < shown.length; i++)
               Container(
@@ -605,7 +604,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
     return ListView(padding: EdgeInsets.fromLTRB(16, 40, 16, 130), children: [
       Container(
         padding: EdgeInsets.all(22),
-        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(22)),
+        decoration: cardDeco(22),
         child: Column(children: [
           Text('Your progress starts here', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Oswald', fontSize: 22, fontWeight: FontWeight.w600, letterSpacing: .6)),
           SizedBox(height: 8),
@@ -623,7 +622,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
               onTap: widget.onStart,
               child: Container(
                 padding: EdgeInsets.symmetric(horizontal: 26, vertical: 12),
-                decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(14)),
+                decoration: goldDeco(14),
                 child: Text('Start session ${shown + 1}', style: TextStyle(fontFamily: 'Oswald', fontSize: 15, letterSpacing: 2, fontWeight: FontWeight.w600, color: ink)),
               ),
             )),
@@ -692,8 +691,8 @@ class _ChartPainter extends CustomPainter {
   final Color col;
   final bool weight;
 
-  void _text(Canvas c, String t, Offset o, {Color? col, double sz = 10, bool center = false, bool right = false}) {
-    final tp = TextPainter(text: TextSpan(text: t, style: TextStyle(color: col ?? faint, fontSize: sz)), textDirection: TextDirection.ltr)..layout();
+  void _text(Canvas c, String t, Offset o, {Color? col, double sz = 12, bool center = false, bool right = false, bool bold = false}) {
+    final tp = TextPainter(text: TextSpan(text: t, style: TextStyle(fontFamily: 'Inter', color: col ?? dim, fontSize: sz, fontWeight: bold ? FontWeight.w600 : FontWeight.w400)), textDirection: TextDirection.ltr)..layout();
     var dx = o.dx;
     if (center) dx -= tp.width / 2;
     if (right) dx -= tp.width;
@@ -702,8 +701,9 @@ class _ChartPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    const left = 38.0, bottom = 22.0, top = 8.0;
-    final w = size.width - left;
+    const left = 34.0, bottom = 22.0, top = 8.0;
+    final ends = !bars; // the line says its own name at the end
+    final w = size.width - left - (ends ? 50 : 0);
     final h = size.height - bottom - top;
     double maxV = 0;
     for (final p in pts) {
@@ -728,11 +728,11 @@ class _ChartPainter extends CustomPainter {
     final grid = Paint()..color = line.withValues(alpha: .6)..strokeWidth = 1;
     final st = chartStep(maxV - minV);
     for (var v = (minV / st).ceil() * st; v <= maxV + .001; v += st) {
-      canvas.drawLine(Offset(left, y(v)), Offset(size.width, y(v)), grid);
+      canvas.drawLine(Offset(left, y(v)), Offset(left + w, y(v)), grid);
       _text(canvas, v.round().toString(), Offset(left - 6, y(v)), right: true);
     }
     final n = pts.length;
-    double x(int i) => left + (n == 1 ? w / 2 : w * (i + .5) / n);
+    double x(int i) => ends && n > 1 ? left + 6 + (w - 12) * i / (n - 1) : left + (n == 1 ? w / 2 : w * (i + .5) / n);
 
     if (bars) {
       final bw = (w / n * .32).clamp(3.0, 14.0);
@@ -750,9 +750,9 @@ class _ChartPainter extends CustomPainter {
           final o = Offset(x(i), y(pts[i].top * f));
           i == 0 ? wp.moveTo(o.dx, o.dy) : wp.lineTo(o.dx, o.dy);
         }
-        canvas.drawPath(wp, Paint()..color = Color(0xFFE9E6DF)..style = PaintingStyle.stroke..strokeWidth = 2..strokeJoin = StrokeJoin.round);
+        canvas.drawPath(wp, Paint()..color = dim..style = PaintingStyle.stroke..strokeWidth = 2.2..strokeJoin = StrokeJoin.round);
         for (int i = 0; i < n; i++) {
-          canvas.drawCircle(Offset(x(i), y(pts[i].top * f)), 3, Paint()..color = Color(0xFFE9E6DF));
+          canvas.drawCircle(Offset(x(i), y(pts[i].top * f)), i == n - 1 ? 4.5 : 2.6, Paint()..color = dim);
         }
       }
       final path = Path();
@@ -765,12 +765,16 @@ class _ChartPainter extends CustomPainter {
         fill,
         Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [col.withValues(alpha: .28), col.withValues(alpha: 0)]).createShader(Rect.fromLTWH(left, top, w, h)),
       );
-      canvas.drawPath(path, Paint()..color = col..style = PaintingStyle.stroke..strokeWidth = 2.5..strokeJoin = StrokeJoin.round);
+      canvas.drawPath(path, Paint()..color = col..style = PaintingStyle.stroke..strokeWidth = 3.2..strokeCap = StrokeCap.round..strokeJoin = StrokeJoin.round);
       for (int i = 0; i < n; i++) {
         final o = Offset(x(i), y(pts[i].e1rm * f));
-        canvas.drawCircle(o, 4.5, Paint()..color = panel);
-        canvas.drawCircle(o, 3.2, Paint()..color = col);
+        canvas.drawCircle(o, i == n - 1 ? 5.5 : 2.8, Paint()..color = col);
       }
+      final a = y(pts[n - 1].e1rm * f);
+      var b = weight ? y(pts[n - 1].top * f) : a;
+      if (weight && (b - a).abs() < 16) b = a + 16;
+      _text(canvas, hold ? 'Time' : 'Max', Offset(left + w + 4, a), col: Pal.light ? txt : col, sz: 13, bold: true);
+      if (weight) _text(canvas, 'Top set', Offset(left + w + 4, b), col: dim, sz: 13, bold: true);
     }
     // x labels: first, middle, last (never crowded)
     final idx = <int>{0, n ~/ 2, n - 1};

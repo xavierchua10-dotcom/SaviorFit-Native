@@ -1605,7 +1605,7 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
             child: Container(
               height: 48,
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(16)),
+              decoration: goldDeco(16),
               child: Text('BACK TO MY WORKOUT', style: TextStyle(fontFamily: 'Oswald', fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: 1.4, color: ink)),
             ),
           )),
@@ -1654,7 +1654,7 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
           child: Container(
             height: 54,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(18)),
+            decoration: goldDeco(18),
             child: Text(guest ? 'SIGN UP' : 'SEE PRO', style: TextStyle(fontFamily: 'Oswald', fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: 1.6, color: ink)),
           ),
         )),

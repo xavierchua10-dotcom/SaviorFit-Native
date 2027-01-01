@@ -196,7 +196,7 @@ class _PlateCalcState extends State<_PlateCalc> {
                 width: double.infinity,
                 padding: EdgeInsets.symmetric(vertical: 14),
                 alignment: Alignment.center,
-                decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(14)),
+                decoration: goldDeco(14),
                 child: Text('USE THIS WEIGHT', style: TextStyle(fontFamily: 'Oswald', fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 1.4, color: ink)),
               ),
             )),

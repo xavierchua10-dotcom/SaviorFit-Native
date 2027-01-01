@@ -278,7 +278,7 @@ class _PricingState extends State<PricingScreen> {
           padding: EdgeInsets.fromLTRB(12, 14, 12, 14),
           decoration: BoxDecoration(color: on ? gold.withOpacity(.12) : panel2, borderRadius: BorderRadius.circular(16), border: Border.all(color: on ? gold : line, width: on ? 2 : 1)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (tag != null) Container(margin: EdgeInsets.only(bottom: 6), padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2), decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(99)), child: Text(tag, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: ink))) else SizedBox(height: 24),
+            if (tag != null) Container(margin: EdgeInsets.only(bottom: 6), padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2), decoration: goldDeco(99), child: Text(tag, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: ink))) else SizedBox(height: 24),
             Text(name, style: TextStyle(fontSize: 12, color: dim, fontWeight: FontWeight.w600)),
             SizedBox(height: 2),
             Text(price, style: TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w700, color: txt)),

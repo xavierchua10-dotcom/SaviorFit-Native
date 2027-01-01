@@ -175,7 +175,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _pickCardColor() async {
-    final cur = (data.rawSettings['cardColor'] ?? 'gold').toString();
+    final cur = (data.rawSettings['cardColor'] ?? 'off').toString();
     final v = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: panel,
@@ -275,28 +275,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
   };
 
   Widget _navCard(IconData icon, String title, String sub, VoidCallback onTap, {Color? iconColor, bool plan = false, double top = 12}) {
-    final c = iconColor ?? gold;
     return PressFx(child: GestureDetector(
       onTap: onTap,
       child: Container(
         margin: EdgeInsets.only(top: top),
         padding: EdgeInsets.all(plan ? 14 : 16),
-        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: plan ? gold.withOpacity(.5) : Color(0x1FFFFFFF))),
+        decoration: cardDeco(20),
         child: Row(children: [
           Container(
             width: 46,
             height: 46,
-            decoration: BoxDecoration(color: c.withOpacity(.12), borderRadius: BorderRadius.circular(14), border: Border.all(color: c.withOpacity(.5))),
-            child: Icon(icon, color: c, size: 24),
+            child: Icon(icon, color: dim, size: 26),
           ),
           SizedBox(width: 14),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title.toUpperCase(), style: TextStyle(fontFamily: 'Oswald', fontSize: 20, fontWeight: FontWeight.w700, color: txt, height: 1.15)),
-              if (sub.isNotEmpty) Padding(padding: EdgeInsets.only(top: 2), child: Text(sub, style: TextStyle(fontSize: 12, color: faint))),
+              Text(title, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: txt)),
+              if (sub.isNotEmpty) Padding(padding: EdgeInsets.only(top: 2), child: Text(sub, style: TextStyle(fontSize: 13.5, color: dim))),
             ]),
           ),
-          Text('\u203a', style: TextStyle(fontSize: 26, color: c, height: 1)),
+          Icon(Icons.chevron_right_rounded, color: dim, size: 24),
         ]),
       ),
     ));
@@ -310,24 +308,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final top = keys.first;
     final share = m.c[top]! / m.total;
     final span = share >= .5
-        ? [TextSpan(text: 'Most of your sets are for '), TextSpan(text: names[top], style: TextStyle(color: gold, fontWeight: FontWeight.w700))]
-        : [TextSpan(text: 'A mix of '), TextSpan(text: names[keys[0]], style: TextStyle(color: gold, fontWeight: FontWeight.w700)), TextSpan(text: ' and '), TextSpan(text: names[keys[1]], style: TextStyle(color: gold, fontWeight: FontWeight.w700))];
+        ? [TextSpan(text: 'Most of your sets are for '), TextSpan(text: names[top], style: TextStyle(fontWeight: FontWeight.w700))]
+        : [TextSpan(text: 'A mix of '), TextSpan(text: names[keys[0]], style: TextStyle(fontWeight: FontWeight.w700)), TextSpan(text: ' and '), TextSpan(text: names[keys[1]], style: TextStyle(fontWeight: FontWeight.w700))];
     final shade = {'s': gold, 'm': gold.withOpacity(.6), 'e': gold.withOpacity(.28)};
     Widget leg(String k, String t) => Row(mainAxisSize: MainAxisSize.min, children: [
           Container(width: 8, height: 8, decoration: BoxDecoration(color: shade[k], shape: BoxShape.circle)),
           SizedBox(width: 6),
-          Text(t, style: TextStyle(fontSize: 12, color: k == top ? txt : faint, fontWeight: k == top ? FontWeight.w600 : FontWeight.w400)),
+          Text(t, style: TextStyle(fontSize: 14, color: k == top ? txt : dim, fontWeight: k == top ? FontWeight.w600 : FontWeight.w400)),
         ]);
     return Container(
-      margin: EdgeInsets.only(top: 12),
-      padding: EdgeInsets.fromLTRB(16, 14, 16, 14),
-      decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(22)),
+      margin: EdgeInsets.only(top: 26),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('HOW YOU TRAIN', style: TextStyle(fontFamily: 'Oswald', fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 1.4, color: gold, height: 1)),
-        SizedBox(height: 10),
-        Text.rich(TextSpan(children: span), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: txt, height: 1.3)),
-        SizedBox(height: 3),
-        Text('Last 4 weeks', style: TextStyle(fontSize: 12, color: faint)),
+        Text('How you train', style: disp(22)),
+        SizedBox(height: 6),
+        Text.rich(TextSpan(children: span), style: TextStyle(fontSize: 16, color: txt, height: 1.35)),
+        Text('Last 4 weeks', style: TextStyle(fontSize: 14, color: dim)),
         SizedBox(height: 14),
         ClipRRect(
           borderRadius: BorderRadius.circular(7),
@@ -345,26 +340,56 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  Widget _hubRow(IconData icon, String title, String sub, VoidCallback onTap, {Key? key, bool first = false}) => KeyedSubtree(
+        key: key,
+        child: PressFx(child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Container(
+            padding: EdgeInsets.symmetric(vertical: 13),
+            decoration: BoxDecoration(border: first ? null : Border(top: BorderSide(color: line.withOpacity(.55)))),
+            child: Row(children: [
+              Icon(icon, color: dim, size: 24),
+              SizedBox(width: 16),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: txt)),
+                  if (sub.isNotEmpty) Padding(padding: EdgeInsets.only(top: 1), child: Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, color: dim))),
+                ]),
+              ),
+              Icon(Icons.chevron_right_rounded, color: dim, size: 24),
+            ]),
+          ),
+        )),
+      );
+
   Widget _hub() {
     final ach = achSummary(data);
-    return ListView(padding: EdgeInsets.fromLTRB(16, 10, 16, 130), children: rising([
+    return ListView(padding: EdgeInsets.fromLTRB(20, 14, 20, 112), children: rising([
       ProfileHero(data: data, uid: widget.uid, onData: widget.onData),
       _trainMix(),
-      KeyedSubtree(key: TourCtl.key('achCard'), child: _navCard(Icons.workspace_premium_outlined, 'Achievements', '${ach.$1} / ${ach.$2} medals \u00b7 your trophy shelf', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AchievementsScreen(data: data))))),
-      KeyedSubtree(key: TourCtl.key('restDayCard'), child: _navCard(Icons.nightlight_round, 'Rest Day Mode', '10 mini games \u00b7 Recovery \u00b7 Stretch', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => RestDayScreen(data: data, uid: widget.uid, onData: widget.onData))), iconColor: Color(0xFF5EEAD4))),
-      if (data.isDev) _navCard(Icons.groups_outlined, 'Trainer', 'Your clients and invites', () => _toast('Trainer mode is not in the native app yet.')),
-      if (widget.onPro != null) _navCard(Icons.star_outline_rounded, 'SaviorFit Pro', data.isPro ? data.planLabel : 'Free trial and plans', widget.onPro!),
-      if (widget.onBell != null) KeyedSubtree(key: TourCtl.key('bellRow'), child: _navCard(Icons.notifications_none_rounded, 'Notifications', 'Trial, reminders and updates', widget.onBell!)),
-      _navCard(Icons.settings_outlined, 'Settings', 'Account, plan, units, rest timer, data', () => setState(() {
-            _settingsOpen = true;
-            _sub = null;
-          })),
+      Container(
+        margin: EdgeInsets.only(top: 24),
+        padding: EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+        decoration: cardDeco(24),
+        child: Column(children: [
+          _hubRow(Icons.workspace_premium_outlined, 'Achievements', '${ach.$1} of ${ach.$2} medals', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AchievementsScreen(data: data))), key: TourCtl.key('achCard'), first: true),
+          _hubRow(Icons.nightlight_round, 'Rest Day Mode', '10 mini games, recovery, stretches', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => RestDayScreen(data: data, uid: widget.uid, onData: widget.onData))), key: TourCtl.key('restDayCard')),
+          if (data.isDev) _hubRow(Icons.groups_outlined, 'Trainer', 'Your clients and invites', () => _toast('Trainer mode is not in the native app yet.')),
+          if (widget.onPro != null) _hubRow(Icons.star_outline_rounded, 'SaviorFit Pro', data.isPro ? data.planLabel : 'Free trial and plans', widget.onPro!),
+          if (widget.onBell != null) _hubRow(Icons.notifications_none_rounded, 'Notifications', 'Trial, reminders and updates', widget.onBell!, key: TourCtl.key('bellRow')),
+          _hubRow(Icons.settings_outlined, 'Settings', 'Account, units, rest timer, data', () => setState(() {
+                _settingsOpen = true;
+                _sub = null;
+              })),
+        ]),
+      ),
     ]));
   }
 
   Widget _headBtn(IconData icon, VoidCallback onTap) => PressFx(child: GestureDetector(
         onTap: onTap,
-        child: Container(width: 38, height: 38, decoration: BoxDecoration(borderRadius: BorderRadius.circular(11), border: Border.all(color: Color(0x2EFFFFFF))), child: Icon(icon, size: 18, color: txt)),
+        child: Container(width: 42, height: 42, decoration: raisedDeco(21), child: Icon(icon, size: 18, color: txt)),
       ));
 
   Widget _settingsView() {
@@ -376,7 +401,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         decoration: BoxDecoration(border: Border(bottom: BorderSide(color: line))),
         child: Row(children: [
           if (sub != null) ...[_headBtn(Icons.arrow_back_ios_new_rounded, () => setState(() => _sub = null)), SizedBox(width: 12)] else ...[_headBtn(Icons.close, () => setState(() => _settingsOpen = false)), SizedBox(width: 12)],
-          Expanded(child: Text(title.toUpperCase(), style: TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: .5, color: txt))),
+          Expanded(child: Text(title, style: disp(27))),
           if (sub != null) _headBtn(Icons.close, () => setState(() {
                 _settingsOpen = false;
                 _sub = null;
@@ -528,7 +553,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             builder: (context, m, _) => Seg(options: ['Off', 'Auto', 'On'], selected: m == 'off' ? 0 : (m == 'on' ? 2 : 1), onChanged: (i) => SeasonCtl.set(i == 0 ? 'off' : (i == 2 ? 'on' : 'auto'))),
           ),
         ),
-        SettingsRow(key: TourCtl.key('cardColorRow'), label: 'Card colour', sub: 'Top colour of exercise cards', trailing: SrAction(((data.rawSettings['cardColor'] ?? 'gold').toString()), onTap: _pickCardColor)),
+        SettingsRow(key: TourCtl.key('cardColorRow'), label: 'Card colour', sub: 'Top colour of exercise cards', trailing: SrAction(((data.rawSettings['cardColor'] ?? 'off').toString()), onTap: _pickCardColor)),
       ]), ];
       case 'rout':
         return [SectionTitle('Routines', top: 14), SettingsGroup(rows: [

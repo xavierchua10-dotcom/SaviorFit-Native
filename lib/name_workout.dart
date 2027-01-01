@@ -103,7 +103,7 @@ class _NameWorkoutScreenState extends State<NameWorkoutScreen> {
                   height: 58,
                   width: double.infinity,
                   alignment: Alignment.center,
-                  decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(20)),
+                  decoration: goldDeco(20),
                   child: Text('START WORKOUT', style: TextStyle(fontFamily: 'Oswald', fontSize: 17, fontWeight: FontWeight.w700, letterSpacing: 1.8, color: Color(0xFF1C1500))),
                 ),
               )),

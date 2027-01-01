@@ -60,7 +60,7 @@ Future<void> offerTour(BuildContext context) async {
           SizedBox(height: 18),
           PressFx(child: GestureDetector(
             onTap: () => Navigator.pop(ctx, true),
-            child: Container(width: double.infinity, padding: EdgeInsets.symmetric(vertical: 14), decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(16)), child: Text('Show me', textAlign: TextAlign.center, style: TextStyle(color: ink, fontWeight: FontWeight.w800, fontSize: 15))),
+            child: Container(width: double.infinity, padding: EdgeInsets.symmetric(vertical: 14), decoration: goldDeco(16), child: Text('Show me', textAlign: TextAlign.center, style: TextStyle(color: ink, fontWeight: FontWeight.w800, fontSize: 15))),
           )),
           SizedBox(height: 4),
           PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('No thanks', style: TextStyle(color: dim, fontWeight: FontWeight.w600)))),
@@ -210,7 +210,7 @@ class _TourState extends State<TourScreen> {
                       onTap: () => last ? Navigator.pop(context) : _show(i + 1, 1),
                       child: Container(
                         padding: EdgeInsets.symmetric(horizontal: 22, vertical: 10),
-                        decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(14)),
+                        decoration: goldDeco(14),
                         child: Text(last ? 'Got it' : 'Next', style: TextStyle(color: ink, fontWeight: FontWeight.w800)),
                       ),
                     )),
@@ -281,7 +281,7 @@ class _HelpState extends State<HelpScreen> {
           Container(
             margin: EdgeInsets.only(bottom: 10),
             padding: EdgeInsets.all(14),
-            decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(22)),
+            decoration: cardDeco(22),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(k, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: txt)),
               SizedBox(height: 8),
@@ -294,7 +294,7 @@ class _HelpState extends State<HelpScreen> {
           Container(
             margin: EdgeInsets.only(bottom: 10),
             padding: EdgeInsets.all(14),
-            decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(22)),
+            decoration: cardDeco(22),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(((f['keywords'] as List?)?.isNotEmpty ?? false) ? '${(f['keywords'] as List).first}'.toUpperCase() : 'TIP', style: TextStyle(fontFamily: 'JBMono', fontSize: 10.5, color: gold, letterSpacing: 1, fontWeight: FontWeight.w700)),
               SizedBox(height: 6),

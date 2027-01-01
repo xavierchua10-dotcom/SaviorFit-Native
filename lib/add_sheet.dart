@@ -18,8 +18,8 @@ class AddButton extends StatelessWidget {
         child: Container(
           width: 56,
           height: 56,
-          decoration: BoxDecoration(shape: BoxShape.circle, color: gold),
-          child: Icon(Icons.add, size: 32, color: ink),
+          decoration: raisedDeco(20),
+          child: Icon(Icons.add_rounded, size: 32, color: Pal.light ? Color(0xFF9A6700) : gold),
         ),
       )),
     );
@@ -37,12 +37,12 @@ class StreakPill extends StatelessWidget {
     return PressFx(child: GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(99), border: Border.all(color: line)),
+        padding: EdgeInsets.symmetric(horizontal: 6, vertical: 11),
+        color: Colors.transparent,
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.local_fire_department, size: 17, color: weeks > 0 ? gold : faint),
+          Icon(Icons.local_fire_department, size: 20, color: weeks > 0 ? gold : faint),
           SizedBox(width: 6),
-          Text(compact ? '$weeks' : '$weeks ${weeks == 1 ? 'week' : 'weeks'}', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: txt)),
+          Text(compact ? '$weeks' : '$weeks ${weeks == 1 ? 'week' : 'weeks'}', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: txt)),
         ]),
       ),
     ));
@@ -62,7 +62,7 @@ Future<void> showAddSheet(
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: bg,
+    backgroundColor: panel,
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
     builder: (ctx) => AddSheet(data: data, onBuild: onBuild, onRoutine: onRoutine, onRoutines: onRoutines, onTemplates: onTemplates, onCardio: onCardio),
   );
@@ -110,7 +110,7 @@ class AddSheet extends StatelessWidget {
           onTap: open ? null : () => pick(() => onRoutine(r)),
           child: Container(
             padding: EdgeInsets.all(14),
-            decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(20), border: Border.all(color: first ? gold : line)),
+            decoration: raisedDeco(20),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(r.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: txt)),
               SizedBox(height: 3),
@@ -127,7 +127,7 @@ class AddSheet extends StatelessWidget {
             onTap: () => pick(act),
             child: Container(
               padding: EdgeInsets.all(14),
-              decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(22), border: Border.all(color: line)),
+              decoration: raisedDeco(20),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Container(width: 40, height: 40, decoration: BoxDecoration(color: gold.withOpacity(.14), borderRadius: BorderRadius.circular(14)), child: Icon(icon, size: 20, color: gold)),
                 SizedBox(height: 8),
@@ -145,7 +145,7 @@ class AddSheet extends StatelessWidget {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: line, borderRadius: BorderRadius.circular(2)))),
           Row(children: [
-            Expanded(child: Text('ADD', style: TextStyle(fontFamily: 'Oswald', fontSize: 20, fontWeight: FontWeight.w700, color: txt))),
+            Expanded(child: Text('Add a workout', style: disp(26))),
             IconButton(onPressed: () => Navigator.of(context).pop(), tooltip: 'Close', icon: Icon(Icons.close, color: dim)),
           ]),
           PressFx(child: GestureDetector(
@@ -153,15 +153,15 @@ class AddSheet extends StatelessWidget {
             child: Container(
               height: 54,
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(18)),
-              child: Text(open ? 'BACK TO YOUR WORKOUT' : '+  EMPTY WORKOUT', style: TextStyle(fontFamily: 'Oswald', fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: 1.5, color: ink)),
+              decoration: goldDeco(18),
+              child: Text(open ? 'Back to your workout' : 'Empty workout', style: disp(20, color: inkOnGold, w: FontWeight.w700)),
             ),
           )),
           if (routines.isNotEmpty) ...[
             Padding(
               padding: EdgeInsets.fromLTRB(2, 18, 2, 10),
               child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-                Text('YOUR ROUTINES', style: TextStyle(fontFamily: 'Oswald', fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: 1.8, color: txt)),
+                Text('Your routines', style: disp(18)),
                 if (routines.length > 2) PressFx(child: GestureDetector(onTap: () => pick(onRoutines), child: Text('See all (${routines.length})', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: gold)))),
               ]),
             ),

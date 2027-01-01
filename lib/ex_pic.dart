@@ -47,7 +47,6 @@ class ExPic extends StatelessWidget {
         decoration: BoxDecoration(
           color: panel2,
           borderRadius: BorderRadius.circular(size * .22),
-          border: Border.all(color: gold.withOpacity(.5), width: 1.5),
         ),
         child: Icon(ic, size: size * .54, color: gold),
       );
@@ -58,8 +57,8 @@ class ExPic extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(size * .22),
-        border: Border.all(color: gold.withOpacity(.5), width: 1.5),
+        borderRadius: BorderRadius.circular(size * .2),
+        boxShadow: [BoxShadow(color: Colors.black.withOpacity(Pal.light ? .10 : .30), blurRadius: 7, offset: Offset(0, 4))],
       ),
       child: Image.asset('assets/exercise-photos/$f', fit: BoxFit.contain, errorBuilder: (_, __, ___) => SizedBox.shrink()),
     );

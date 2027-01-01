@@ -19,14 +19,9 @@ class TellBar extends StatelessWidget {
       child: Container(
         height: h,
         padding: EdgeInsets.only(left: 14, right: 5),
-        decoration: BoxDecoration(
-          color: slim ? (Pal.light ? Color(0xFFF3EDDD) : panel2) : panel,
-          borderRadius: BorderRadius.circular(h / 2),
-          border: Border.all(color: gold.withOpacity(slim ? .55 : .35), width: 1),
-        ),
+        decoration: slim ? raisedDeco(h / 2) : wellDeco(h / 2),
         child: Row(children: [
-          Text('\u2726', style: TextStyle(fontSize: slim ? 15 : 17, color: gold)),
-          SizedBox(width: 10),
+          SizedBox(width: 4),
           Expanded(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: slim ? 14 : 15, fontWeight: hot ? FontWeight.w700 : FontWeight.w500, color: hot ? txt : dim))),
           SizedBox(width: 6),
           PressFx(child: GestureDetector(
@@ -35,8 +30,8 @@ class TellBar extends StatelessWidget {
             child: Container(
               width: h - 10,
               height: h - 10,
-              decoration: BoxDecoration(shape: BoxShape.circle, color: gold),
-              child: Icon(Icons.mic_none_rounded, size: slim ? 21 : 23, color: ink),
+              color: Colors.transparent,
+              child: Icon(Icons.mic_none_rounded, size: slim ? 23 : 25, color: Pal.light ? Color(0xFF9A6700) : gold),
             ),
           )),
         ]),

@@ -339,7 +339,7 @@ class _TodaySheetState extends State<_TodaySheet> {
         onTap: f,
         child: Container(
           padding: EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(12)),
+          decoration: goldDeco(12),
           child: Text(t, style: TextStyle(fontFamily: 'Oswald', fontWeight: FontWeight.w700, fontSize: 13, letterSpacing: .8, color: Color(0xFF1C1500))),
         ),
       ));

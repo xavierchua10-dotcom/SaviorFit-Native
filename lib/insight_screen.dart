@@ -217,24 +217,24 @@ class _InsightState extends State<InsightScreen> {
     String sd(DateTime d) => '${d.day} ${mon[d.month - 1]}';
     final mode = '${data.rawSettings['progressOverviewMode'] ?? 'regular'}';
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, 12, 16, 96),
+      padding: EdgeInsets.fromLTRB(20, 14, 20, 90),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Flexible(child: Text('MUSCLE VOLUME OVERVIEW', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600, letterSpacing: .8))),
-                SizedBox(width: 6),
+                Flexible(child: Text('Sets per muscle', maxLines: 1, overflow: TextOverflow.ellipsis, style: disp(20))),
+                SizedBox(width: 4),
                 PressFx(child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
                   onTap: _infoDialog,
-                  child: Container(width: 15, height: 15, alignment: Alignment.center, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: dim)), child: Text('i', style: TextStyle(fontFamily: 'JBMono', fontSize: 9, fontWeight: FontWeight.w700, color: dim, height: 1))),
+                  child: Padding(padding: EdgeInsets.all(4), child: Icon(Icons.info_outline_rounded, size: 18, color: dim, semanticLabel: 'What is this')),
                 )),
               ]),
-              SizedBox(height: 5),
-              Text.rich(TextSpan(style: TextStyle(fontSize: 12, color: dim), children: [
-                TextSpan(text: '${sd(monday)} \u2013 ${sd(sunday)}', style: TextStyle(fontWeight: FontWeight.w600, color: txt)),
-                if (mode != 'regular') TextSpan(text: ' \u00b7 ${mode == 'intensity' ? 'Intensity' : 'Custom'}'),
-                if (!_hintSeen) TextSpan(text: ' \u00b7 tap a dot', style: TextStyle(color: gold)),
+              Text.rich(TextSpan(style: TextStyle(fontSize: 14, color: dim), children: [
+                TextSpan(text: '${sd(monday)} to ${sd(sunday)}'),
+                if (mode != 'regular') TextSpan(text: ', ${mode == 'intensity' ? 'intensity' : 'custom'}'),
+                if (!_hintSeen) TextSpan(text: ', tap a dot', style: TextStyle(color: txt, fontWeight: FontWeight.w600)),
               ])),
             ]),
           ),
@@ -245,28 +245,17 @@ class _InsightState extends State<InsightScreen> {
               _review(context);
             },
             child: Stack(clipBehavior: Clip.none, children: [
-              Container(
-                width: 28,
-                height: 28,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: Color(0x1FF5A623), borderRadius: BorderRadius.circular(10), border: Border.all(color: Color(0x8CF5A623))),
-                child: Text('\u2726', style: TextStyle(color: Color(0xFFF5A623), fontSize: 13, height: 1)),
-              ),
-              if (_reviewNew) Positioned(top: -2, right: -2, child: Container(width: 8, height: 8, decoration: BoxDecoration(color: Color(0xFF2FD4B4), shape: BoxShape.circle, border: Border.all(color: bg, width: 2)))),
+              Container(width: 42, height: 42, alignment: Alignment.center, decoration: raisedDeco(21), child: Icon(Icons.auto_awesome_rounded, size: 19, color: Pal.light ? Color(0xFF9A6700) : gold, semanticLabel: 'Weekly review')),
+              if (_reviewNew) Positioned(top: 0, right: 0, child: Container(width: 11, height: 11, decoration: BoxDecoration(color: Color(0xFF2FD4B4), shape: BoxShape.circle, border: Border.all(color: bg, width: 2)))),
             ]),
           )),
-          SizedBox(width: 8),
+          SizedBox(width: 10),
           PressFx(child: GestureDetector(
             onTap: _mgSettings,
-            child: Container(
-              width: 28,
-              height: 28,
-              decoration: BoxDecoration(color: Color(0x14FFFFFF), borderRadius: BorderRadius.circular(10), border: Border.all(color: line)),
-              child: Icon(Icons.tune, size: 15, color: dim),
-            ),
+            child: Container(width: 42, height: 42, decoration: raisedDeco(21), child: Icon(Icons.tune_rounded, size: 19, color: txt, semanticLabel: 'Volume settings')),
           )),
         ]),
-        SizedBox(height: 10),
+        SizedBox(height: 8),
         Expanded(child: BodyView(data: data, expand: true, onDotTap: () async {
           if (_hintSeen) return;
           setState(() => _hintSeen = true);

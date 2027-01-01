@@ -31,23 +31,21 @@ class InsightsTab extends StatelessWidget {
         final sel = kinds.contains(picked) ? picked : 'Strength';
         return Column(children: [
           Rise(0, child: Container(
-            margin: EdgeInsets.fromLTRB(16, 8, 16, 0),
-            padding: EdgeInsets.all(3),
-            decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(18)),
+            margin: EdgeInsets.fromLTRB(20, 6, 20, 0),
+            decoration: BoxDecoration(border: Border(bottom: BorderSide(color: line.withOpacity(.7)))),
             child: Row(children: [
               for (final k in kinds)
-                Expanded(
-                  child: PressFx(child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => InsightsCtl.seg.value = k,
-                    child: Container(
-                      padding: EdgeInsets.symmetric(vertical: 9),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(color: sel == k ? panel3 : Colors.transparent, borderRadius: BorderRadius.circular(15)),
-                      child: Text(k, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: sel == k ? txt : dim)),
-                    ),
-                  )),
-                ),
+                PressFx(child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => InsightsCtl.seg.value = k,
+                  child: Container(
+                    height: 46,
+                    margin: EdgeInsets.only(right: 24),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(border: Border(bottom: BorderSide(color: sel == k ? gold : Colors.transparent, width: 3))),
+                    child: Text(k, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: sel == k ? txt : dim)),
+                  ),
+                )),
             ]),
           )),
           Expanded(

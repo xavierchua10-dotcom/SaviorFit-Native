@@ -43,7 +43,7 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
               for (final r in list)
                 Container(
                   margin: EdgeInsets.only(bottom: 8),
-                  decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(22)),
+                  decoration: cardDeco(22),
                   child: PressFx(child: InkWell(
                     borderRadius: BorderRadius.circular(16),
                     onTap: () => Navigator.of(context).pop(r),

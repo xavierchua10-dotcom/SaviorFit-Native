@@ -151,7 +151,7 @@ class _BriefScreenState extends State<BriefScreen> {
         rows.add(Container(
           margin: EdgeInsets.only(bottom: 8),
           padding: EdgeInsets.fromLTRB(12, 10, 4, 10),
-          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(22)),
+          decoration: cardDeco(22),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             SizedBox(width: 46, child: Text(_hm(e.time), style: TextStyle(fontFamily: 'JBMono', fontSize: 12, color: dim))),
             Expanded(

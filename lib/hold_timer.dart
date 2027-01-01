@@ -153,18 +153,22 @@ class _HoldClockState extends State<HoldClock> {
       SizedBox(height: 14),
       SizedBox(
         width: double.infinity,
-        child: PressFx(child: FilledButton(
-          onPressed: () {
+        child: PressFx(child: GestureDetector(
+          onTap: () {
             final s = HoldStore.msAt(DateTime.now()) ~/ 1000;
             HoldStore.clear();
             widget.onStop(s < 1 ? 1 : s);
           },
-          style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Color(0xFF1C1500), minimumSize: Size.fromHeight(54), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.stop_rounded, size: 24),
-            SizedBox(width: 6),
-            Text('STOP', style: TextStyle(fontFamily: 'Oswald', fontSize: 17, fontWeight: FontWeight.w700, letterSpacing: 1.1)),
-          ]),
+          child: Container(
+            height: 60,
+            alignment: Alignment.center,
+            decoration: goldDeco(18),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.stop_rounded, size: 26, color: inkOnGold),
+              SizedBox(width: 6),
+              Text('Stop', style: disp(23, color: inkOnGold, w: FontWeight.w700)),
+            ]),
+          ),
         )),
       ),
       cancel,
@@ -190,7 +194,7 @@ class HoldStep extends StatelessWidget {
           width: 52,
           height: 46,
           alignment: Alignment.center,
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: line)),
+          decoration: raisedDeco(14),
           child: Text(by > 0 ? '+$by' : '\u2212${-by}', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: txt)),
         ),
       ));

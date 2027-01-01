@@ -186,7 +186,7 @@ class _StepsViewState extends State<StepsView> {
           SizedBox(height: 12),
           Container(
             padding: EdgeInsets.fromLTRB(14, 16, 14, 12),
-            decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(24)),
+            decoration: cardDeco(24),
             child: LayoutBuilder(builder: (context, box) {
               const h = 130.0;
               final goalY = h - (c.goal / maxV) * h;
@@ -242,7 +242,7 @@ class _StepsViewState extends State<StepsView> {
 
   Widget _stat(String v, String l) => Container(
         padding: EdgeInsets.all(16),
-        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(20)),
+        decoration: cardDeco(20),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(v, style: TextStyle(fontFamily: 'Oswald', fontSize: 22, fontWeight: FontWeight.w600, color: txt)),
           SizedBox(height: 2),
@@ -254,7 +254,7 @@ class _StepsViewState extends State<StepsView> {
 
   Widget _intro(StepsCtl c) => Container(
         padding: EdgeInsets.all(22),
-        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(24)),
+        decoration: cardDeco(24),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Container(width: 52, height: 52, decoration: BoxDecoration(shape: BoxShape.circle, color: _stepCol.withOpacity(.16)), child: Icon(Icons.directions_walk_rounded, color: _stepCol, size: 28)),
           SizedBox(height: 14),

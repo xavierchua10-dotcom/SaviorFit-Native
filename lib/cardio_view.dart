@@ -83,35 +83,27 @@ class CardioStrip extends StatelessWidget {
     final w = computeWeeklyCardio(data), goal = cardioGoalMin(data);
     final mins = (w.totalSec / 60).round();
     final pct = (w.totalSec / 60 / goal).clamp(0, 1).toDouble();
-    final dayMax = math.max(30 * 60, w.days.reduce(math.max));
-    final today = DateTime.now().weekday - 1;
     return PressFx(child: GestureDetector(
       onTap: onTap,
+      behavior: HitTestBehavior.opaque,
       child: Container(
-        padding: EdgeInsets.fromLTRB(14, 9, 14, 9),
-        decoration: BoxDecoration(color: Color(0xF01C1F24), borderRadius: BorderRadius.circular(16), border: Border.all(color: Color(0x594FC3D9))),
-        child: Row(children: [
-          SizedBox(width: 40, height: 40, child: CustomPaint(painter: _Ring(pct, 5))),
-          SizedBox(width: 12),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('CARDIO THIS WEEK', style: TextStyle(fontFamily: 'JBMono', fontSize: 10, letterSpacing: 1.1, fontWeight: FontWeight.w700, color: faint)),
-            SizedBox(height: 2),
-            Text.rich(TextSpan(children: [
-              TextSpan(text: '$mins ', style: TextStyle(fontFamily: 'Oswald', fontSize: 20, fontWeight: FontWeight.w700, color: txt)),
-              TextSpan(text: 'of $goal min', style: TextStyle(fontSize: 12, color: dim)),
-            ])),
-          ])),
-          if (false) Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            for (int i = 0; i < 7; i++)
-              Container(
-                width: 5,
-                height: w.days[i] > 0 ? math.max(6, (w.days[i] / dayMax * 28)).toDouble() : 4,
-                margin: EdgeInsets.symmetric(horizontal: 1.5),
-                decoration: BoxDecoration(color: w.days[i] > 0 ? cardioBlue : (i == today ? gold.withOpacity(.6) : line), borderRadius: BorderRadius.circular(3)),
-              ),
+        padding: EdgeInsets.only(top: 14, bottom: 8),
+        decoration: BoxDecoration(border: Border(top: BorderSide(color: line.withOpacity(.65)))),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Expanded(child: Text('Cardio this week', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: txt))),
+            Text('$mins of $goal min  \u203a', style: TextStyle(fontSize: 15, color: dim)),
           ]),
-          SizedBox(width: 8),
-          Text('\u203a', style: TextStyle(fontSize: 22, color: cardioBlue)),
+          SizedBox(height: 11),
+          Container(
+            height: 12,
+            decoration: wellDeco(6),
+            alignment: Alignment.centerLeft,
+            child: FractionallySizedBox(
+              widthFactor: pct <= 0 ? 0.0 : pct.clamp(.05, 1.0).toDouble(),
+              child: Container(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF7FDDF0), Color(0xFF369FB8)]), borderRadius: BorderRadius.circular(6))),
+            ),
+          ),
         ]),
       ),
     ));
@@ -179,7 +171,7 @@ class _CardioOverviewState extends State<CardioOverview> {
       SizedBox(height: 16),
       Container(
         padding: EdgeInsets.all(16),
-        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(22)),
+        decoration: cardDeco(22),
         child: Column(children: [
           SizedBox(
             width: 130,
@@ -200,7 +192,7 @@ class _CardioOverviewState extends State<CardioOverview> {
       SizedBox(height: 12),
       Container(
         padding: EdgeInsets.all(16),
-        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(22)),
+        decoration: cardDeco(22),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Text('MINUTES PER DAY', style: TextStyle(fontFamily: 'JBMono', fontSize: 10.5, letterSpacing: 1.1, fontWeight: FontWeight.w700, color: faint)),
@@ -225,7 +217,7 @@ class _CardioOverviewState extends State<CardioOverview> {
       if (acts.isNotEmpty)
         Container(
           padding: EdgeInsets.all(14),
-          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(22)),
+          decoration: cardDeco(22),
           child: Column(children: [
             for (final a in acts)
               Padding(
@@ -248,7 +240,7 @@ class _CardioOverviewState extends State<CardioOverview> {
         Container(
           width: double.infinity,
           padding: EdgeInsets.all(16),
-          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(22)),
+          decoration: cardDeco(22),
           child: Column(children: [
             Text('No cardio logged this week', style: TextStyle(fontWeight: FontWeight.w800, color: txt)),
             SizedBox(height: 4),

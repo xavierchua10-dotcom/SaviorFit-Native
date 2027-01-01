@@ -142,122 +142,100 @@ class _ProfileHeroState extends State<ProfileHero> with SingleTickerProviderStat
     final data = widget.data;
     final p = profileStats(data);
     final av = data.isGuest ? 'guest' : (data.rawSettings['avatar'] is String ? data.rawSettings['avatar'] as String : null);
-    Widget stat(String v, String u, String l, {bool flame = false}) => Container(
-          padding: EdgeInsets.fromLTRB(14, 14, 14, 12),
-          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: Color(0x1AFFFFFF))),
-          child: Stack(clipBehavior: Clip.none, children: [
-            if (flame && p.streak > 0)
-              Positioned(
-                right: -6,
-                top: -8,
-                child: IgnorePointer(child: SizedBox(width: 56, height: 66, child: AnimatedBuilder(animation: _flame, builder: (_, __) => CustomPaint(painter: _FlamePainter(_flame.value, p.streak))))),
-              ),
-            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text.rich(TextSpan(children: [
-                TextSpan(text: v, style: TextStyle(fontFamily: 'Oswald', fontSize: 26, fontWeight: FontWeight.w700, color: txt, height: 1)),
-                if (u.isNotEmpty) TextSpan(text: ' $u', style: TextStyle(fontSize: 12, color: faint)),
-              ]), maxLines: 1),
-              SizedBox(height: 7),
-              Text(l.toUpperCase(), style: TextStyle(fontFamily: 'JBMono', fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1.2, color: faint)),
+    final canEdit = !data.isGuest && widget.uid != null && widget.onData != null;
+    Widget stat(String v, String l, {bool flame = false}) => Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(v, style: disp(29, h: 1.2)))),
+              if (flame && p.streak > 0)
+                Transform.translate(
+                  offset: Offset(0, -4),
+                  child: IgnorePointer(child: SizedBox(width: 34, height: 36, child: AnimatedBuilder(animation: _flame, builder: (_, __) => CustomPaint(painter: _FlamePainter(_flame.value, p.streak))))),
+                ),
             ]),
+            Text(l, style: TextStyle(fontSize: 14, color: dim)),
           ]),
         );
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Container(
-        padding: EdgeInsets.fromLTRB(18, 20, 18, 18),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [gold.withOpacity(.16), panel], stops: [0, .55]),
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: gold.withOpacity(.55)),
-          boxShadow: [BoxShadow(color: Color(0x59000000), blurRadius: 40, offset: Offset(0, 14))],
+      Row(children: [
+        PressFx(child: GestureDetector(
+          onTap: canEdit ? () => pickAvatar(context, data, widget.uid!, widget.onData!) : null,
+          child: SizedBox(
+            width: 74,
+            height: 72,
+            child: Stack(clipBehavior: Clip.none, children: [
+              Container(
+                width: 68,
+                height: 68,
+                clipBehavior: Clip.antiAlias,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(center: Alignment(-.3, -.5), radius: .9, colors: [Color(0xFF3A3A3A), Colors.black]),
+                  boxShadow: [BoxShadow(color: Colors.black.withOpacity(Pal.light ? .18 : .45), blurRadius: 12, offset: Offset(0, 7))],
+                ),
+                child: av == null ? Image.asset('assets/logo-mark.png', width: 58, height: 58, fit: BoxFit.contain) : AvatarBadge(av, size: 44, bare: true),
+              ),
+              if (canEdit)
+                Positioned(
+                  right: 0,
+                  bottom: 0,
+                  child: Container(width: 28, height: 28, decoration: raisedDeco(14), child: Icon(Icons.edit_outlined, size: 14, color: txt, semanticLabel: 'Change picture')),
+                ),
+            ]),
+          ),
+        )),
+        SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(profileName(data), maxLines: 1, style: disp(27, h: 1.2))),
+            Text(p.since.isNotEmpty ? 'Lifting since ${p.since}' : 'Ready to log your first workout', style: TextStyle(fontSize: 14, color: dim)),
+          ]),
         ),
-        child: Column(children: [
-          Row(children: [
-            Container(
-              width: 68,
-              height: 68,
-              clipBehavior: Clip.antiAlias,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.black, border: Border.all(color: gold, width: 2.5)),
-              child: av == null ? Image.asset('assets/logo-mark.png', width: 68, height: 68, fit: BoxFit.cover) : AvatarBadge(av, size: 44, bare: true),
-            ),
-            SizedBox(width: 14),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(profileName(data).toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Oswald', fontSize: 26, fontWeight: FontWeight.w700, color: txt, height: 1.05)),
-                SizedBox(height: 4),
-                Text(p.since.isNotEmpty ? 'Lifting since ${p.since}' : 'Ready to log your first workout', style: TextStyle(fontSize: 12, color: faint, fontWeight: FontWeight.w500)),
-              ]),
-            ),
-          ]),
-          SizedBox(height: 16),
-          Row(children: [
-            Expanded(
-              child: PressFx(child: GestureDetector(
-                onTap: () => shareProfile(context, data),
-                child: Container(
-                  height: 44,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(12)),
-                  child: Text('SHARE PROFILE', style: TextStyle(fontFamily: 'Oswald', fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: .85, color: Color(0xFF1C1500))),
-                ),
-              )),
-            ),
-            if (!data.isGuest && widget.uid != null && widget.onData != null) ...[
-              SizedBox(width: 10),
-              PressFx(child: GestureDetector(
-                onTap: () => pickAvatar(context, data, widget.uid!, widget.onData!),
-                child: Container(width: 44, height: 44, decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: gold.withOpacity(.55))), child: Icon(Icons.edit_outlined, size: 18, color: gold)),
-              )),
-            ],
-          ]),
-        ]),
-      ),
-      SizedBox(height: 12),
-      Row(children: [
-        Expanded(child: stat(_big(data, p.totalKg), data.unit, 'Total lifted')),
         SizedBox(width: 10),
-        Expanded(child: stat('${p.workouts}', '', 'Workouts')),
+        PressFx(child: GestureDetector(
+          onTap: () => shareProfile(context, data),
+          child: Container(
+            height: 46,
+            padding: EdgeInsets.symmetric(horizontal: 20),
+            alignment: Alignment.center,
+            decoration: goldDeco(23),
+            child: Text('Share', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: inkOnGold)),
+          ),
+        )),
       ]),
-      SizedBox(height: 10),
-      Row(children: [
-        Expanded(child: stat('${p.streak}', p.streak == 1 ? 'wk' : 'wks', 'Week streak', flame: true)),
-        SizedBox(width: 10),
-        Expanded(child: stat('${p.prs}', '', 'Personal records')),
-      ]),
-      Container(
-        margin: EdgeInsets.only(top: 12),
-        padding: EdgeInsets.fromLTRB(16, 14, 16, 4),
-        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: Color(0x1AFFFFFF))),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('BEST LIFTS', style: TextStyle(fontFamily: 'JBMono', fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.5, color: gold)),
-          SizedBox(height: 8),
-          if (p.top.isEmpty) Padding(padding: EdgeInsets.only(top: 4, bottom: 14), child: Text('Log a few workouts and your heaviest lifts show up here.', style: TextStyle(fontSize: 13, color: faint))),
-          for (final l in p.top)
-            Container(
-              padding: EdgeInsets.symmetric(vertical: 11),
-              decoration: BoxDecoration(border: Border(top: BorderSide(color: Color(0x12FFFFFF)))),
-              child: Row(children: [
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(l.name, style: TextStyle(fontWeight: FontWeight.w500, fontSize: 14, color: txt)),
-                    Padding(padding: EdgeInsets.only(top: 1), child: Text('\u00d7 ${l.reps} rep${l.reps == 1 ? '' : 's'}', style: TextStyle(fontSize: 11, color: faint))),
-                  ]),
-                ),
-                SizedBox(
-                  width: 84,
-                  child: Text.rich(
-                    TextSpan(children: [
-                      TextSpan(text: data.w(l.kg), style: TextStyle(fontFamily: 'JBMono', fontWeight: FontWeight.w700, fontSize: 17, color: gold)),
-                      TextSpan(text: ' ${data.unit}', style: TextStyle(fontFamily: 'JBMono', fontSize: 10, color: faint)),
-                    ]),
-                    textAlign: TextAlign.right,
-                  ),
-                ),
-              ]),
-            ),
-        ]),
+      SizedBox(height: 22),
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Text.rich(TextSpan(children: [TextSpan(text: _big(data, p.totalKg), style: disp(62)), TextSpan(text: ' ${data.unit}', style: disp(28, color: dim))])),
       ),
+      Text('lifted in total', style: TextStyle(fontSize: 15, color: dim)),
+      SizedBox(height: 18),
+      Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+        stat('${p.workouts}', p.workouts == 1 ? 'workout' : 'workouts'),
+        SizedBox(width: 10),
+        stat('${p.streak}', 'week streak', flame: true),
+        SizedBox(width: 10),
+        stat('${p.prs}', p.prs == 1 ? 'record' : 'records'),
+      ]),
+      SizedBox(height: 26),
+      Text('Best lifts', style: disp(22)),
+      SizedBox(height: 4),
+      if (p.top.isEmpty) Padding(padding: EdgeInsets.only(top: 4, bottom: 14), child: Text('Log a few workouts and your heaviest lifts show up here.', style: TextStyle(fontSize: 14, color: dim))),
+      for (final l in p.top)
+        Container(
+          padding: EdgeInsets.symmetric(vertical: 14),
+          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: line.withOpacity(.65)))),
+          child: Row(children: [
+            Expanded(child: Text(l.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16, color: txt))),
+            SizedBox(width: 10),
+            Text.rich(TextSpan(children: [
+              TextSpan(text: '${data.w(l.kg)} ${data.unit}', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: txt)),
+              TextSpan(text: ' \u00d7 ${l.reps}', style: TextStyle(fontSize: 16, color: dim)),
+            ])),
+          ]),
+        ),
     ]);
   }
 }

@@ -263,12 +263,12 @@ class _SummarySheetState extends State<_SummarySheet> {
     return Container(
       margin: EdgeInsets.only(bottom: 10),
       padding: EdgeInsets.all(14),
-      decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(20)),
+      decoration: cardDeco(20),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Expanded(
             child: Text.rich(TextSpan(children: [
-              TextSpan(text: it.name, style: TextStyle(fontFamily: 'Oswald', fontSize: 15, fontWeight: FontWeight.w600, color: txt)),
+              TextSpan(text: it.name, style: disp(17)),
               if (it.hasPR) TextSpan(text: '  PR', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: gold)),
             ])),
           ),
@@ -278,6 +278,39 @@ class _SummarySheetState extends State<_SummarySheet> {
         metrics,
         if (it.sub != null) Padding(padding: EdgeInsets.only(top: 8), child: Text('${it.sub![0].toUpperCase()}${it.sub!.substring(1)}.', style: TextStyle(fontSize: 12, color: dim))),
         if (foot != null) Padding(padding: EdgeInsets.only(top: 8), child: Text(foot, style: TextStyle(fontSize: 11.5, color: faint))),
+      ]),
+    );
+  }
+
+  /// The gold top: what you just finished, in big numbers.
+  Widget _done(WorkoutSession s, double vol) {
+    final prs = s.exercises.fold<int>(0, (a, e) => a + e.sets.where((x) => x.isPR).length);
+    String n(double v) => v.round().toString().replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},');
+    Widget st(String v, String l) => Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(v, style: disp(27, color: inkOnGold))),
+            Text(l, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500, color: inkOnGold)),
+          ]),
+        );
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.fromLTRB(22, 20, 18, 20),
+      decoration: heroDeco(26),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Workout saved', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: inkOnGold)),
+        SizedBox(height: 4),
+        FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text('${s.title}\ndone', maxLines: 2, style: disp(58, color: inkOnGold, w: FontWeight.w700, h: 1.06))),
+        SizedBox(height: 16),
+        if (vol > 0) ...[
+          FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text('${n(vol)} ${widget.data.unit}', style: disp(40, color: inkOnGold))),
+          Text('lifted in total', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500, color: inkOnGold)),
+          SizedBox(height: 14),
+        ],
+        Row(children: [
+          st('${s.setCount}', s.setCount == 1 ? 'set' : 'sets'),
+          if (s.duration != null) st(fmtDur(s.duration!), 'time') else st('${s.exercises.length}', s.exercises.length == 1 ? 'exercise' : 'exercises'),
+          st('$prs', prs == 1 ? 'new record' : 'new records'),
+        ]),
       ]),
     );
   }
@@ -296,16 +329,17 @@ class _SummarySheetState extends State<_SummarySheet> {
     final h = MediaQuery.of(context).size.height;
     return SafeArea(
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: h * .88),
+        constraints: BoxConstraints(maxHeight: h * .92),
         child: Padding(
           padding: EdgeInsets.fromLTRB(18, 10, 18, 12),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: line, borderRadius: BorderRadius.circular(4)))),
-            SizedBox(height: 14),
-            Text('SESSION DONE', style: TextStyle(fontFamily: 'Oswald', fontSize: 20, fontWeight: FontWeight.w600, letterSpacing: .5, color: txt)),
-            SizedBox(height: 2),
-            Text('${s.title} · ${sum.items.length} exercise${sum.items.length == 1 ? '' : 's'} · ${s.setCount} sets · ${vol.round()} ${d.unit}', style: TextStyle(fontSize: 12.5, color: dim)),
             SizedBox(height: 12),
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            _done(s, vol),
+            SizedBox(height: 16),
             Row(children: [
               if (sum.tally('up') > 0) _chip('${sum.tally('up')} up', 'up'),
               if (sum.tally('same') > 0) _chip('${sum.tally('same')} same', 'same'),
@@ -313,9 +347,6 @@ class _SummarySheetState extends State<_SummarySheet> {
               if (sum.tally('first') > 0) _chip('${sum.tally('first')} new', 'first'),
             ]),
             SizedBox(height: 12),
-            Flexible(
-              child: SingleChildScrollView(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   if (loading || recap != null)
                     Container(
                       width: double.infinity,
@@ -336,11 +367,11 @@ class _SummarySheetState extends State<_SummarySheet> {
                 ]),
               ),
             ),
-            SizedBox(height: 8),
+            SizedBox(height: 12),
             Row(children: [
-              Expanded(child: PressFx(child: OutlinedButton(onPressed: () => shareWorkout(d, s), child: Text('Share')))),
-              SizedBox(width: 10),
-              Expanded(child: PressFx(child: FilledButton(style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Color(0xFF1A1300)), onPressed: () => Navigator.pop(context), child: Text('Done')))),
+              Expanded(child: PressFx(child: GestureDetector(onTap: () => shareWorkout(d, s), child: Container(height: 56, alignment: Alignment.center, decoration: raisedDeco(18), child: Text('Share', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: txt)))))),
+              SizedBox(width: 12),
+              Expanded(child: PressFx(child: GestureDetector(onTap: () => Navigator.pop(context), child: Container(height: 56, alignment: Alignment.center, decoration: goldDeco(18), child: Text('Done', style: disp(21, color: inkOnGold, w: FontWeight.w700)))))),
             ]),
           ]),
         ),

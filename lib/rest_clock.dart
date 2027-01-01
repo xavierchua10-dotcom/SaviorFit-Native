@@ -26,7 +26,8 @@ class RestClock extends StatelessWidget {
           child: Container(
             height: 38,
             padding: EdgeInsets.fromLTRB(8, 0, 14, 0),
-            decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(99), border: Border.all(color: gold.withOpacity(.5))),
+            margin: EdgeInsets.only(right: 8),
+            decoration: wellDeco(99),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               SizedBox(width: 24, height: 24, child: CustomPaint(painter: _RingPainter(frac))),
               SizedBox(width: 8),
@@ -39,6 +40,7 @@ class RestClock extends StatelessWidget {
     if (timer.justDone) {
       return Container(
         height: 38,
+        margin: EdgeInsets.only(right: 8),
         padding: EdgeInsets.symmetric(horizontal: 16),
         alignment: Alignment.center,
         decoration: BoxDecoration(color: ok, borderRadius: BorderRadius.circular(99)),
@@ -120,7 +122,7 @@ class _RestCardState extends State<_RestCard> {
                 child: Container(
                   height: 42,
                   alignment: Alignment.center,
-                  decoration: BoxDecoration(color: main ? gold : panel3, borderRadius: BorderRadius.circular(13)),
+                  decoration: main ? goldDeco(13) : raisedDeco(13),
                   child: Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: main ? Color(0xFF1C1500) : txt)),
                 ),
               )),

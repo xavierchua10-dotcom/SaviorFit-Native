@@ -16,7 +16,6 @@ import 'profile_hero.dart';
 import 'log_screen.dart';
 import 'models.dart';
 import 'profile_screen.dart';
-import 'extras.dart';
 import 'achievements.dart';
 import 'login_screen.dart';
 import 'pro.dart';
@@ -87,6 +86,9 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin, Wi
   /// Opens the Tell Coach page. [mic] starts listening straight away.
   /// The slim chat bar shows during a workout, but hides while the keyboard is open (so it never covers what you type).
   bool _showPill(UserData cur) => tab == 0 && cur.active != null && cur.active!.exercises.isNotEmpty && View.of(context).viewInsets.bottom == 0;
+
+  /// Resting during a workout on the Log tab: the rest bar sits on the tab bar (the clock on top is for the other tabs).
+  bool _restHere(UserData cur) => _showPill(cur) && timer.running;
 
   bool _coachOpen = false;
   Future<void> _openCoach(UserData cur, {bool mic = false}) async {
@@ -360,7 +362,7 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin, Wi
           HoldStore.sound = cur.restSound;
           HoldStore.vibrate = cur.restVibrate;
           timer.alerts = cur.rawDoc['fcmTokenUpdatedAt'] != 0; // 0 = switched off on purpose in Settings
-          return Column(children: [
+          return DecoratedBox(decoration: pageDeco(), child: Column(children: [
             ValueListenableBuilder<bool>(valueListenable: fullPage, builder: (c, full, _) => full ? SizedBox(height: MediaQuery.of(c).padding.top) : _topBar(c, cur)),
             if (cur.isGuest)
               PressFx(child: GestureDetector(
@@ -397,12 +399,12 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin, Wi
                   bottom: 0,
                   child: ValueListenableBuilder<bool>(
                    valueListenable: fullPage,
-                   builder: (c, full, _) => full ? SizedBox.shrink() : Padding(
-                   padding: EdgeInsets.fromLTRB(14, 0, 14, 10 + MediaQuery.of(context).padding.bottom),
-                   child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    if (_showPill(cur))
+                   builder: (c, full, _) => full ? SizedBox.shrink() : AnimatedBuilder(
+                    animation: timer,
+                    builder: (context, _) => Column(mainAxisSize: MainAxisSize.min, children: [
+                    if (_showPill(cur) && !_restHere(cur))
                       Padding(
-                        padding: EdgeInsets.only(bottom: 8),
+                        padding: EdgeInsets.fromLTRB(14, 0, 14, 10),
                         child: Center(
                           heightFactor: 1,
                           child: ConstrainedBox(
@@ -411,29 +413,34 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin, Wi
                           ),
                         ),
                       ),
+                    if (_restHere(cur)) RestDock(timer: timer, next: _pillText(cur).hot ? _pillText(cur).text : null, onTell: () => _openCoach(cur), onMic: () => _openCoach(cur, mic: true)),
                     Container(
-                    decoration: BoxDecoration(color: Pal.light ? Color(0xFFF3EDDD) : panel2, borderRadius: BorderRadius.circular(28), border: Border.all(color: line, width: .5)),
-                    padding: EdgeInsets.all(6),
-                    child: Center(
-                      heightFactor: 1,
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(maxWidth: 480),
-                        child: Row(children: [
-                          for (int i = 0; i < _tabs.length; i++) ...[
-                            if (i == 2) Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: AddButton(key: TourCtl.key('addBtn'), onTap: () => _openAdd(cur))),
-                            Expanded(child: TabItem(key: TourCtl.key('tab$i'), label: _tabs[i][0], svg: _tabs[i][1], active: tab == i, onTap: () => go(i))),
-                          ],
-                        ]),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: Pal.light ? [Color(0xFFFFFDF8), Color(0xFFF1E9D7)] : [Color(0xFF2B323D), Color(0xFF1B2027)]),
+                        border: Border(top: BorderSide(color: Pal.light ? Color(0xFFE2D9C3) : Color(0x17FFFFFF))),
+                        boxShadow: [BoxShadow(color: Colors.black.withOpacity(Pal.light ? .06 : .30), blurRadius: 14, offset: Offset(0, -5))],
+                      ),
+                      padding: EdgeInsets.fromLTRB(6, 6, 6, 6 + MediaQuery.of(context).padding.bottom),
+                      child: Center(
+                        heightFactor: 1,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: 480),
+                          child: Row(children: [
+                            for (int i = 0; i < _tabs.length; i++) ...[
+                              if (i == 2) Expanded(child: Center(child: AddButton(key: TourCtl.key('addBtn'), onTap: () => _openAdd(cur)))),
+                              Expanded(child: TabItem(key: TourCtl.key('tab$i'), label: _tabs[i][0], svg: _tabs[i][1], active: tab == i, onTap: () => go(i))),
+                            ],
+                          ]),
+                        ),
                       ),
                     ),
-                  ),
                    ]),
                   ),
                   ),
                 ),
               ]),
             ),
-          ]);
+          ]));
         },
       ),
     );
@@ -441,21 +448,23 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin, Wi
 
   /// Logo (or the page title) on the left, week streak on the right. Everything else moved into the + button and Profile.
   Widget _topBar(BuildContext context, UserData cur) {
-    final title = tab == 1 ? 'History' : (tab == 2 ? 'Insights' : null);
+    final title = const [null, 'History', 'Insights', 'Profile'][tab];
     return Container(
-      padding: EdgeInsets.fromLTRB(18, MediaQuery.of(context).padding.top + 6, 18, 4),
-      decoration: BoxDecoration(color: bg),
+      padding: EdgeInsets.fromLTRB(20, MediaQuery.of(context).padding.top + 8, 12, 4),
       child: SizedBox(
         height: 48,
         child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           title == null
               ? Image.asset(Pal.light ? 'assets/logo-mark-light.png' : 'assets/logo-mark.png', height: 46, errorBuilder: (_, __, ___) => SizedBox(height: 46))
-              : Text(title, style: TextStyle(fontFamily: 'Oswald', fontSize: 30, fontWeight: FontWeight.w600, height: 1.1)),
+              : Text(title, style: disp(32)),
           AnimatedBuilder(
             animation: timer,
             builder: (context, _) => Row(children: [
               StreakPill(weeks: profileStats(cur).streak, onTap: () => go(3), compact: timer.running || timer.justDone),
-              SizedBox(width: 8),
+              SizedBox(width: 4),
+              if (_restHere(cur))
+                HeaderBtn(key: TourCtl.key('restBtn'), svg: svgClock, onTap: () => showRestPicker(context, cur.restSeconds, timer))
+              else
               RestClock(
                 timer: timer,
                 idle: HeaderBtn(key: TourCtl.key('restBtn'), svg: svgClock, onTap: () => showRestPicker(context, cur.restSeconds, timer)),
@@ -480,11 +489,11 @@ class HeaderBtn extends StatelessWidget {
     return PressFx(child: GestureDetector(
       onTap: onTap,
       child: Container(
-        width: 34,
-        height: 34,
-        decoration: BoxDecoration(color: accent ? gold : panel2, borderRadius: BorderRadius.circular(12), border: Border.all(color: accent ? gold : line)),
+        width: 44,
+        height: 44,
+        color: Colors.transparent,
         child: Stack(alignment: Alignment.center, children: [
-          Svg(svg, size: 18, color: fg),
+          Svg(svg, size: 23, color: fg),
           if (spark) Positioned(top: 2, right: 2, child: Svg(svgSpark, size: 9, color: ink)),
         ]),
       ),
@@ -532,7 +541,7 @@ class _TabItemState extends State<TabItem> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final c = widget.active ? (Pal.light ? Color(0xFF2A2418) : txt) : faint;
+    final c = widget.active ? (Pal.light ? Color(0xFF9A6700) : gold) : dim;
     final curved = CurvedAnimation(parent: pop, curve: Curves.easeOut);
     return Listener(
       onPointerDown: (_) => setState(() => pressed = true),
@@ -551,15 +560,13 @@ class _TabItemState extends State<TabItem> with SingleTickerProviderStateMixin {
               AnimatedBuilder(
                 animation: curved,
                 builder: (context, child) => Transform.translate(offset: Offset(0, _dy.transform(curved.value)), child: Transform.scale(scale: _sc.transform(curved.value), child: child)),
-                child: AnimatedContainer(
-                  duration: Duration(milliseconds: 220),
-                  padding: EdgeInsets.symmetric(horizontal: 18, vertical: 5),
-                  decoration: BoxDecoration(color: widget.active ? (Pal.light ? Color(0xFFF2D98C) : gold.withOpacity(.28)) : Colors.transparent, borderRadius: BorderRadius.circular(16)),
-                  child: Svg(widget.svg, size: 19, color: c),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(vertical: 4),
+                  child: Svg(widget.svg, size: 23, color: c),
                 ),
               ),
               SizedBox(height: 3),
-              Text(widget.label[0] + widget.label.substring(1).toLowerCase(), style: TextStyle(fontSize: 11.5, fontWeight: widget.active ? FontWeight.w700 : FontWeight.w500, color: widget.active ? txt : faint)),
+              Text(widget.label[0] + widget.label.substring(1).toLowerCase(), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: c)),
             ]),
           ),
         ),
@@ -568,34 +575,60 @@ class _TabItemState extends State<TabItem> with SingleTickerProviderStateMixin {
   }
 }
 
-class RestPill extends StatelessWidget {
-  RestPill({super.key, required this.timer});
+/// Rest time during a workout, sitting right on the tab bar: time, what is next, +15 s, skip and the mic.
+class RestDock extends StatelessWidget {
+  RestDock({super.key, required this.timer, required this.onTell, required this.onMic, this.next});
   final RestTimer timer;
+  final String? next;
+  final VoidCallback onTell, onMic;
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: timer,
-      builder: (context, _) {
-        if (!timer.running) return SizedBox.shrink();
-        final r = timer.remaining;
-        return Container(
-          padding: EdgeInsets.fromLTRB(16, 6, 6, 6),
-          decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(26), border: Border.all(color: gold.withOpacity(.6))),
+    final r = timer.remaining;
+    final frac = timer.total == 0 ? 0.0 : (r / timer.total).clamp(0.0, 1.0);
+    Widget btn(String t, VoidCallback f) => PressFx(child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: f,
+          child: Container(height: 48, padding: EdgeInsets.symmetric(horizontal: 11), alignment: Alignment.center, child: Text(t, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: txt))),
+        ));
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: Pal.light ? [Color(0xFFFFFFFF), Color(0xFFF4EBD6)] : [Color(0xFF3C4552), Color(0xFF2D343F)]),
+        boxShadow: [BoxShadow(color: Colors.black.withOpacity(Pal.light ? .08 : .34), blurRadius: 14, offset: Offset(0, -6))],
+      ),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        FractionallySizedBox(widthFactor: frac, child: Container(height: 4, color: gold)),
+        Padding(
+          padding: EdgeInsets.fromLTRB(20, 2, 10, 4),
           child: Row(children: [
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => showRestPopover(context, timer),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                    Text('Rest', style: TextStyle(fontSize: 14.5, color: dim)),
+                    SizedBox(width: 10),
+                    Text(fmtMMSS(r), style: disp(next == null ? 29 : 25, h: 1.25).copyWith(fontFeatures: [FontFeature.tabularFigures()])),
+                  ]),
+                  if (next != null)
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: onTell,
+                      child: Padding(padding: EdgeInsets.only(bottom: 4), child: Text(next!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: dim))),
+                    ),
+                ]),
+              ),
+            ),
+            btn('+15 s', () => timer.add(15)),
+            btn('Skip', timer.stop),
             PressFx(child: GestureDetector(
-              onTap: () => showHourglass(context, timer),
-              child: Row(children: [
-                Icon(Icons.hourglass_bottom, color: gold, size: 20),
-                SizedBox(width: 10),
-                Text('${r ~/ 60}:${(r % 60).toString().padLeft(2, '0')}', style: TextStyle(fontFamily: 'JBMono', fontWeight: FontWeight.w700, fontSize: 20, color: gold)),
-              ]),
+              behavior: HitTestBehavior.opaque,
+              onTap: onMic,
+              child: SizedBox(width: 44, height: 48, child: Icon(Icons.mic_none_rounded, size: 24, color: Pal.light ? Color(0xFF9A6700) : gold, semanticLabel: 'Tell me a set')),
             )),
-            Spacer(),
-            PressFx(child: TextButton(onPressed: () => timer.add(15), child: Text('+15s', style: TextStyle(color: txt, fontWeight: FontWeight.w700)))),
-            PressFx(child: TextButton(onPressed: timer.stop, child: Text('Skip', style: TextStyle(color: dim, fontWeight: FontWeight.w700)))),
           ]),
-        );
-      },
+        ),
+      ]),
     );
   }
 }

@@ -640,7 +640,7 @@ class _GymMapScreenState extends State<GymMapScreen> {
                   child: Container(
                     height: 44,
                     padding: EdgeInsets.symmetric(horizontal: 14),
-                    decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(22)),
+                    decoration: goldDeco(22),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       _finding ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: bg)) : Icon(Icons.fitness_center, size: 18, color: bg),
                       SizedBox(width: 8),
@@ -697,7 +697,7 @@ class _GymMapScreenState extends State<GymMapScreen> {
                 child: Container(
                   height: 56,
                   alignment: Alignment.center,
-                  decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(14)),
+                  decoration: goldDeco(14),
                   child: Text('SAVE GYM', style: TextStyle(fontFamily: 'Oswald', fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: 1.5, color: Colors.black)),
                 ),
               ),
@@ -1478,6 +1478,9 @@ class GymHere extends StatefulWidget {
   final bool active;
   /// True while this card is showing its own "Next here", so Log hides its other suggestion.
   static final ValueNotifier<bool> suggesting = ValueNotifier<bool>(false);
+
+  /// Opens "My gyms" (the button on Log calls this).
+  static VoidCallback? openGyms;
   @override
   State<GymHere> createState() => _GymHereState();
 }
@@ -1490,6 +1493,7 @@ class _GymHereState extends State<GymHere> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    GymHere.openGyms = _myGyms;
     WidgetsBinding.instance.addObserver(this);
     GymStore.list.addListener(_check);
     GymStore.load().then((_) => _check());
@@ -1499,6 +1503,7 @@ class _GymHereState extends State<GymHere> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    if (GymHere.openGyms == _myGyms) GymHere.openGyms = null;
     GymStore.list.removeListener(_check);
     GymPlaces.changed.removeListener(_check);
     scheduleMicrotask(() => GymHere.suggesting.value = false);
@@ -1608,31 +1613,6 @@ class _GymHereState extends State<GymHere> with WidgetsBindingObserver {
     );
   }
 
-  Widget _findButton() {
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Padding(
-        padding: EdgeInsets.only(bottom: 12),
-        child: PressFx(
-          child: GestureDetector(
-            onTap: _myGyms,
-            child: Container(
-              height: 40,
-              padding: EdgeInsets.symmetric(horizontal: 14),
-              decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), border: Border.all(color: gold.withOpacity(.55))),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(Icons.place_outlined, size: 18, color: gold),
-                SizedBox(width: 6),
-                Text('My gyms', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: gold)),
-                Icon(Icons.arrow_drop_down, size: 20, color: gold),
-              ]),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   void _tell(bool on) {
     if (GymHere.suggesting.value == on) return;
     WidgetsBinding.instance.addPostFrameCallback((_) => GymHere.suggesting.value = on);
@@ -1645,7 +1625,7 @@ class _GymHereState extends State<GymHere> with WidgetsBindingObserver {
     final next = shown ? _nextHere(widget.data, _ids) : null;
     _tell(next != null);
     if (widget.active) return SizedBox.shrink();
-    if (!shown) return _findButton();
+    if (!shown) return SizedBox.shrink(); // the "My gyms" button sits under the big card
     // today counts as a visit too
     final now = DateTime.now();
     final days = <int>{now.day};
@@ -1656,48 +1636,47 @@ class _GymHereState extends State<GymHere> with WidgetsBindingObserver {
     final n = days.length;
     final th = (n % 100 >= 11 && n % 100 <= 13) ? 'th' : const ['th', 'st', 'nd', 'rd', 'th', 'th', 'th', 'th', 'th', 'th'][n % 10];
     return Padding(
-      padding: EdgeInsets.only(bottom: 12),
+      padding: EdgeInsets.only(bottom: 16),
       child: Container(
-        padding: EdgeInsets.fromLTRB(14, 4, 14, next == null ? 4 : 14),
-        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(20)),
+        clipBehavior: Clip.antiAlias,
+        decoration: next == null ? cardDeco(20) : heroDeco(28),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            Icon(Icons.place, color: gold, size: 18),
-            SizedBox(width: 6),
-            Expanded(
-              child: Text.rich(
-                TextSpan(children: [
-                  TextSpan(text: at ?? 'Your gym', style: TextStyle(color: txt, fontWeight: FontWeight.w700)),
-                  TextSpan(text: ' · $n$th visit', style: TextStyle(color: gold, fontWeight: FontWeight.w600)),
-                ]),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 14),
-              ),
-            ),
-            TextButton(onPressed: _myGyms, child: Text('My gyms ▾', style: TextStyle(color: dim, fontSize: 13, fontWeight: FontWeight.w700))),
-          ]),
-          if (next != null) Row(children: [
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(next.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w700, color: txt)),
-                Text('Last done here ${_ago(next.when!)}', style: TextStyle(fontSize: 13, color: dim)),
-              ]),
-            ),
-            SizedBox(width: 12),
-            PressFx(
-              child: GestureDetector(
-                onTap: widget.busy ? null : () => widget.onRepeat(next),
-                child: Container(
-                  height: 48,
-                  padding: EdgeInsets.symmetric(horizontal: 24),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(14)),
-                  child: Text('START', style: TextStyle(fontFamily: 'Oswald', fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: 1, color: Colors.black)),
+          Padding(
+            padding: next == null ? EdgeInsets.fromLTRB(16, 14, 16, 14) : EdgeInsets.fromLTRB(22, 20, 22, 0),
+            child: Row(children: [
+              Icon(Icons.place, color: next == null ? gold : inkOnGold, size: 18),
+              SizedBox(width: 6),
+              Expanded(
+                child: Text.rich(
+                  TextSpan(children: [
+                    TextSpan(text: at ?? 'Your gym', style: TextStyle(fontWeight: FontWeight.w700)),
+                    TextSpan(text: ' · $n$th visit', style: TextStyle(fontWeight: FontWeight.w600)),
+                  ]),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 14, color: next == null ? txt : inkOnGold),
                 ),
               ),
+            ]),
+          ),
+          if (next != null) ...[
+            Padding(
+              padding: EdgeInsets.fromLTRB(22, 10, 22, 22),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(next.title, maxLines: 1, style: disp(62, color: inkOnGold, w: FontWeight.w700))),
+                SizedBox(height: 4),
+                Text('Last done here ${_ago(next.when!)}', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: inkOnGold)),
+              ]),
             ),
-          ]),
+            Material(
+              type: MaterialType.transparency,
+              child: Ink(
+                height: 72,
+                decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFFCF3), Color(0xFFF6E3B8)])),
+                child: InkWell(onTap: widget.busy ? null : () => widget.onRepeat(next), child: Center(child: Text('Start', style: disp(25, color: inkOnGold, w: FontWeight.w700)))),
+              ),
+            ),
+          ],
         ]),
       ),
     );

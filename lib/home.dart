@@ -397,7 +397,7 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
 
   Widget _deloadCard(int n) => Container(
         padding: EdgeInsets.fromLTRB(14, 10, 6, 10),
-        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(22)),
+        decoration: cardDeco(22),
         child: Row(children: [
           Expanded(child: Text.rich(TextSpan(style: TextStyle(fontSize: 13, color: dim), children: [TextSpan(text: '$n weeks in a row. ', style: TextStyle(fontWeight: FontWeight.w700, color: txt)), TextSpan(text: 'A lighter week helps you recover.')]))),
           PressFx(child: TextButton(onPressed: _deloadSheet, child: Text('How', style: TextStyle(color: gold, fontWeight: FontWeight.w700)))),
@@ -425,16 +425,6 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
     }
   }
 
-  Widget _chip(String t, {Color? fg, Color? bd, Color? bgc, VoidCallback? onTap}) => PressFx(child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          margin: EdgeInsets.only(right: 8),
-          padding: EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          decoration: BoxDecoration(color: bgc ?? panel2, borderRadius: BorderRadius.circular(99), border: Border.all(color: bd ?? line)),
-          child: Text(t, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: fg ?? txt)),
-        ),
-      ));
-
   bool chOpen = false;
 
   @override
@@ -460,14 +450,14 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) => WidgetSync.pushWeek(st.week, data.weekGoal ?? 0));
     final hr = DateTime.now().hour;
     final fresh = data.routines.isEmpty && data.done.isEmpty;
-    final hi = SeasonCtl.greeting ?? (fresh ? 'Welcome to SaviorFit 👋' : '${hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening'} 👋');
+    final hi = SeasonCtl.greeting ?? (fresh ? 'Welcome to SaviorFit' : '${hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening'}');
 
-    final bigStyle = TextStyle(fontFamily: 'Oswald', fontSize: 30, fontWeight: FontWeight.w700, height: 1.05, letterSpacing: .3, color: txt);
-    TextSpan b(String t) => TextSpan(text: t, style: TextStyle(color: gold));
+    final bigStyle = disp(31, h: 1.15);
+    TextSpan b(String t) => TextSpan(text: t);
     late TextSpan big;
     switch (c.kind) {
       case _Kind.rest:
-        big = TextSpan(children: [TextSpan(text: 'Nice work '), TextSpan(text: 'today', style: TextStyle(color: Color(0xFF4FC3B0)))]);
+        big = TextSpan(children: [TextSpan(text: 'Nice work '), TextSpan(text: 'today')]);
       case _Kind.repeat:
         big = TextSpan(children: [TextSpan(text: 'Repeat last '), b('${c.weekday}?')]);
       case _Kind.day:
@@ -484,14 +474,14 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
     String title = '';
     String body = '';
     String? img;
-    String? orb;
+    IconData? orb;
     var chipsR = <Widget>[];
     switch (c.kind) {
       case _Kind.rest:
-        small = 'Done for today ✓';
+        small = 'Done for today';
         title = 'Time to recharge';
         body = 'You trained ${c.buckets.map((x) => x.toLowerCase()).join(' and ')} today. Rest up, or play a quick round while it recovers.';
-        chipsR = [_tealTag('${c.buckets.first} · ready in 2d', true), if (c.tomorrow.isNotEmpty) _tealTag('Tomorrow: ${c.tomorrow}', false), PressFx(child: GestureDetector(onTap: () => _openRest(false), child: _tealTag('🧘 Stretch', true)))];
+        chipsR = [_tag('${c.buckets.first} ready in 2 days', true), if (c.tomorrow.isNotEmpty) _tag('Tomorrow: ${c.tomorrow}', true), PressFx(child: GestureDetector(onTap: () => _openRest(false), child: _tag('Stretch  ›', true)))];
       case _Kind.repeat:
         title = c.session!.title;
         body = 'Same as last ${c.weekday}: ${c.info!.n} exercise${c.info!.n == 1 ? '' : 's'}, about ${c.info!.est} min.${c.info!.focus.isEmpty ? '' : ' Focus: ${c.info!.focus.join(', ')}.'}';
@@ -511,12 +501,12 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
         small = 'Another option';
         title = c.tpl!.label;
         body = '${c.info!.n} exercises, about ${c.info!.est} min. Ready to go, just log your sets.';
-        orb = '🏋️';
+        orb = Icons.fitness_center_rounded;
       case _Kind.picker:
         small = c.fresh ? 'Start here' : small;
         title = 'Pick a template';
         body = 'Beginner, splits, calisthenics and more. Ready to go, just log your sets.';
-        orb = '📋';
+        orb = Icons.assignment_outlined;
     }
 
     if (idx == 0) {
@@ -529,143 +519,165 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
       final wtitle = c.kind == _Kind.rest ? 'Rest day' : title;
       WidgetsBinding.instance.addPostFrameCallback((_) => WidgetSync.push(wtitle, wsub));
     }
-    final routineCands = cands.where((x) => x.kind == _Kind.routine).toList();
+    final rested = c.kind == _Kind.rest;
+    final deco = heroDeco(28);
     final hero = Container(
-      padding: EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(28),
-        color: Color.alphaBlend((c.kind == _Kind.rest ? Color(0xFF5EEAD4).withOpacity(Pal.light ? .30 : .18) : gold.withOpacity(Pal.light ? .34 : .17)), panel),
-      ),
-      child: LayoutBuilder(builder: (context, box) {
-        final w = box.maxWidth;
-        return Stack(clipBehavior: Clip.none, children: [
-          if (c.kind == _Kind.rest) Positioned(right: -6, top: -6, child: _stretchPic(c.stretch)),
-          if (img != null) Positioned(right: -6, top: -6, child: Image.asset('assets/muscles/$img.png', width: 104, height: 104, fit: BoxFit.cover, errorBuilder: (_, __, ___) => SizedBox(width: 104, height: 104))),
-          if (orb != null)
-            Positioned(
-              right: -6,
-              top: -6,
-              child: Container(
-                width: 104,
-                height: 104,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(borderRadius: BorderRadius.circular(22), gradient: SweepGradient(startAngle: 3.49, colors: [Color(0xFFFFD45C), Color(0xFFF2B134), Color(0xFFFF9D2E), Color(0xFFFFD45C)])),
-                child: Text(orb, style: TextStyle(fontSize: 44)),
-              ),
-            ),
-          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(small.toUpperCase(), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 1.54, color: c.kind == _Kind.rest ? Color(0xFF2BBFA8) : gold)),
-            SizedBox(height: 6),
-            SizedBox(width: w * .58, child: Text(title, style: TextStyle(fontFamily: 'Oswald', fontSize: 28, fontWeight: FontWeight.w700, height: 1.1, color: txt))),
-            SizedBox(height: 6),
-            ConstrainedBox(constraints: BoxConstraints(minHeight: 60), child: SizedBox(width: w * .64, child: Text(body, style: TextStyle(fontSize: 14, height: 1.4, color: dim)))),
-            if (chipsR.isNotEmpty) ...[SizedBox(height: 10), Wrap(spacing: 6, runSpacing: 6, children: chipsR)],
-            SizedBox(height: 16),
-            Wrap(spacing: 12, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              PressFx(child: GestureDetector(
-                onTap: widget.busy ? null : () => _start(c),
-                child: Container(
-                  padding: EdgeInsets.symmetric(horizontal: 28, vertical: 14),
-                  decoration: c.kind == _Kind.rest
-                      ? BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF8FF5E4), Color(0xFF2BBFA8)]), borderRadius: BorderRadius.circular(16), boxShadow: [BoxShadow(color: Color(0xFF2BBFA8).withOpacity(.3), blurRadius: 20, offset: Offset(0, 8))])
-                      : BoxDecoration(color: txt, borderRadius: BorderRadius.circular(20)),
-                  child: Text(c.kind == _Kind.picker ? 'CHOOSE' : (c.kind == _Kind.repeat ? 'REPEAT' : (c.kind == _Kind.rest ? 'PLAY A ROUND' : 'START')), style: TextStyle(fontFamily: 'Oswald', fontSize: c.kind == _Kind.rest ? 15 : 16, fontWeight: FontWeight.w700, letterSpacing: 1.6, color: c.kind == _Kind.rest ? Color(0xFF06302B) : bg)),
+      clipBehavior: Clip.antiAlias,
+      decoration: rested ? deco.copyWith(gradient: RadialGradient(center: Alignment(.48, -.36), radius: 1.05, colors: [Color(0xFFB4FAEE), Color(0xFF63DBC8), Color(0xFF33B7A2)], stops: [0, .5, 1])) : deco,
+      child: Column(children: [
+        LayoutBuilder(builder: (context, box) {
+          final w = box.maxWidth;
+          return ConstrainedBox(
+            constraints: BoxConstraints(minHeight: 290),
+            child: Stack(children: [
+              if (img != null)
+                Positioned(right: 0, bottom: 0, width: w * .5, child: Image.asset('assets/hero/$img.webp', fit: BoxFit.fitWidth, alignment: Alignment.bottomCenter, errorBuilder: (_, __, ___) => SizedBox.shrink())),
+              if (rested) Positioned(right: 10, top: 26, child: _stretchPic(c.stretch, w * .4)),
+              if (orb != null) Positioned(right: 20, top: 40, child: Icon(orb, size: w * .32, color: inkOnGold.withOpacity(.82))),
+              ConstrainedBox(
+                constraints: BoxConstraints(minHeight: 290),
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(22, 18, 16, 16),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                    Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(small, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: inkOnGold)),
+                      SizedBox(height: 4),
+                      SizedBox(width: w * .53, child: _FitTitle(title, width: w * .53)),
+                    ]),
+                    Padding(
+                      padding: EdgeInsets.only(top: 14),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        if (chipsR.isNotEmpty) ...[SizedBox(width: w * .5, child: Wrap(spacing: 6, runSpacing: 6, children: chipsR)), SizedBox(height: 8)],
+                        SizedBox(width: w * (c.kind == _Kind.day ? .46 : .5), child: Text(body, style: TextStyle(fontSize: 14, height: 1.35, fontWeight: FontWeight.w500, color: inkOnGold))),
+                      ]),
+                    ),
+                  ]),
                 ),
-              )),
-              if (cands.length > 1)
-                PressFx(child: GestureDetector(
-                  onTap: () => setState(() => pick = idx + 1),
-                  child: Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('Not feeling it? Next →', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: dim))),
-                )),
+              ),
             ]),
-          ]),
-        ]);
-      }),
+          );
+        }),
+        Row(children: [
+          Expanded(
+            child: _heroBtn(
+              c.kind == _Kind.picker ? 'Choose' : (c.kind == _Kind.repeat ? 'Repeat' : (rested ? 'Play a round' : 'Start')),
+              widget.busy ? null : () => _start(c),
+              main: true,
+            ),
+          ),
+          if (cands.length > 1) SizedBox(width: 134, child: _heroBtn('Not feeling it?\nShow next', () => setState(() => pick = idx + 1), teal: rested)),
+        ]),
+      ]),
     );
+
+    Widget stat(String v, String l, VoidCallback? onTap, {Key? key}) => Expanded(
+          key: key,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onTap,
+            child: PressFx(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(v, maxLines: 1, style: disp(23, h: 1.25))),
+              Text(l, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: dim)),
+            ])),
+          ),
+        );
+    Widget flat(String t, VoidCallback? onTap) => Expanded(
+          child: PressFx(child: GestureDetector(
+            onTap: onTap,
+            child: Container(height: 52, alignment: Alignment.center, decoration: raisedDeco(16), child: Text(t, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: txt))),
+          )),
+        );
+    final trophies = todayStatus(data).n;
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Rise(0, child: Padding(
-        padding: EdgeInsets.only(top: 8, bottom: 12),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(hi, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: dim)),
-              SizedBox(height: 6),
-              ValueListenableBuilder<bool>(valueListenable: GymHere.suggesting, builder: (_, on, __) => Text.rich(TextSpan(style: bigStyle, children: [on ? TextSpan(text: 'Ready to train?') : big]))),
-            ]),
-          ),
-          SizedBox(width: 10),
-          Padding(
-            padding: EdgeInsets.only(bottom: 2, right: 4),
-            child: KeyedSubtree(key: TourCtl.key('challenge'), child: TodayFab(
-              data: data,
-              onTap: () => showToday(context, data: data, uid: widget.uid, onData: widget.onData, onStartRoutine: (r) async => widget.onStartRoutine(r), onGoLog: () {}),
-            )),
-          ),
+        padding: EdgeInsets.only(top: 2, bottom: 16, left: 2),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(hi, style: TextStyle(fontSize: 15, color: dim)),
+          SizedBox(height: 2),
+          ValueListenableBuilder<bool>(valueListenable: GymHere.suggesting, builder: (_, on, __) => Text.rich(TextSpan(style: bigStyle, children: [on ? TextSpan(text: 'Ready to train?') : big]))),
         ]),
       )),
-      Rise(1, child: Padding(
-        padding: EdgeInsets.only(bottom: 16),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(children: [
-            if (!fresh) _chip('💪 ${st.week}${data.weekGoal != null ? '/${data.weekGoal}' : ''} this week'),
-            StepsChip(short: true, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => StepsScreen()))),
-            if (!fresh && st.prs > 0) _chip('🏆 ${st.prs} PR${st.prs == 1 ? '' : 's'}'),
-          ]),
-        ),
-      )),
-      if (_deloadN() > 0) ...[_deloadCard(_deloadN()), SizedBox(height: 12)],
+      if (_deloadN() > 0) ...[_deloadCard(_deloadN()), SizedBox(height: 14)],
       Builder(builder: (_) {
         LogHomeCtl.repeat = widget.onStartRepeat;
         return SizedBox.shrink();
       }),
-      Rise(2, child: GymHere(busy: widget.busy, active: widget.data.active?.exercises.isNotEmpty ?? false, onStart: widget.onStartBlank, data: data, onRepeat: widget.onStartRepeat)),
-      Rise(3, child: ValueListenableBuilder<bool>(valueListenable: GymHere.suggesting, builder: (_, on, child) => on ? SizedBox.shrink() : child!, child: hero)),
-      SizedBox(height: 12),
-      Rise(4, child: PressFx(child: GestureDetector(
-        onTap: widget.busy ? null : widget.onStartBlank,
-        child: CustomPaint(
-          painter: DashedBorderPainter(color: gold.withOpacity(.8), radius: 20, width: 1.6),
-          child: Container(
-            constraints: BoxConstraints(minHeight: 60),
-            padding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(20)),
-            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Text('+', style: TextStyle(fontSize: 22, color: gold, height: 1)),
-              SizedBox(width: 10),
-              Text('BUILD WORKOUT', style: TextStyle(fontFamily: 'Oswald', fontSize: 15, fontWeight: FontWeight.w600, letterSpacing: 1.5, height: 1.15)),
-            ]),
-          ),
+      Rise(1, child: GymHere(busy: widget.busy, active: widget.data.active?.exercises.isNotEmpty ?? false, onStart: widget.onStartBlank, data: data, onRepeat: widget.onStartRepeat)),
+      Rise(2, child: ValueListenableBuilder<bool>(valueListenable: GymHere.suggesting, builder: (_, on, child) => on ? SizedBox.shrink() : Padding(padding: EdgeInsets.only(bottom: 16), child: child!), child: hero)),
+      Rise(3, child: Row(children: [
+        flat('Build workout', widget.busy ? null : widget.onStartBlank),
+        SizedBox(width: 12),
+        flat('My gyms', () => GymHere.openGyms?.call()),
+      ])),
+      Rise(4, child: Padding(
+        padding: EdgeInsets.fromLTRB(3, 20, 0, 16),
+        child: ListenableBuilder(
+          listenable: StepsCtl.I,
+          builder: (context, _) {
+            final sc = StepsCtl.I;
+            return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (!fresh) stat(data.weekGoal != null ? '${st.week} of ${data.weekGoal}' : '${st.week}', 'this week', null),
+              if (!fresh && st.prs > 0) stat('${st.prs}', st.prs == 1 ? 'record' : 'records', null),
+              if (sc.supported) stat(sc.enabled && sc.granted ? fmtSteps(sc.today) : 'Count', 'steps', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => StepsScreen()))),
+              stat('$trophies of 3', 'trophies', () => showToday(context, data: data, uid: widget.uid, onData: widget.onData, onStartRoutine: (r) async => widget.onStartRoutine(r), onGoLog: () {}), key: TourCtl.key('challenge')),
+            ]);
+          },
         ),
-      ))),
-      Rise(5, child: Padding(
-        padding: EdgeInsets.only(top: 12),
-        child: KeyedSubtree(key: TourCtl.key('tellBar'), child: TellBar(text: 'Tell me what you did, or ask me\u2026', onTap: () => widget.onTell(false), onMic: () => widget.onTell(true))),
       )),
+      Rise(5, child: KeyedSubtree(key: TourCtl.key('tellBar'), child: TellBar(text: 'Tell me what you did, or ask me', onTap: () => widget.onTell(false), onMic: () => widget.onTell(true)))),
     ]);
   }
 
-  Widget _tealTag(String t, bool good) => Container(
-        padding: EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(color: good ? Color(0xFF5EEAD4).withOpacity(.2) : txt.withOpacity(.08), borderRadius: BorderRadius.circular(99)),
-        child: Text(t, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: good ? Color(0xFF2BBFA8) : txt)),
+  Widget _heroBtn(String t, VoidCallback? onTap, {bool main = false, bool teal = false}) => Material(
+        type: MaterialType.transparency,
+        child: Ink(
+          height: 72,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: main ? [Color(0xFFFFFCF3), Color(0xFFF6E3B8)] : (teal ? [Color(0xFF2CA390), Color(0xFF23897A)] : [Color(0xFFD9951B), Color(0xFFC28111)]),
+            ),
+          ),
+          child: InkWell(
+            onTap: onTap,
+            child: Center(
+              child: Text(t, textAlign: TextAlign.center, style: main ? disp(25, color: inkOnGold, w: FontWeight.w700) : TextStyle(fontSize: 14, height: 1.3, fontWeight: FontWeight.w600, color: inkOnGold)),
+            ),
+          ),
+        ),
       );
 
-  /// Same look as the web app: the drawing sits on the card (no white box). Lines are light on dark, dark on light.
-  Widget _stretchPic(String name) {
-    final dark = bg.computeLuminance() < .5;
-    final c = dark ? 255.0 : 40.0;
-    final m = <double>[0, 0, 0, 0, c, 0, 0, 0, 0, c, 0, 0, 0, 0, c, -.2126, -.7152, -.0722, 0, 255];
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(22),
-      child: SizedBox(width: 104, height: 104, child: ColorFiltered(colorFilter: ColorFilter.matrix(m), child: Image.asset('assets/stretch/$name.webp', fit: BoxFit.cover, errorBuilder: (_, __, ___) => SizedBox.shrink()))),
-    );
+  /// The stretch drawing in dark ink on the coloured card.
+  Widget _stretchPic(String name, double size) {
+    const m = <double>[0, 0, 0, 0, 28, 0, 0, 0, 0, 24, 0, 0, 0, 0, 16, -.2126, -.7152, -.0722, 0, 255];
+    return SizedBox(width: size, height: size, child: ColorFiltered(colorFilter: ColorFilter.matrix(m), child: Image.asset('assets/stretch/$name.webp', fit: BoxFit.cover, errorBuilder: (_, __, ___) => SizedBox.shrink())));
   }
 
   Widget _tag(String t, bool good) => Container(
         padding: EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-        decoration: BoxDecoration(color: good ? gold.withOpacity(.14) : txt.withOpacity(.07), borderRadius: BorderRadius.circular(99)),
-        child: Text(t, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: good ? gold : dim)),
+        decoration: BoxDecoration(color: inkOnGold.withOpacity(.13), borderRadius: BorderRadius.circular(99)),
+        child: Text(t, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: inkOnGold)),
       );
+}
+
+/// The workout name as big as it fits: "Leg day" fills the card, a long routine name gets smaller. Never breaks a word.
+class _FitTitle extends StatelessWidget {
+  _FitTitle(this.text, {required this.width});
+  final String text;
+  final double width;
+  @override
+  Widget build(BuildContext context) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final words = text.trim().split(RegExp(r'\s+'));
+    TextStyle st(double s) => TextStyle(fontFamily: 'Oswald', fontSize: s, fontWeight: FontWeight.w700, height: s > 50 ? 1.06 : 1.14, letterSpacing: s > 50 ? -.8 : 0, color: inkOnGold);
+    var size = 76.0;
+    for (; size > 24; size -= 4) {
+      final t = TextPainter(text: TextSpan(text: text, style: st(size)), textDirection: TextDirection.ltr, textScaler: scaler, maxLines: 4)..layout(maxWidth: width);
+      final longest = words.map((w) => (TextPainter(text: TextSpan(text: w, style: st(size)), textDirection: TextDirection.ltr, textScaler: scaler)..layout()).width).fold(0.0, (a, b) => a > b ? a : b);
+      if (longest <= width && t.height <= 172 * scaler.scale(10) / 10 && !t.didExceedMaxLines) break;
+    }
+    return Text(text, maxLines: 4, overflow: TextOverflow.ellipsis, style: st(size));
+  }
 }
