@@ -389,6 +389,7 @@ void main() {
     await tap(t, find.text('Log it'), 10);
     await snap(t, 'say-4');
     print('CHECK said=${await savedSets(t)}');
+    await settle(t, 40);
     await tap(t, find.text('Say it'), 6);
     await hear('what is this', true);
     await settle(t, 4);
