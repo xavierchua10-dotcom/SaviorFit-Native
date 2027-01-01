@@ -748,7 +748,7 @@ void main() {
     if (find.byType(EditableText).evaluate().length < 2) await tap(t, find.text('+ Add set 1'), 5);
     final boxes = find.byType(EditableText);
     print('CHECK boxes ${boxes.evaluate().length}');
-    for (final (i, v) in [(0, '85'), (1, '6')]) {
+    for (final (i, v) in [(0, '77.5'), (1, '6')]) {
       FocusManager.instance.primaryFocus?.unfocus();
       await settle(t, 3);
       final before = t.testTextInput.isVisible;
