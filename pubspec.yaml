@@ -42,7 +42,6 @@ flutter:
     - assets/equipment-guide.jpg
     - assets/exercise-photos/
     - assets/muscles/
-    - assets/hero/
     - assets/body.bin
     - assets/body_anchors.json
     - assets/stretch/

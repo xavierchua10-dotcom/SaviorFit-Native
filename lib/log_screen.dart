@@ -2217,7 +2217,7 @@ const cardColorOptions = <String, int?>{
 
 Color? cardColorOf(UserData d) {
   final k = (d.rawSettings['cardColor'] ?? 'gold').toString();
-  final v = cardColorOptions[k];
+  final v = cardColorOptions.containsKey(k) ? cardColorOptions[k] : cardColorOptions['gold'];
   return v == null ? null : Color(v);
 }
 
