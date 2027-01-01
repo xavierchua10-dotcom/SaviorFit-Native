@@ -2,21 +2,59 @@ name: Check code for bugs
 on:
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
-  analyze:
+  shots:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TZ: Asia/Kuala_Lumpur
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          cache: true
+      - name: Made-up data instead of the real account
+        run: |
+          cp shots_fakes.dart lib/fakes.dart
+          for f in lib/*.dart; do
+            [ "$f" = lib/fakes.dart ] && continue
+            if grep -qE 'FirebaseFirestore\.instance|FirebaseAuth\.instance' "$f"; then
+              sed -i -E 's/FirebaseFirestore\.instance/fakeDb/g; s/FirebaseAuth\.instance/fakeAuth/g' "$f"
+              sed -i "1i import 'fakes.dart';" "$f"
+            fi
+          done
+          sed -i "s/fontFamily: 'Inter',/fontFamily: 'Inter', fontFamilyFallback: const ['DejaVuSans', 'NotoColorEmoji'],/" lib/main.dart
+          sed -i 's/^dependencies:/dependencies:\n  fake_cloud_firestore: any\n  firebase_auth_mocks: any\n  geolocator_platform_interface: any\n  plugin_platform_interface: any/' pubspec.yaml
+          printf 'dev_dependencies:\n  flutter_test:\n    sdk: flutter\n' > /tmp/dev
+          sed -i '/^flutter:/{
+          r /tmp/dev
+          N
+          }' pubspec.yaml || true
+          python3 - <<'PY'
+          s = open('pubspec.yaml').read()
+          d = 'dev_dependencies:\n  flutter_test:\n    sdk: flutter\n'
+          s = s.replace(d, '')
+          s = s.replace('\nflutter:\n', '\n' + d + 'flutter:\n', 1)
+          open('pubspec.yaml', 'w').write(s)
+          PY
+          cat pubspec.yaml | head -50
+          sudo apt-get install -y -qq fonts-noto-color-emoji fonts-dejavu-core >/dev/null
       - run: flutter pub get
-      - name: Analyze
+      - name: Take the pictures
         run: |
           set +e
-          flutter analyze --no-pub 2>&1 | tee analyze.txt
-          grep -E "^\s*(error|warning) •" analyze.txt | head -60 | while IFS= read -r l; do echo "::warning::${l:0:380}"; done
-          echo "TOTAL: $(grep -cE '^\s*(info|warning|error) •' analyze.txt) issues; errors: $(grep -cE '^\s*error •' analyze.txt); warnings: $(grep -cE '^\s*warning •' analyze.txt)"
-          echo "::notice::$(tail -1 analyze.txt)"
-          exit 0
+          mkdir -p out
+          flutter test --reporter expanded test/shots_test.dart > out/log.txt 2>&1
+          tail -40 out/log.txt
+      - name: Put them on a branch
+        if: always()
+        run: |
+          cd out
+          git init -q -b store-shots-out
+          git config user.email ci@example.com
+          git config user.name ci
+          git add -A
+          git commit -q -m "store pictures"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" store-shots-out
