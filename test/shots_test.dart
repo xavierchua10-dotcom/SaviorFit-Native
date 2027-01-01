@@ -41,7 +41,7 @@ class FakeGeo extends GeolocatorPlatform with MockPlatformInterfaceMixin {
   Future<Position?> getLastKnownPosition({bool forceLocationManager = false}) async => _p;
   @override
   Future<Position> getCurrentPosition({LocationSettings? locationSettings}) async => _p;
-  Position get _p => Position(longitude: 101.0, latitude: 3.0, timestamp: DateTime.now(), accuracy: 5, altitude: 0, altitudeAccuracy: 0, heading: 0, headingAccuracy: 0, speed: 0, speedAccuracy: 0);
+  Position get _p => Position(longitude: 101.0, latitude: 3.0, timestamp: fakeNow(), accuracy: 5, altitude: 0, altitudeAccuracy: 0, heading: 0, headingAccuracy: 0, speed: 0, speedAccuracy: 0);
 }
 
 // ---------------------------------------------------------------- made-up data
@@ -78,7 +78,7 @@ Map<String, dynamic> sess(String name, DateTime start, int mins, List<Map<String
     };
 
 List<Map<String, dynamic>> history() {
-  final now = DateTime.now();
+  final now = fakeNow();
   final monday = DateTime(now.year, now.month, now.day).subtract(Duration(days: now.weekday - 1));
   final out = <Map<String, dynamic>>[];
   const wob = [0.0, 2.5, 2.5, 5.0, 7.5, 7.5, 10.0, 12.5, 12.5, 15.0];
@@ -130,8 +130,8 @@ Map<String, dynamic> doc(List<Map<String, dynamic>> sessions) => {
       'displayName': 'Sam',
       'name': 'Sam',
       'tier': 'pro',
-      'createdAt': DateTime.now().subtract(Duration(days: 90)).millisecondsSinceEpoch,
-      'subscription': {'plan': 'annual', 'status': 'active', 'currentPeriodEnd': DateTime.now().add(Duration(days: 300)).millisecondsSinceEpoch},
+      'createdAt': fakeNow().subtract(Duration(days: 90)).millisecondsSinceEpoch,
+      'subscription': {'plan': 'annual', 'status': 'active', 'currentPeriodEnd': fakeNow().add(Duration(days: 300)).millisecondsSinceEpoch},
       'trialStartDate': 1,
       'sessions': sessions,
       'settings': {
@@ -139,7 +139,7 @@ Map<String, dynamic> doc(List<Map<String, dynamic>> sessions) => {
         'goal': 'hypertrophy',
         'experienceLevel': 'intermediate',
         'trainingDaysPerWeek': 4,
-        'deloadSnoozeUntil': DateTime.now().add(Duration(days: 30)).millisecondsSinceEpoch,
+        'deloadSnoozeUntil': fakeNow().add(Duration(days: 30)).millisecondsSinceEpoch,
         'aiRecap': false,
         'bodyweightKg': 74,
       },
@@ -157,7 +157,7 @@ Map<String, dynamic> doc(List<Map<String, dynamic>> sessions) => {
       ],
     };
 
-Map<String, dynamic> activeS(String name, List<Map<String, dynamic>> exs) => {'id': 'act', 'name': name, 'date': iso(DateTime.now().subtract(Duration(minutes: 24))), 'status': 'active', 'exercises': exs};
+Map<String, dynamic> activeS(String name, List<Map<String, dynamic>> exs) => {'id': 'act', 'name': name, 'date': iso(fakeNow().subtract(Duration(minutes: 24))), 'status': 'active', 'exercises': exs};
 
 // ---------------------------------------------------------------- helpers
 bool _ready = false;
@@ -252,7 +252,7 @@ void shot(String name, Future<void> Function(WidgetTester t) body) {
 Future<UserData> data(WidgetTester t) async => (await t.runAsync(() => loadUserData('sam', 'sam@example.com')))!;
 
 void main() {
-  final today = DateTime.now();
+  final today = fakeNow();
 
   shot('home-gym', (t) async {
     final h = history();
@@ -299,12 +299,12 @@ void main() {
 
   shot('plank', (t) async {
     HoldStore.exId = 'pk';
-    HoldStore.startMs = DateTime.now().millisecondsSinceEpoch - 38000;
+    HoldStore.startMs = fakeNow().millisecondsSinceEpoch - 38000;
     await open(t, active: activeS('Core', [
       ex('Plank', 'Abs', 3, [(0, 58)], today.subtract(Duration(minutes: 4)), xid: 'pk'),
       ex('Hanging Leg Raise', 'Abs', 3, [], today),
       ex('Pallof Press', 'Abs', 3, [], today),
-    ]), prefs: {'hold_timer_ex': 'pk', 'hold_timer_start': DateTime.now().millisecondsSinceEpoch - 38000, 'hold_timer_warm': false});
+    ]), prefs: {'hold_timer_ex': 'pk', 'hold_timer_start': fakeNow().millisecondsSinceEpoch - 38000, 'hold_timer_warm': false});
     await snap(t, 'plank');
     await t.drag(find.byType(LogScreen), const Offset(0, -140));
     await settle(t, 5);

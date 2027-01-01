@@ -20,8 +20,8 @@ jobs:
           cp shots_fakes.dart lib/fakes.dart
           for f in lib/*.dart; do
             [ "$f" = lib/fakes.dart ] && continue
-            if grep -qE 'FirebaseFirestore\.instance|FirebaseAuth\.instance' "$f"; then
-              sed -i -E 's/FirebaseFirestore\.instance/fakeDb/g; s/FirebaseAuth\.instance/fakeAuth/g' "$f"
+            if grep -qE 'FirebaseFirestore\.instance|FirebaseAuth\.instance|DateTime\.now\(\)' "$f"; then
+              sed -i -E 's/FirebaseFirestore\.instance/fakeDb/g; s/FirebaseAuth\.instance/fakeAuth/g; s/DateTime\.now\(\)/fakeNow()/g' "$f"
               sed -i "1i import 'fakes.dart';" "$f"
             fi
           done
@@ -40,14 +40,14 @@ jobs:
           open('pubspec.yaml', 'w').write(s)
           PY
           cat pubspec.yaml | head -50
-          sudo apt-get install -y -qq fonts-noto-color-emoji fonts-dejavu-core faketime >/dev/null
+          sudo apt-get install -y -qq fonts-noto-color-emoji fonts-dejavu-core >/dev/null
       - run: flutter pub get
       - name: Take the pictures
         run: |
           set +e
           mkdir -p out
           for n in $(grep -oE "shot\('[a-z-]+'" test/shots_test.dart | sed "s/shot('//; s/'//"); do
-            faketime -f '@2027-01-15 18:40:00' flutter test --no-pub --reporter expanded --name "^$n\$" test/shots_test.dart >> out/log.txt 2>&1
+            timeout 150 flutter test --no-pub --reporter expanded --name "^$n\$" test/shots_test.dart >> out/log.txt 2>&1
           done
           tail -40 out/log.txt
       - name: Put them on a branch
