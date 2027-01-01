@@ -799,7 +799,7 @@ Future<_Route?> _drive(LatLng from, LatLng to) async {
     req.headers.set('X-Goog-FieldMask', 'routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline');
     req.headers.set('X-Android-Package', _androidPkg);
     req.headers.set('X-Android-Cert', _androidCert);
-    req.add(utf8.encode(jsonEncode({'origin': at(from), 'destination': at(to), 'travelMode': 'Drive'})));
+    req.add(utf8.encode(jsonEncode({'origin': at(from), 'destination': at(to), 'travelMode': 'DRIVE'})));
     final res = await req.close().timeout(Duration(seconds: 15));
     final text = await res.transform(utf8.decoder).join();
     if (res.statusCode != 200) return null;
@@ -834,7 +834,7 @@ Future<List<_Hit>> _nearby(LatLng at, double radius) async {
     found.addAll(await _places('searchNearby', {
       'includedTypes': ['gym', 'fitness_center'],
       'maxResultCount': 20,
-      'rankPreference': 'Distance',
+      'rankPreference': 'DISTANCE',
       'locationRestriction': _circle(at, radius),
     }));
     return found;

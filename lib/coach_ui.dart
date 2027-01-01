@@ -569,7 +569,7 @@ class _CoachModeState extends State<CoachModeScreen> {
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(calm(ex.name), style: TextStyle(fontFamily: 'Figtree', fontSize: 24, fontWeight: FontWeight.w700, color: txt)),
               SizedBox(height: 4),
-              Text('${ex.muscle} , $n sets', style: TextStyle(fontFamily: 'Figtree', fontSize: 12.5, color: dim)),
+              Text('${ex.muscle}, $n sets', style: TextStyle(fontFamily: 'Figtree', fontSize: 12.5, color: dim)),
             ])),
           ]),
           SizedBox(height: 16),

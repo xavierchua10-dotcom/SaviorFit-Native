@@ -2062,7 +2062,8 @@ class _ExerciseCardState extends State<ExerciseCard> {
         builder: (context, child) => Container(
           height: 46,
           decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(14)),
-          foregroundDecoration: f.hasFocus ? BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: gold, width: 1.5)) : null,
+          // always there, only its colour changes: adding it on focus rebuilt the text box and closed the keyboard
+          foregroundDecoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: f.hasFocus ? gold : Colors.transparent, width: 1.5)),
           child: child,
         ),
         child: Row(children: [
