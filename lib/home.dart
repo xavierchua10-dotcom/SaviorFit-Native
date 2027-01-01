@@ -652,7 +652,8 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
   /// The stretch drawing in dark ink on the coloured card.
   Widget _stretchPic(String name, double size) {
     const m = <double>[0, 0, 0, 0, 28, 0, 0, 0, 0, 24, 0, 0, 0, 0, 16, -.2126, -.7152, -.0722, 0, 255];
-    return SizedBox(width: size, height: size, child: ColorFiltered(colorFilter: ColorFilter.matrix(m), child: Image.asset('assets/stretch/$name.webp', fit: BoxFit.cover, errorBuilder: (_, __, ___) => SizedBox.shrink())));
+    // the clip keeps the filter inside the picture (without it the whole card turned black)
+    return ClipRect(child: SizedBox(width: size, height: size, child: ColorFiltered(colorFilter: ColorFilter.matrix(m), child: Image.asset('assets/stretch/$name.webp', fit: BoxFit.contain, errorBuilder: (_, __, ___) => SizedBox.shrink()))));
   }
 
   Widget _tag(String t, bool good) => Container(
