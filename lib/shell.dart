@@ -110,6 +110,17 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin, Wi
     if (state != AppLifecycleState.resumed) return;
     _widgetTaps();
     Repo(widget.user.uid).sendWaiting();
+    _tidy();
+  }
+
+  DateTime? _tidied;
+
+  /// Once a day is enough: moves very old workouts to the archive when the history gets too big for one document.
+  void _tidy() {
+    final t = _tidied;
+    if (data == null || (t != null && DateTime.now().difference(t) < Duration(hours: 20))) return;
+    _tidied = DateTime.now();
+    unawaited(Repo(widget.user.uid).tidy());
   }
 
   Timer? _sender; // sends workouts saved with no internet, as soon as there is a connection again
@@ -180,6 +191,7 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin, Wi
         if (mounted) await reload();
       }));
     }
+    _tidy();
     await GuestCarry.ready();
     await Future<void>.delayed(Duration(milliseconds: 400));
     if (!mounted) return;

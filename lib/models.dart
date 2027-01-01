@@ -385,7 +385,7 @@ Future<UserData> loadUserData(String uid, String email, {bool cacheOnly = false}
   }
   final settings = (data['settings'] is Map) ? data['settings'] as Map : const {};
   final all = <Map>[];
-  final seen = <String>{};
+  final seen = {...box.deleted}; // deleted here, maybe still in the archive
   void take(dynamic list) {
     if (list is! List) return;
     for (final s in list) {

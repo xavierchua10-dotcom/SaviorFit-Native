@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import 'archive.dart';
 import 'outbox.dart';
 
 dynamic _deep(dynamic v) {
@@ -52,6 +53,7 @@ class _OfflineTx {
   final List<Future<void> Function()> _writes = [];
   bool offline = false;
   bool _mainWritten = false;
+  List<String> _archiveIds = const [];
   Map<String, List<dynamic>> _before = {};
 
   Future<_Snap> get(DocumentReference<Map<String, dynamic>> ref) async {
@@ -67,6 +69,7 @@ class _OfflineTx {
       }
     }
     if (d == null || ref.path != main.path) return _Snap(d);
+    _archiveIds = Archive.idsOf(d);
     final box = await Outbox.of(main.id);
     d = {...d, for (final n in Outbox.names) if (d[n] is List || box.lists[n]!.isNotEmpty) n: box.over(n, d[n])};
     // every change is made on a deep copy, so this stays as it was
@@ -107,8 +110,35 @@ class _OfflineTx {
         sure = false; // queued on the phone
       }
     }
-    if (_mainWritten && sure) await (await Outbox.of(main.id)).clear(); // the cloud has them now
+    if (!_mainWritten || !sure) return;
+    // the cloud has them now
+    final box = await Outbox.of(main.id);
+    final gone = box.deleted;
+    if (gone.isNotEmpty && _archiveIds.isNotEmpty) {
+      try {
+        await _dropArchived(main, gone);
+      } catch (_) {
+        return box.clear(keep: gone); // tried again with the next save
+      }
+    }
+    await box.clear();
   }
+}
+
+/// Takes workouts out of the archive, wherever they are in it.
+Future<void> _dropArchived(DocumentReference<Map<String, dynamic>> main, Set<String> gone) {
+  return FirebaseFirestore.instance.runTransaction<void>((t) async {
+    final found = <DocumentReference<Map<String, dynamic>>, List<dynamic>>{};
+    for (final k in Archive.idsOf((await t.get(main)).data())) {
+      final ref = main.collection('archive').doc(k);
+      final l = (await t.get(ref)).data()?['sessions'];
+      if (l is! List) continue;
+      final left = [for (final x in l) if (!(x is Map && gone.contains('${x['id']}'))) x];
+      if (left.length != l.length) found[ref] = left;
+    }
+    final now = DateTime.now().millisecondsSinceEpoch;
+    found.forEach((ref, l) => t.set(ref, {'sessions': l, 'updatedAt': now}, SetOptions(merge: true)));
+  }, timeout: const Duration(seconds: 15));
 }
 
 Future<T> _txn<T>(DocumentReference<Map<String, dynamic>> ref, Future<T> Function(_OfflineTx tx) body) {
@@ -156,7 +186,7 @@ String? prKindOf(Iterable<(double, int)> before, double kg, int reps, int floor)
 
 /// Saves to the SAME Firestore document the web app uses.
 /// Every change is one transaction that reads the newest copy, changes ONE workout, and writes the list back.
-/// It never deletes a workout, never touches the archive, and keeps every field it does not understand.
+/// It never deletes a workout by itself, and keeps every field it does not understand.
 class Repo {
   Repo(this.uid);
   final String uid;
@@ -176,6 +206,69 @@ class Repo {
       });
     } catch (_) {}
     return (await Outbox.of(uid)).isEmpty;
+  }
+
+  // ---------- Archive ----------
+  static bool _archiveDenied = false; // the database rules do not allow it: everything stays in the main document
+
+  /// Every workout (main list + archive) is read, [drop] taken out, [add] put in, and split again, in ONE transaction:
+  /// all of it is saved or nothing is. False = the archive is not allowed and nothing was changed.
+  Future<bool> _split({List<dynamic> add = const [], Set<String> drop = const {}, Map<String, dynamic> extra = const {}}) async {
+    try {
+      await FirebaseFirestore.instance.runTransaction<void>((t) async {
+        final main = (await t.get(_ref)).data();
+        if (main == null) throw SaveException('Account data not found. Nothing was saved.');
+        final ids = Archive.idsOf(main);
+        final old = <String, List<dynamic>>{};
+        for (final k in ids) {
+          final c = (await t.get(_ref.collection('archive').doc(k))).data();
+          if (c == null) continue;
+          if (c['sessions'] is! List) throw SaveException('Safety stop: nothing was saved.');
+          old[k] = c['sessions'] as List<dynamic>;
+        }
+        final full = [for (final x in Archive.assemble(main['sessions'], old)) if (!(x is Map && drop.contains('${x['id']}'))) x];
+        final have = {for (final x in full) if (x is Map) '${x['id']}'};
+        full.addAll([for (final x in add) if (x is Map && have.add('${x['id']}')) x]);
+        final part = Archive.partition(full, ids, DateTime.now());
+        if (!Archive.keepsAll(full, part.recent, part.chunks)) throw SaveException('Safety stop: nothing was saved.');
+        final keys = part.chunks.keys.toList()..sort();
+        final now = DateTime.now().millisecondsSinceEpoch;
+        for (final k in keys) {
+          if (!Outbox.same(old[k], part.chunks[k])) t.set(_ref.collection('archive').doc(k), {'sessions': part.chunks[k], 'updatedAt': now});
+        }
+        for (final k in ids) {
+          if (!keys.contains(k)) t.delete(_ref.collection('archive').doc(k));
+        }
+        t.set(_ref, {...extra, 'sessions': part.recent, 'archiveIds': keys, 'updatedAt': now}, SetOptions(merge: true));
+      }, timeout: const Duration(seconds: 20), maxAttempts: 3);
+      return true;
+    } on FirebaseException catch (e) {
+      if (e.code != 'permission-denied') rethrow;
+      _archiveDenied = true;
+      return false;
+    }
+  }
+
+  /// When the history gets too big for one document, old finished workouts move to the archive. They still show everywhere.
+  /// True when something moved. With no internet, or with changes still waiting, nothing happens: next time.
+  Future<bool> tidy() {
+    final run = _queue.then((_) async {
+      if (_archiveDenied || !(await Outbox.of(uid)).isEmpty) return false;
+      final main = (await _ref.get(const GetOptions(source: Source.cache))).data();
+      final list = main?['sessions'];
+      if (list is! List || list.any((x) => x is Map && x['status'] == 'active' && _has(x))) return false;
+      if (Archive.sizeOf(list) <= Archive.trigger) return false;
+      if (Archive.partition(list, Archive.idsOf(main), DateTime.now()).recent.length == list.length) return false; // all of it is recent
+      await FirebaseFirestore.instance.waitForPendingWrites().timeout(const Duration(seconds: 5));
+      if (!await _split()) return false;
+      // keep a copy on the phone, so the old workouts also show with no internet
+      final now = (await _ref.get()).data();
+      await Future.wait([for (final k in Archive.idsOf(now)) _ref.collection('archive').doc(k).get()]);
+      return true;
+    }).timeout(const Duration(seconds: 40));
+    final safe = run.catchError((Object _) => false);
+    _queue = safe.then<void>((_) {});
+    return safe;
   }
 
   /// Remember the newest copy of a workout (used to show a change instantly).
@@ -587,23 +680,35 @@ class Repo {
       final list = raw is List ? (_deep(raw) as List<dynamic>) : <dynamic>[];
       final idx = list.indexWhere(isIt);
       final now = DateTime.now().millisecondsSinceEpoch;
+      final ids = Archive.idsOf(data);
       if (idx >= 0) {
         change(list, idx);
+        // a second copy in the archive would bring a deleted workout back
+        if (ids.isNotEmpty && !tx.offline && !list.any(isIt)) await _dropArchived(_ref, {sid});
         tx.set(_ref, {'sessions': list, 'updatedAt': now}, SetOptions(merge: true));
         return;
       }
-      final ids = data['archiveIds'] is List ? [for (final e in data['archiveIds'] as List) '$e'] : <String>[];
       for (final k in ids) {
         final ref = _ref.collection('archive').doc(k);
         final c = await tx.get(ref);
         final cr = c.data()?['sessions'];
-        if (cr is! List) continue;
-        final cl = _deep(cr) as List<dynamic>;
-        final i = cl.indexWhere(isIt);
-        if (i < 0) continue;
-        change(cl, i);
-        tx.set(ref, {'sessions': cl, 'updatedAt': now}, SetOptions(merge: true));
-        tx.set(_ref, {'updatedAt': now}, SetOptions(merge: true));
+        if (cr is! List || !cr.any(isIt)) continue;
+        if (tx.offline) {
+          // only this workout waits on the phone, never the whole quarter
+          final cl = _deep(cr) as List<dynamic>;
+          change(cl, cl.indexWhere(isIt));
+          await (await Outbox.of(uid)).keep('sessions', [cr.firstWhere(isIt)], [for (final x in cl) if (isIt(x)) x]);
+          return;
+        }
+        await FirebaseFirestore.instance.runTransaction<void>((t) async {
+          final l = (await t.get(ref)).data()?['sessions'];
+          final cl = l is List ? (_deep(l) as List<dynamic>) : <dynamic>[];
+          final i = cl.indexWhere(isIt);
+          if (i < 0) throw SaveException('That workout was not found. Pull down to refresh.');
+          change(cl, i);
+          t.set(ref, {'sessions': cl, 'updatedAt': now}, SetOptions(merge: true));
+          t.set(_ref, {'updatedAt': now}, SetOptions(merge: true));
+        }, timeout: const Duration(seconds: 15));
         return;
       }
       throw SaveException('That workout was not found. Pull down to refresh.');
@@ -689,7 +794,7 @@ class Repo {
     for (final n in Outbox.names) {
       data[n] = box.over(n, data[n]);
     }
-    final seen = <String>{};
+    final seen = {...box.deleted}; // deleted here, maybe still in the archive
     final out = <Map<String, dynamic>>[];
     void take(dynamic l) {
       if (l is! List) return;
@@ -714,6 +819,7 @@ class Repo {
 
   /// Adds back workouts and routines that are missing (matched by id). Never deletes or changes anything.
   Future<({int sessions, int routines})> restoreMissing(List<dynamic> sessions, List<dynamic> routines) async {
+    await sendWaiting();
     final have = await fetchRaw();
     final haveS = {for (final x in have.sessions) '${x['id']}'};
     final haveR = {for (final x in have.routines) '${x['id']}'};
@@ -745,6 +851,8 @@ class Repo {
       final nowR = {for (final x in rl) if (x is Map) '${x['id']}'};
       sl.addAll(addS.where((x) => !nowS.contains('${x['id']}')));
       rl.insertAll(0, addR.where((x) => !nowR.contains('${x['id']}')));
+      // too much for one document: the old ones go straight to the archive
+      if (!tx.offline && !_archiveDenied && Archive.sizeOf(sl) > Archive.trigger && await _split(add: addS, extra: {'routines': rl})) return;
       tx.set(_ref, {'sessions': sl, 'routines': rl, 'updatedAt': DateTime.now().millisecondsSinceEpoch}, SetOptions(merge: true));
     });
     return (sessions: addS.length, routines: addR.length);
@@ -805,6 +913,10 @@ class Repo {
       addedS = add.length;
       addedR = addR.length;
       if (add.isEmpty && addR.isEmpty) return;
+      if (!tx.offline && !_archiveDenied && Archive.sizeOf(sl) > Archive.trigger) {
+        final empty = {if (guestOpen && !busy) for (final x in data['sessions'] as List? ?? const []) if (x is Map && x['status'] == 'active') '${x['id']}'};
+        if (await _split(add: add, drop: empty, extra: {'routines': rl})) return;
+      }
       tx.set(_ref, {'sessions': sl, 'routines': rl, 'updatedAt': DateTime.now().millisecondsSinceEpoch}, SetOptions(merge: true));
     });
     return (sessions: addedS, routines: addedR);
@@ -846,6 +958,7 @@ class Repo {
 
   /// Erases every workout and routine. Settings and the account stay.
   Future<void> eraseAll() async {
+    await idle();
     await (await Outbox.of(uid)).clear();
     final snap = await _ref.get();
     final data = snap.data() ?? <String, dynamic>{};
@@ -860,6 +973,7 @@ class Repo {
 
   /// Deletes the account's data (the login itself is deleted by the caller).
   Future<void> deleteAllData() async {
+    await idle();
     await (await Outbox.of(uid)).clear();
     final snap = await _ref.get();
     final data = snap.data() ?? <String, dynamic>{};

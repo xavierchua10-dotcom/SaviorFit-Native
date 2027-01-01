@@ -1092,6 +1092,7 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
     final s = _data.active;
     final d = _data;
     final context0 = {
+      'app': 'native',
       'loggedExercises': s == null
           ? <String>[]
           : [

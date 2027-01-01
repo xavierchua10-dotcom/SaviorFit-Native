@@ -41,19 +41,19 @@ class Outbox {
     return v;
   }
 
-  static bool _same(dynamic a, dynamic b) {
+  static bool same(dynamic a, dynamic b) {
     if (identical(a, b)) return true;
     if (a is Map && b is Map) {
       if (a.length != b.length) return false;
       for (final k in a.keys) {
-        if (!b.containsKey(k) || !_same(a[k], b[k])) return false;
+        if (!b.containsKey(k) || !same(a[k], b[k])) return false;
       }
       return true;
     }
     if (a is List && b is List) {
       if (a.length != b.length) return false;
       for (var i = 0; i < a.length; i++) {
-        if (!_same(a[i], b[i])) return false;
+        if (!same(a[i], b[i])) return false;
       }
       return true;
     }
@@ -92,7 +92,7 @@ class Outbox {
       if (x is! Map || x['id'] == null) continue;
       final id = '${x['id']}';
       now.add(id);
-      if (!_same(was[id], x)) mine[id] = _copy(x);
+      if (!same(was[id], x)) mine[id] = _copy(x);
     }
     for (final id in was.keys) {
       if (!now.contains(id)) mine[id] = null;
@@ -100,10 +100,14 @@ class Outbox {
     await _write();
   }
 
-  Future<void> clear() async {
+  /// The workouts deleted here that the cloud does not know about yet.
+  Set<String> get deleted => {for (final e in lists['sessions']!.entries) if (e.value == null) e.key};
+
+  /// Everything arrived. [keep]: deletes that still have to be done in the archive.
+  Future<void> clear({Set<String> keep = const {}}) async {
     if (isEmpty) return;
-    for (final m in lists.values) {
-      m.clear();
+    for (final n in names) {
+      lists[n]!.removeWhere((id, v) => !(n == 'sessions' && v == null && keep.contains(id)));
     }
     await _write();
   }
