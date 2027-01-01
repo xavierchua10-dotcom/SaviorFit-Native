@@ -47,7 +47,7 @@ jobs:
         run: |
           set +e
           mkdir -p out
-          for n in dark log rest pages insights2 start sheets small-log; do
+          for n in rest gym log light-log; do
             timeout 150 flutter test --no-pub --reporter expanded --name "^$n\$" test/shots_test.dart >> out/log.txt 2>&1
           done
           tail -60 out/log.txt

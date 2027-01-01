@@ -143,6 +143,7 @@ Map<String, dynamic> doc(List<Map<String, dynamic>> sessions) => {
         'trainingDaysPerWeek': 4,
         'deloadSnoozeUntil': fakeNow().add(Duration(days: 30)).millisecondsSinceEpoch,
         'aiRecap': false,
+        'restTimerAutoStart': true,
         'bodyweightKg': 74,
       },
       'routines': [
