@@ -10,6 +10,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator_platform_interface/geolocator_platform_interface.dart';
+import 'package:in_app_purchase/in_app_purchase.dart';
+import 'package:in_app_purchase_platform_interface/in_app_purchase_platform_interface.dart' show InAppPurchasePlatform;
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -23,6 +25,7 @@ import 'package:saviorfit_native/insights_tab.dart';
 import 'package:saviorfit_native/log_screen.dart';
 import 'package:saviorfit_native/main.dart';
 import 'package:saviorfit_native/models.dart';
+import 'package:saviorfit_native/pro_show.dart';
 import 'package:saviorfit_native/season.dart';
 import 'package:saviorfit_native/templates_screen.dart';
 import 'package:saviorfit_native/theme.dart';
@@ -42,6 +45,32 @@ class FakeGeo extends GeolocatorPlatform with MockPlatformInterfaceMixin {
   @override
   Future<Position> getCurrentPosition({LocationSettings? locationSettings}) async => _p;
   Position get _p => Position(longitude: 101.0, latitude: 3.0, timestamp: fakeNow(), accuracy: 5, altitude: 0, altitudeAccuracy: 0, heading: 0, headingAccuracy: 0, speed: 0, speedAccuracy: 0);
+}
+
+class FakeIap extends InAppPurchasePlatform with MockPlatformInterfaceMixin {
+  static String? bought;
+  @override
+  Stream<List<PurchaseDetails>> get purchaseStream => const Stream.empty();
+  @override
+  Future<bool> isAvailable() async => true;
+  @override
+  Future<ProductDetailsResponse> queryProductDetails(Set<String> identifiers) async => ProductDetailsResponse(notFoundIDs: [], productDetails: [
+        ProductDetails(id: 'pro_monthly', title: 'Pro', description: '', price: 'RM 22.99', rawPrice: 22.99, currencyCode: 'MYR'),
+        ProductDetails(id: 'pro_annual', title: 'Pro', description: '', price: 'RM 154.99', rawPrice: 154.99, currencyCode: 'MYR'),
+      ]);
+  @override
+  Future<bool> buyNonConsumable({required PurchaseParam purchaseParam}) async {
+    bought = purchaseParam.productDetails.id;
+    return true;
+  }
+
+  @override
+  Future<void> restorePurchases({String? applicationUserName}) async {}
+}
+
+void fakePlay() {
+  InAppPurchase.instance;
+  InAppPurchasePlatform.instance = FakeIap();
 }
 
 // ---------------------------------------------------------------- made-up data
@@ -644,6 +673,65 @@ void main() {
     t.view.physicalSize = phone;
     t.view.devicePixelRatio = 2;
   }
+
+  Future<void> proPage(WidgetTester t, String pre, {bool all = true}) async {
+    fakePlay();
+    await open(t, free: true);
+    await tap(t, find.text('Profile').last, 8);
+    for (var i = 0; i < 4 && find.text('SaviorFit Pro').hitTestable().evaluate().isEmpty; i++) {
+      await t.drag(find.byType(Scrollable).hitTestable().first, const Offset(0, -450));
+      await settle(t, 5);
+    }
+    await tap(t, find.text('SaviorFit Pro'), 20);
+    await snap(t, '${pre}pro-1');
+    final show = find.byType(ProShow);
+    Future<void> swipe(double dx) async {
+      await t.drag(show, Offset(dx, 0));
+      await settle(t, 20);
+    }
+
+    String at() => [for (final n in ProShow.names) if (find.descendant(of: show, matching: find.text(n.$1)).hitTestable().evaluate().isNotEmpty) n.$1].join(',');
+    await settle(t, 13);
+    print('CHECK auto=${at()}');
+    for (var i = 2; i <= 5; i++) {
+      await t.tap(find.bySemanticsLabel(ProShow.names[i - 1].$1).hitTestable().first, warnIfMissed: false);
+      await settle(t, 22);
+      if (i == 5 || all) await snap(t, '${pre}pro-$i');
+    }
+    if (!all) return;
+    await swipe(-220);
+    print('CHECK swipe left from last=${at()}');
+    await swipe(220);
+    print('CHECK swipe right=${at()}');
+    await t.drag(show, const Offset(0, -300));
+    await settle(t, 4);
+    await snap(t, '${pre}pro-down');
+    await tap(t, find.text('Monthly'), 4);
+    await tap(t, find.text('subscribe now'), 3);
+    print('CHECK bought=${FakeIap.bought}');
+    await settle(t, 2);
+    await t.pump(const Duration(seconds: 21));
+    await tap(t, find.text('Start 30-day free trial'), 4);
+    await snap(t, '${pre}pro-confirm');
+    await tap(t, find.text('Yes, start'), 10);
+    await t.drag(show, const Offset(0, 500));
+    await settle(t, 24);
+    await snap(t, '${pre}pro-have');
+    final u = await t.runAsync(() => fakeDb.collection('users').doc('sam').get());
+    print('CHECK trial=${((u!.data()!['trialEndDate'] as int) - (u.data()!['trialStartDate'] as int)) / 86400000} days');
+  }
+
+  shot('propage', (t) async => proPage(t, ''));
+  shot('light-propage', (t) async {
+    await open(t);
+    ThemeCtl.set('light');
+    await proPage(t, 'light-', all: false);
+    ThemeCtl.set('dark');
+  });
+  shot('small-propage', (t) async {
+    small(t);
+    await proPage(t, 'small-', all: false);
+  });
 
   shot('small', (t) async {
     small(t);
