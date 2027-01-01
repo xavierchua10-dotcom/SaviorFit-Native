@@ -217,9 +217,9 @@ class _InsightState extends State<InsightScreen> {
     String sd(DateTime d) => '${d.day} ${mon[d.month - 1]}';
     final mode = '${data.rawSettings['progressOverviewMode'] ?? 'regular'}';
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, 14, 20, 90),
+      padding: EdgeInsets.fromLTRB(0, 14, 0, 90),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        Padding(padding: EdgeInsets.symmetric(horizontal: 20), child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
@@ -254,7 +254,7 @@ class _InsightState extends State<InsightScreen> {
             onTap: _mgSettings,
             child: Container(width: 42, height: 42, decoration: raisedDeco(21), child: Icon(Icons.tune_rounded, size: 19, color: txt, semanticLabel: 'Volume settings')),
           )),
-        ]),
+        ])),
         SizedBox(height: 8),
         Expanded(child: BodyView(data: data, expand: true, onDotTap: () async {
           if (_hintSeen) return;
