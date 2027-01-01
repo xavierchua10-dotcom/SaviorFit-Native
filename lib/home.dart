@@ -601,9 +601,9 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
           SizedBox(width: 8),
           for (int i = 1; i <= 7; i++)
             Container(
-              width: 24,
-              height: 24,
-              margin: EdgeInsets.only(left: 4),
+              width: 22,
+              height: 22,
+              margin: EdgeInsets.only(left: 3),
               alignment: Alignment.center,
               decoration: BoxDecoration(color: trained.contains(i) ? gold : panel2, shape: BoxShape.circle),
               child: Text('MTWTFSS'[i - 1], style: TextStyle(fontSize: 12.5, height: 1, fontWeight: FontWeight.w600, color: trained.contains(i) ? inkOnGold : dim)),

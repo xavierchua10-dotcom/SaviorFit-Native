@@ -240,7 +240,10 @@ class _PrTagState extends State<PrTag> with SingleTickerProviderStateMixin {
     final tag = PressFx(child: GestureDetector(
       onTap: widget.onTap,
       behavior: HitTestBehavior.opaque,
-      child: Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('Record', style: TextStyle(color: goldTxt, fontSize: 15, fontWeight: FontWeight.w600))),
+      child: Padding(
+        padding: EdgeInsets.symmetric(vertical: 8),
+        child: Container(padding: EdgeInsets.symmetric(horizontal: 6, vertical: 3), decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(6)), child: Text('PR', style: TextStyle(color: inkOnGold, fontSize: 12, height: 1.1, fontWeight: FontWeight.w800))),
+      ),
     ));
     final c = _c;
     if (c == null) return tag;
