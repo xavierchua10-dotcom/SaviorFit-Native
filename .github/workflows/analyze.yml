@@ -40,7 +40,9 @@ jobs:
           open('pubspec.yaml', 'w').write(s)
           PY
           cat pubspec.yaml | head -50
-          sudo apt-get install -y -qq fonts-noto-color-emoji fonts-dejavu-core >/dev/null
+          sudo apt-get install -y -qq fonts-noto-color-emoji fonts-dejavu-core fonts-roboto-unhinted >/dev/null
+          find /usr/share/fonts -name 'Roboto-Regular.ttf' | head -1 | xargs -I{} cp {} /tmp/Roboto-Regular.ttf
+          sed -i "s/TextStyle(color: col ?? faint, fontSize: sz)/TextStyle(fontFamily: 'Roboto', color: col ?? faint, fontSize: sz)/" lib/progress_screen.dart
       - run: flutter pub get
       - name: Take the pictures
         run: |

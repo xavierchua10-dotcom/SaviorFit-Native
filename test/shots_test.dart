@@ -95,7 +95,7 @@ List<Map<String, dynamic>> history() {
     add('Push Day', t, 58, [
       ex('Barbell Bench Press', 'Chest', 4, [(65 + g, 8), (65 + g, 8), (62.5 + g, 9), (60 + g, 10)], t.add(Duration(minutes: 3)), pr: up),
       ex('Dumbbell Incline Bench Press', 'Chest', 3, [(r25(20 + g / 2), 10), (r25(20 + g / 2), 10), (r25(20 + g / 2), 9)], t.add(Duration(minutes: 17))),
-      ex('Dumbbell Lateral Raise', 'Shoulders', 4, [(10, 15), (10, 14), (10, 13), (10, 12)], t.add(Duration(minutes: 29))),
+      ex('Dumbbell Lateral Raise', 'Shoulders', 4, [for (final r in [15, 14, 13, 12]) (w == 9 ? 12.0 : 10.0, r)], t.add(Duration(minutes: 29))),
       ex('Tricep Pushdown', 'Triceps', 3, [(r25(22 + g / 2), 12), (r25(22 + g / 2), 12), (r25(22 + g / 2), 11)], t.add(Duration(minutes: 44))),
     ]);
     t = at(1, 18, 20);
@@ -112,6 +112,7 @@ List<Map<String, dynamic>> history() {
       ex('Barbell Romanian Deadlift', 'Hamstrings', 3, [(r25(70 + g), 10), (r25(70 + g), 10), (r25(70 + g), 9)], t.add(Duration(minutes: 20))),
       ex('Leg Press', 'Quads', 3, [(140 + g * 2, 12), (140 + g * 2, 12), (140 + g * 2, 10)], t.add(Duration(minutes: 33))),
       ex('Seated Leg Curl', 'Hamstrings', 3, [(40, 12), (40, 12), (40, 11)], t.add(Duration(minutes: 45))),
+      ex('Barbell Hip Thrust', 'Glutes', 3, [(80 + g * 2, 10), (80 + g * 2, 10), (80 + g * 2, 9)], t.add(Duration(minutes: 50))),
       ex('Plank', 'Abs', 3, [(0, 45 + w * 2), (0, 42 + w), (0, 40)], t.add(Duration(minutes: 56))),
     ]);
     t = at(3, 18, 10);
@@ -120,6 +121,7 @@ List<Map<String, dynamic>> history() {
       ex('Machine Chest Fly', 'Chest', 3, [(45, 12), (45, 12), (45, 11)], t.add(Duration(minutes: 17))),
       ex('Seated Cable Row', 'Back', 3, [(50 + g, 12), (50 + g, 11), (50 + g, 10)], t.add(Duration(minutes: 28))),
       ex('Tricep Rope Pushdown', 'Triceps', 3, [(20, 15), (20, 14), (20, 12)], t.add(Duration(minutes: 40))),
+      {'id': id('e'), 'name': 'Treadmill', 'kind': 'cardio', 'muscle': 'Cardio', 'sets': [], 'cardio': [{'id': id('c'), 'durationSec': 1500, 'distanceKm': 3.6}]},
     ]);
   }
   return out.reversed.toList();
@@ -189,6 +191,8 @@ Future<void> prepare(WidgetTester t) async {
     if (emo.existsSync()) await (FontLoader('NotoColorEmoji')..addFont(Future.value(ByteData.sublistView(emo.readAsBytesSync())))).load();
     final sym = File('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf');
     if (sym.existsSync()) await (FontLoader('DejaVuSans')..addFont(Future.value(ByteData.sublistView(sym.readAsBytesSync())))).load();
+    final rob = File('/tmp/Roboto-Regular.ttf');
+    if (rob.existsSync()) await (FontLoader('Roboto')..addFont(Future.value(ByteData.sublistView(rob.readAsBytesSync())))).load();
     SharedPreferences.setMockInitialValues({});
     for (final f in [ExPic.load, ExLib.load, Templates.load, ThemeCtl.load, SeasonCtl.load, Content.load]) {
       try {
@@ -270,6 +274,9 @@ void main() {
     t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await settle(t, 16);
     await snap(t, 'home-gym');
+    await t.tap(find.textContaining('My gyms').hitTestable().first);
+    await settle(t, 8);
+    await snap(t, 'home-gym-sheet');
   });
 
   shot('home', (t) async {
@@ -357,6 +364,11 @@ void main() {
     await settle(t, 16);
     await snap(t, 'body');
     InsightsCtl.seg.value = 'Strength';
+    await settle(t, 10);
+    await t.tap(find.text('DUMBBELL SHOULDER PRESS').hitTestable().first, warnIfMissed: false);
+    await settle(t, 8);
+    await snap(t, 'strength-pick');
+    await t.tap(find.text('Barbell Bench Press').hitTestable().last, warnIfMissed: false);
     await settle(t, 10);
     await snap(t, 'strength');
     await t.drag(find.byType(Scrollable).hitTestable().first, const Offset(0, -260));
