@@ -39,8 +39,8 @@ class _View {
   double w = 1, h = 1;
   double bot = _bot; // room kept free under the figure
   // the figure stands right of the words; zoomed in it moves to the middle
-  double get ox => w * .175 * (1 - ((zoom - 1) / .35).clamp(0.0, 1.0));
-  double get edge => zoom > 1.02 ? _gutter : 2;
+  double get ox => w * .165 * (1 - ((zoom - 1) / .35).clamp(0.0, 1.0));
+  double get edge => zoom > 1.02 ? _gutter : 8;
   final dots = <_Dot>[for (final k in mgOrder) _Dot(k)];
   // filled by the painter, used to find the muscle under a tap
   Float32List sx = Float32List(0), sy = Float32List(0);
@@ -282,7 +282,7 @@ class _BodyViewState extends State<BodyView> with SingleTickerProviderStateMixin
                       ),
                     ),
                     Positioned(
-                      left: 0,
+                      left: 20,
                       top: 6,
                       bottom: hasFooter ? 92 : 10,
                       width: math.max(130.0, MediaQuery.of(context).size.width * .36),
@@ -296,7 +296,7 @@ class _BodyViewState extends State<BodyView> with SingleTickerProviderStateMixin
                       ),
                     ),
                     Positioned(
-                      right: 10,
+                      right: 20,
                       bottom: hasFooter ? 98 : 20,
                       child: ValueListenableBuilder<int>(
                         valueListenable: _repaint,
@@ -321,7 +321,7 @@ class _BodyViewState extends State<BodyView> with SingleTickerProviderStateMixin
                         },
                       ),
                     ),
-                    if (hasFooter) Positioned(left: 0, right: 0, bottom: 0, child: widget.footer!),
+                    if (hasFooter) Positioned(left: 20, right: 20, bottom: 0, child: widget.footer!),
                   ]),
       ),
     );
@@ -504,10 +504,17 @@ class _BodyPainter extends CustomPainter {
     final inv = 1 / (dist * tanH);
     double yAt(double wy) => (1 - (((wy - v.ty) * inv - shift) * .5 + .5)) * H;
     final cx = W / 2 + ox, foot = yAt(0), tall = foot - yAt(1);
-    final glow = Rect.fromCenter(center: Offset(cx, yAt(.6)), width: tall * .95, height: tall * 1.15);
-    canvas.drawOval(glow, Paint()..shader = RadialGradient(colors: Pal.light ? [Color(0xCCFFFFFF), Color(0x00FFFFFF)] : [Color(0x5E8098B8), Color(0x008098B8)]).createShader(glow));
-    final floor = Rect.fromCenter(center: Offset(cx, foot), width: tall * .52, height: tall * .075);
-    canvas.drawOval(floor, Paint()..shader = RadialGradient(colors: [Colors.black.withValues(alpha: Pal.light ? .26 : .62), Colors.black.withValues(alpha: 0)]).createShader(floor));
+    void spot(double y, double rx, double ry, List<Color> c) {
+      final r = Rect.fromCircle(center: Offset.zero, radius: rx);
+      canvas.save();
+      canvas.translate(cx, y);
+      canvas.scale(1, ry / rx);
+      canvas.drawCircle(Offset.zero, rx, Paint()..shader = RadialGradient(colors: c).createShader(r));
+      canvas.restore();
+    }
+
+    spot(yAt(.58), tall * .42, tall * .58, Pal.light ? [Color(0xCCFFFFFF), Color(0x00FFFFFF)] : [Color(0x528098B8), Color(0x008098B8)]);
+    spot(foot, tall * .27, tall * .034, [Colors.black.withValues(alpha: Pal.light ? .28 : .70), Colors.black.withValues(alpha: 0)]);
   }
 
   void _paintDots(Canvas canvas, Size size, double c, double s, double tanH, double dist, double shift, double aspect) {

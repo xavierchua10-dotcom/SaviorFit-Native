@@ -524,18 +524,18 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
     final hero = Container(
       clipBehavior: Clip.antiAlias,
       decoration: rested ? deco.copyWith(gradient: RadialGradient(center: Alignment(.48, -.36), radius: 1.05, colors: [Color(0xFFB4FAEE), Color(0xFF63DBC8), Color(0xFF33B7A2)], stops: [0, .5, 1])) : deco,
-      child: Column(children: [
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         LayoutBuilder(builder: (context, box) {
           final w = box.maxWidth;
           return ConstrainedBox(
-            constraints: BoxConstraints(minHeight: 290),
+            constraints: BoxConstraints(minHeight: 284, minWidth: w),
             child: Stack(children: [
               if (img != null)
                 Positioned(right: 0, bottom: 0, width: w * .5, child: Image.asset('assets/hero/$img.webp', fit: BoxFit.fitWidth, alignment: Alignment.bottomCenter, errorBuilder: (_, __, ___) => SizedBox.shrink())),
               if (rested) Positioned(right: 10, top: 26, child: _stretchPic(c.stretch, w * .4)),
               if (orb != null) Positioned(right: 20, top: 40, child: Icon(orb, size: w * .32, color: inkOnGold.withOpacity(.82))),
               ConstrainedBox(
-                constraints: BoxConstraints(minHeight: 290),
+                constraints: BoxConstraints(minHeight: 284, minWidth: w),
                 child: Padding(
                   padding: EdgeInsets.fromLTRB(22, 18, 16, 16),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [

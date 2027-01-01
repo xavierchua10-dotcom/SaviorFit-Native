@@ -188,7 +188,7 @@ class _ProfileHeroState extends State<ProfileHero> with SingleTickerProviderStat
         SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(profileName(data), maxLines: 1, style: disp(27, h: 1.2))),
+            FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(profileName(data)[0].toUpperCase() + profileName(data).substring(1), maxLines: 1, style: disp(27, h: 1.2))),
             Text(p.since.isNotEmpty ? 'Lifting since ${p.since}' : 'Ready to log your first workout', style: TextStyle(fontSize: 14, color: dim)),
           ]),
         ),
