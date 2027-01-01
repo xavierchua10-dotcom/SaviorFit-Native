@@ -368,7 +368,11 @@ void main() {
     await t.tap(find.text('DUMBBELL SHOULDER PRESS').hitTestable().first, warnIfMissed: false);
     await settle(t, 8);
     await snap(t, 'strength-pick');
-    await t.tap(find.text('Barbell Bench Press').hitTestable().last, warnIfMissed: false);
+    await t.enterText(find.byType(TextField).hitTestable().last, 'barbell bench');
+    await settle(t, 6);
+    await t.tap(find.widgetWithText(ListTile, 'Barbell Bench Press').hitTestable().last, warnIfMissed: false);
+    await settle(t, 6);
+    FocusManager.instance.primaryFocus?.unfocus();
     await settle(t, 10);
     await snap(t, 'strength');
     await t.drag(find.byType(Scrollable).hitTestable().first, const Offset(0, -260));

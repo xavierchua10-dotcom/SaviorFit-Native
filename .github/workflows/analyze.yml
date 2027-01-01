@@ -48,7 +48,7 @@ jobs:
         run: |
           set +e
           mkdir -p out
-          for n in $(grep -oE "shot\('[a-z-]+'" test/shots_test.dart | sed "s/shot('//; s/'//"); do
+          for n in insights; do
             timeout 150 flutter test --no-pub --reporter expanded --name "^$n\$" test/shots_test.dart >> out/log.txt 2>&1
           done
           tail -40 out/log.txt
