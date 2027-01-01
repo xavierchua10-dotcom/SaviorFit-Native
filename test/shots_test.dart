@@ -294,7 +294,7 @@ void main() {
     await t.tap(find.text('Insights').last);
     await settle(t, 16);
     await snap(t, '${pre}body');
-    await t.dragFrom(Offset(t.view.physicalSize.width / dpr * .7, t.view.physicalSize.height / dpr * .5), const Offset(150, 0));
+    await t.timedDragFrom(Offset(t.view.physicalSize.width / t.view.devicePixelRatio * .7, t.view.physicalSize.height / t.view.devicePixelRatio * .5), const Offset(-170, 0), const Duration(milliseconds: 600));
     await settle(t, 6);
     await snap(t, '${pre}body-spun');
     InsightsCtl.seg.value = 'Strength';
@@ -324,20 +324,82 @@ void main() {
     print('CHECK before=$before');
     print('CHECK after=$after');
     await snap(t, 'log-rest');
+    await t.tap(find.text('Barbell Bench Press').hitTestable().first);
+    await settle(t, 6);
+    await t.drag(find.byType(LogScreen), const Offset(0, -160));
+    await settle(t, 6);
     await t.tap(find.text('Add warm-up').hitTestable().first, warnIfMissed: false);
     await settle(t, 3);
     await snap(t, 'log-warm');
-    if (find.text('Log warm-up').hitTestable().evaluate().isNotEmpty) {
-      await t.tap(find.text('Log warm-up').hitTestable().first);
-      await settle(t, 8);
-      print('CHECK warm=${await savedSets(t)} ; back to working: ${find.text('Log set 5').evaluate().length}');
-    }
+    await t.tap(find.text('Log warm-up').hitTestable().first);
+    await settle(t, 8);
+    print('CHECK warm=${await savedSets(t)} ; back to working: ${find.text('Log set 5').evaluate().length}');
     await t.drag(find.byType(LogScreen), const Offset(0, -500));
     await settle(t, 6);
     await snap(t, 'log-down');
     await t.tap(find.text('Dumbbell Lateral Raise').hitTestable().first, warnIfMissed: false);
     await settle(t, 8);
     await snap(t, 'log-other');
+  });
+
+  shot('rest', (t) async {
+    await open(t, active: pushNow(1));
+    await t.tap(find.text('Log set 2').hitTestable().first);
+    await settle(t, 12);
+    await snap(t, 'rest');
+    print('CHECK rest sets=${await savedSets(t)}');
+    await t.tap(find.text('+15 s').hitTestable().first);
+    await settle(t, 3);
+    await snap(t, 'rest-15');
+    await t.tap(find.text('Skip').hitTestable().first);
+    await settle(t, 6);
+    await snap(t, 'rest-skip');
+  });
+
+  shot('pages', (t) async {
+    await open(t);
+    await t.tap(find.text('History').last);
+    await settle(t, 8);
+    await t.tap(find.text('See every set').hitTestable().first);
+    await settle(t, 8);
+    await snap(t, 'detail');
+    Navigator.of(t.element(find.text('Dumbbell Shoulder Press'.toUpperCase()).first)).pop();
+    await settle(t, 6);
+    await t.tap(find.byWidgetPredicate((w) => w is Container && w.constraints?.maxWidth == 50 && w.constraints?.maxHeight == 50).hitTestable().first);
+    await settle(t, 6);
+    await snap(t, 'calendar');
+    await t.tap(find.text('Profile').last);
+    await settle(t, 8);
+    await t.drag(find.byType(Scrollable).hitTestable().first, const Offset(0, -500));
+    await settle(t, 6);
+    await t.tap(find.text('Settings').hitTestable().first);
+    await settle(t, 8);
+    await snap(t, 'settings');
+    InsightsCtl.seg.value = 'Cardio';
+    final d = await data(t);
+    final ctx = t.element(find.byType(LogScreen, skipOffstage: false));
+    final log = t.widget<LogScreen>(find.byType(LogScreen, skipOffstage: false));
+    Navigator.of(ctx).push(MaterialPageRoute<void>(builder: (_) => CoachPlanScreen(data: d, uid: 'sam', onData: log.onData, timer: log.timer)));
+    await settle(t, 8);
+    await snap(t, 'coach-plan');
+  });
+
+  shot('insights2', (t) async {
+    await open(t);
+    InsightsCtl.seg.value = 'Strength';
+    await t.tap(find.text('Insights').last);
+    await settle(t, 12);
+    await t.drag(find.byType(Scrollable).hitTestable().first, const Offset(0, -420));
+    await settle(t, 6);
+    await snap(t, 'strength-2');
+    InsightsCtl.seg.value = 'Cardio';
+    await settle(t, 10);
+    await snap(t, 'cardio');
+    InsightsCtl.seg.value = 'Body';
+    await settle(t, 10);
+    await t.tapAt(Offset(t.view.physicalSize.width / dpr * .665, 310));
+    await settle(t, 6);
+    await snap(t, 'body-tap');
   });
 
   shot('start', (t) async {
