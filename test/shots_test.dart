@@ -406,6 +406,8 @@ void main() {
     await tour(t, 'light-');
   });
   shot('light-log', (t) async {
+    light = true;
+    ThemeCtl.mode.value = 'light';
     await open(t, active: pushNow(3));
     await snap(t, 'light-log');
     light = false;
@@ -418,6 +420,8 @@ void main() {
     await tour(t, 'small-');
   });
   shot('small-log', (t) async {
+    phone = const Size(720, 1360);
+    t.view.physicalSize = phone;
     t.view.devicePixelRatio = 2;
     await open(t, active: pushNow(3));
     await snap(t, 'small-log');

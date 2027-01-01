@@ -47,7 +47,9 @@ jobs:
         run: |
           set +e
           mkdir -p out
-          timeout 780 flutter test --no-pub --reporter expanded --concurrency=1 test/shots_test.dart > out/log.txt 2>&1
+          for n in dark log start plank sheets calendar gym light light-log small small-log; do
+            timeout 150 flutter test --no-pub --reporter expanded --name "^$n\$" test/shots_test.dart >> out/log.txt 2>&1
+          done
           tail -60 out/log.txt
       - name: Put them on a branch
         if: always()
