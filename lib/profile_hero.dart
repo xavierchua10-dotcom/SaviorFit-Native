@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:firebase_auth/firebase_auth.dart';
@@ -12,6 +11,7 @@ import 'ex_lib.dart';
 import 'models.dart';
 import 'pro.dart';
 import 'profile_extra.dart';
+import 'ex_pic.dart';
 import 'theme.dart';
 
 final _holdRe = RegExp(r'plank|wall sit|dead hang|l-sit|hollow|\bhold\b|hang\b', caseSensitive: false);
@@ -118,131 +118,99 @@ TrainMix? trainMix(UserData d) {
   return total < 10 ? null : TrainMix(c, total);
 }
 
-/// Top card of the Profile page, laid out like the web app: id card, 4 stat tiles, best lifts.
-class ProfileHero extends StatefulWidget {
+/// Top tile of the Profile page: you, your total, and three numbers.
+class ProfileHero extends StatelessWidget {
   ProfileHero({super.key, required this.data, this.uid, this.onData});
   final UserData data;
   final String? uid;
   final void Function(UserData)? onData;
-  @override
-  State<ProfileHero> createState() => _ProfileHeroState();
-}
-
-class _ProfileHeroState extends State<ProfileHero> with SingleTickerProviderStateMixin {
-  late final AnimationController _flame = AnimationController(vsync: this, duration: Duration(milliseconds: 1400))..repeat();
-
-  @override
-  void dispose() {
-    _flame.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
-    final data = widget.data;
     final p = profileStats(data);
     final av = data.isGuest ? 'guest' : (data.rawSettings['avatar'] is String ? data.rawSettings['avatar'] as String : null);
-    final canEdit = !data.isGuest && widget.uid != null && widget.onData != null;
-    Widget stat(String v, String l, {bool flame = false}) => Expanded(
+    final canEdit = !data.isGuest && uid != null && onData != null;
+    Widget stat(String v, String l, {Color? color}) => Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(v, style: disp(23, h: 1.25)))),
-              if (flame && p.streak > 0)
-                Transform.translate(
-                  offset: Offset(0, -4),
-                  child: IgnorePointer(child: SizedBox(width: 26, height: 28, child: AnimatedBuilder(animation: _flame, builder: (_, __) => CustomPaint(painter: _FlamePainter(_flame.value, p.streak))))),
-                ),
-            ]),
-            Text(l, style: TextStyle(fontSize: 14, color: dim)),
+            FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(v, maxLines: 1, style: TextStyle(fontSize: 20, height: 1.25, fontWeight: FontWeight.w700, color: color ?? txt))),
+            FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(l, maxLines: 1, style: TextStyle(fontSize: 13.5, color: dim))),
           ]),
         );
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(children: [
-        PressFx(child: GestureDetector(
-          onTap: canEdit ? () => pickAvatar(context, data, widget.uid!, widget.onData!) : null,
-          child: Container(
-            width: 66,
-            height: 66,
-            clipBehavior: Clip.antiAlias,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.black),
-            child: Semantics(label: canEdit ? 'Change picture' : 'Profile picture', child: av == null ? Image.asset('assets/logo-mark.png', width: 54, height: 54, fit: BoxFit.contain) : AvatarBadge(av, size: 44, bare: true)),
+    final name = profileName(data);
+    return Container(
+      padding: EdgeInsets.all(16),
+      decoration: cardDeco(),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          PressFx(child: GestureDetector(
+            onTap: canEdit ? () => pickAvatar(context, data, uid!, onData!) : null,
+            child: Container(
+              width: 56,
+              height: 56,
+              clipBehavior: Clip.antiAlias,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.black),
+              child: Semantics(label: canEdit ? 'Change picture' : 'Profile picture', child: av == null ? Image.asset('assets/logo-mark.png', width: 46, height: 46, fit: BoxFit.contain) : AvatarBadge(av, size: 38, bare: true)),
+            ),
+          )),
+          SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(name[0].toUpperCase() + name.substring(1), maxLines: 1, style: disp(23, h: 1.2))),
+              Text(p.since.isNotEmpty ? 'Since ${p.since}' : 'Ready to log your first workout', style: TextStyle(fontSize: 14, color: dim)),
+            ]),
           ),
-        )),
-        SizedBox(width: 12),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(profileName(data)[0].toUpperCase() + profileName(data).substring(1), maxLines: 1, style: disp(27, h: 1.2))),
-            Text(p.since.isNotEmpty ? 'Lifting since ${p.since}' : 'Ready to log your first workout', style: TextStyle(fontSize: 14, color: dim)),
-          ]),
-        ),
-        SizedBox(width: 10),
-        if (p.workouts > 0) TileBtn('Share', card: true, height: 46, padding: 20, onTap: () => shareProfile(context, data)),
-      ]),
-      if (p.workouts > 0) ...[
-      SizedBox(height: 22),
-      FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: Alignment.centerLeft,
-        child: Text.rich(TextSpan(children: [TextSpan(text: _big(data, p.totalKg), style: disp(50)), TextSpan(text: ' ${data.unit}', style: disp(50))])),
-      ),
-      Text('lifted in total', style: TextStyle(fontSize: 15, color: dim)),
-      SizedBox(height: 18),
-      Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-        stat('${p.workouts}', p.workouts == 1 ? 'workout' : 'workouts'),
-        SizedBox(width: 10),
-        stat('${p.streak}', 'week streak', flame: true),
-        SizedBox(width: 10),
-        stat('${p.prs}', p.prs == 1 ? 'record' : 'records'),
-      ]),
-      ],
-      SizedBox(height: 26),
-      Text('Best lifts', style: disp(21)),
-      SizedBox(height: 4),
-      if (p.top.isEmpty) Padding(padding: EdgeInsets.only(top: 4, bottom: 14), child: Text('Log a few workouts and your heaviest lifts show up here.', style: TextStyle(fontSize: 14, color: dim))),
-      for (final l in p.top)
-        Container(
-          padding: EdgeInsets.symmetric(vertical: 14),
-          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: line))),
-          child: Row(children: [
-            Expanded(child: Text(l.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16, color: txt))),
+          if (p.workouts > 0) ...[SizedBox(width: 10), TileBtn('Share', soft: true, height: 42, padding: 18, onTap: () => shareProfile(context, data))],
+        ]),
+        if (p.workouts > 0) ...[
+          SizedBox(height: 16),
+          FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text('${_big(data, p.totalKg)} ${data.unit}', maxLines: 1, style: disp(46))),
+          Text('lifted in total', style: TextStyle(fontSize: 14, color: dim)),
+          SizedBox(height: 14),
+          Container(height: 1, color: line),
+          SizedBox(height: 12),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            stat('${p.workouts}', p.workouts == 1 ? 'workout' : 'workouts'),
             SizedBox(width: 10),
-            Text.rich(TextSpan(children: [
-              TextSpan(text: '${data.w(l.kg)} ${data.unit}', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: txt)),
-              TextSpan(text: ' \u00d7 ${l.reps}', style: TextStyle(fontSize: 16, color: dim)),
-            ])),
+            stat('${p.streak}', 'week streak', color: p.streak > 0 ? goldTxt : null),
+            SizedBox(width: 10),
+            stat('${p.prs}', p.prs == 1 ? 'record' : 'records'),
           ]),
-        ),
-    ]);
+        ],
+      ]),
+    );
   }
 }
 
-class _FlamePainter extends CustomPainter {
-  _FlamePainter(this.t, this.n);
-  final double t;
-  final int n;
+/// Your three heaviest lifts, with their pictures.
+class BestLifts extends StatelessWidget {
+  BestLifts({super.key, required this.data});
+  final UserData data;
   @override
-  void paint(Canvas c, Size s) {
-    final k = 0.82 + math.min(n, 20) / 20 * .18;
-    final w = s.width * .62 * k, h = s.height * .78 * k;
-    final cx = s.width / 2, base = s.height - 4;
-    final sway = math.sin(t * 2 * math.pi) * 2.2, flick = 1 + math.sin(t * 4 * math.pi) * .035;
-    Path flame(double sc, double wob) {
-      final ww = w * sc, hh = h * sc * flick;
-      final p = Path()..moveTo(cx, base);
-      p.cubicTo(cx - ww * .62, base - hh * .12, cx - ww * .55, base - hh * .52, cx + sway * .6 * sc + wob, base - hh * .72);
-      p.cubicTo(cx + sway * sc, base - hh * .86, cx + sway * 1.4 * sc, base - hh * .95, cx + sway * 1.6 * sc, base - hh);
-      p.cubicTo(cx + ww * .15 + sway, base - hh * .8, cx + ww * .75, base - hh * .5, cx + ww * .55, base - hh * .22);
-      p.cubicTo(cx + ww * .45, base - hh * .05, cx + ww * .2, base, cx, base);
-      return p..close();
-    }
-    c.drawPath(flame(1, 0), Paint()..shader = ui.Gradient.linear(Offset(cx, base - h), Offset(cx, base), [Color(0xFFFF5A1F), Color(0xFFFF9B2E)]));
-    c.drawPath(flame(.66, 1), Paint()..shader = ui.Gradient.linear(Offset(cx, base - h * .7), Offset(cx, base), [Color(0xFFFFB02E), Color(0xFFFFD866)]));
-    c.drawPath(flame(.34, 0), Paint()..color = Color(0xFFFFF1B0));
+  Widget build(BuildContext context) {
+    final top = profileStats(data).top;
+    return Container(
+      padding: EdgeInsets.fromLTRB(16, 15, 16, top.isEmpty ? 16 : 8),
+      decoration: cardDeco(),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('Best lifts', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: txt)),
+        if (top.isEmpty) Padding(padding: EdgeInsets.only(top: 4), child: Text('Log a few workouts and your heaviest lifts show up here.', style: TextStyle(fontSize: 14.5, height: 1.4, color: dim))),
+        for (final l in top)
+          SizedBox(
+            height: 56,
+            child: Row(children: [
+              if (ExPic.has(l.name)) ...[ExPic(name: l.name, size: 40), SizedBox(width: 12)],
+              Expanded(child: Text(l.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15.5, color: txt))),
+              SizedBox(width: 10),
+              Text.rich(TextSpan(children: [
+                TextSpan(text: '${data.w(l.kg)} ${data.unit}', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: txt)),
+                TextSpan(text: ' \u00d7 ${l.reps}', style: TextStyle(fontSize: 15, color: dim)),
+              ])),
+            ]),
+          ),
+      ]),
+    );
   }
-
-  @override
-  bool shouldRepaint(covariant _FlamePainter old) => old.t != t || old.n != n;
 }
 
 Future<ui.Image?> _logo() async {

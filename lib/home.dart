@@ -12,6 +12,7 @@ import 'models.dart';
 import 'repo.dart';
 import 'templates_screen.dart';
 import 'gyms.dart';
+import 'challenge.dart';
 import 'theme.dart';
 import 'tour.dart';
 import 'widgets.dart';
@@ -569,18 +570,19 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
             ]),
           );
 
-    Widget stat(String v, String l, VoidCallback? onTap, {Key? key}) => Expanded(
+    Widget stat(String v, String l, VoidCallback? onTap, {Key? key, Color? color, int flex = 10}) => Expanded(
           key: key,
+          flex: flex,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: onTap,
             child: PressFx(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(v, maxLines: 1, style: TextStyle(fontSize: 19, height: 1.25, fontWeight: FontWeight.w700, color: txt))),
-              Text(l, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, color: dim)),
+              FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(v, maxLines: 1, style: TextStyle(fontSize: 19, height: 1.25, fontWeight: FontWeight.w700, color: color ?? txt))),
+              FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(l, maxLines: 1, style: TextStyle(fontSize: 13.5, color: dim))),
             ])),
           ),
         );
-    final trophies = todayStatus(data).n;
+    final ch = challengeToday(data);
     final ws = _monday(DateTime.now());
     final trained = {
       for (final x in data.done)
@@ -615,12 +617,12 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
           builder: (context, _) {
             final sc = StepsCtl.I;
             return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              if (sc.supported) stat(sc.enabled && sc.granted ? fmtSteps(sc.today) : 'Turn on', 'steps', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => StepsScreen()))),
-              stat('$trophies of 3', 'trophies', () => showToday(context, data: data, uid: widget.uid, onData: widget.onData, onStartRoutine: (r) async => widget.onStartRoutine(r), onGoLog: () {}), key: TourCtl.key('challenge')),
+              if (sc.supported) stat(sc.enabled && sc.granted ? fmtSteps(sc.today) : 'Turn on', 'steps', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => StepsScreen())), color: blueTxt),
+              stat(ch.short, 'daily challenge', () => showToday(context, data: data, uid: widget.uid, onData: widget.onData, onStartRoutine: (r) async => widget.onStartRoutine(r), onGoLog: () {}), key: TourCtl.key('challenge'), flex: 13, color: ch.done ? okTxt : null),
               stat('${st.prs}', st.prs == 1 ? 'record' : 'records', () {
                 InsightsCtl.seg.value = 'Strength';
                 TourCtl.goTab?.call(2);
-              }),
+              }, flex: 8),
             ]);
           },
         ),

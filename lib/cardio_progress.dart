@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'cardio_view.dart';
 import 'models.dart';
 import 'repo.dart';
+import 'tap_chart.dart';
 import 'pro.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -70,6 +71,7 @@ class CardioProgress extends StatefulWidget {
 class _CardioProgressState extends State<CardioProgress> {
   String metric = 'time';
   String range = 'session';
+  int? sel; // the bar you tapped (null = the newest)
 
   UserData get d => widget.data;
   bool get mi => d.unit == 'lb';
@@ -170,41 +172,7 @@ class _CardioProgressState extends State<CardioProgress> {
     var items = _bucket(win, rg);
     final cap = rg == 'session' ? 20 : 12;
     if (items.length > cap) items = items.sublist(items.length - cap);
-    final vals = items.map((p) => _val(p, mt)).whereType<double>().toList();
-
-    final aVals = _bucket(all, 'session').map((p) => _val(p, mt)).whereType<double>().where((v) => mt == 'pace' || v > 0).toList();
-    String? statL, statR, statLabel;
-    if (aVals.isNotEmpty) {
-      final bestV = mt == 'pace' ? aVals.reduce((a, b) => a < b ? a : b) : aVals.reduce((a, b) => a > b ? a : b);
-      final latestV = aVals.last;
-      statLabel = mt == 'time' ? 'Longest session' : mt == 'dist' ? 'Furthest' : 'Best pace';
-      final unitTxt = mt == 'time' ? ' min' : mt == 'dist' ? ' $u' : ' /$u';
-      String big(double v) => mt == 'time' ? _clock(v * 60) : mt == 'dist' ? '${(v * 100).round() / 100}' : _clock(v);
-      statL = '${big(bestV)}$unitTxt';
-      statR = '${big(latestV)}$unitTxt';
-    }
-
-    Widget tab(String k, String t) => Expanded(
-          child: PressFx(child: GestureDetector(
-            onTap: () => setState(() => metric = k),
-            child: Container(
-              padding: EdgeInsets.symmetric(vertical: 9),
-              decoration: BoxDecoration(color: mt == k ? panel : Colors.transparent, borderRadius: BorderRadius.circular(11)),
-              alignment: Alignment.center,
-              child: Text(t, style: TextStyle(fontFamily: 'Figtree', fontSize: 14.5, fontWeight: FontWeight.w600, color: mt == k ? txt : dim)),
-            ),
-          )),
-        );
-
-    Widget chip(String label, bool on, VoidCallback f) => PressFx(child: GestureDetector(
-          onTap: f,
-          child: Container(
-            margin: EdgeInsets.only(right: 8),
-            padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            decoration: BoxDecoration(color: on ? txt : panel, borderRadius: BorderRadius.circular(20)),
-            child: Text(label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: on ? bg : txt)),
-          ),
-        ));
+    items = items.where((p) => mt == 'time' || (_val(p, mt) ?? 0) > 0).toList(); // only the days that have this number
 
     double tSec = 0, tKm = 0;
     for (final p in all) {
@@ -238,298 +206,223 @@ class _CardioProgressState extends State<CardioProgress> {
     }
     String dshort(DateTime? t) => t == null ? '' : '${t.day} ${_mon[t.month - 1]}';
 
-    Widget pbTile(IconData ic, String k, String v, String small, String when) => Expanded(
-          child: Container(
-            margin: EdgeInsets.symmetric(horizontal: 4),
-            padding: EdgeInsets.fromLTRB(12, 12, 10, 12),
-            decoration: cardDeco(22),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Icon(ic, size: 16, color: _cpColor),
-              SizedBox(height: 8),
-              Text(k, style: TextStyle(fontFamily: 'Figtree', fontSize: 12, color: faint, fontWeight: FontWeight.w700)),
-              SizedBox(height: 3),
-              Text.rich(TextSpan(children: [
-                TextSpan(text: v, style: TextStyle(fontFamily: 'Figtree', fontSize: 20, fontWeight: FontWeight.w700, color: txt)),
-                TextSpan(text: ' $small', style: TextStyle(fontSize: 12, color: faint)),
-              ])),
-              SizedBox(height: 2),
-              Text(when, style: TextStyle(fontSize: 12, color: faint)),
-            ]),
-          ),
-        );
-
-    Widget statBlock(String l, String v) => Expanded(
-          child: Container(
-            padding: EdgeInsets.fromLTRB(14, 12, 14, 12),
-            decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(18)),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(l, style: TextStyle(fontSize: 12, color: faint, fontWeight: FontWeight.w700)),
-              SizedBox(height: 6),
-              Text(v, style: TextStyle(fontFamily: 'Figtree', fontSize: 22, fontWeight: FontWeight.w700, color: _cpColor, height: 1)),
-            ]),
-          ),
-        );
-
-    final pbs = <Widget>[
-      if (longest != null) pbTile(Icons.timer_outlined, 'Longest', _clock(longest.sec), longest.sec >= 3600 ? 'h:m:s' : 'min', dshort(longest.t)),
-      if (furthest != null) pbTile(Icons.trending_up, 'Furthest', '${(kmD(furthest.km) * 100).round() / 100}', u, dshort(furthest.t)),
-      if (fastPace != null) pbTile(Icons.bolt, 'Fastest', _clock(fastPace), '/$u', dshort(fastDate)),
+    String big(double v) => mt == 'time' ? _clock(v * 60) : (mt == 'dist' ? '${(v * 100).round() / 100}' : _clock(v));
+    final small = mt == 'time' ? 'min' : (mt == 'dist' ? u : '/$u');
+    final at = items.isEmpty ? 0 : (sel ?? items.length - 1).clamp(0, items.length - 1);
+    final pbs = <(String, String, String, String)>[
+      if (longest != null) (_clock(longest.sec), longest.sec >= 3600 ? 'h' : 'min', 'longest', dshort(longest.t)),
+      if (furthest != null) ('${(kmD(furthest.km) * 100).round() / 100}', u, 'furthest', dshort(furthest.t)),
+      if (fastPace != null) (_clock(fastPace), '/$u', 'fastest', dshort(fastDate)),
     ];
 
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Padding(padding: EdgeInsets.only(bottom: 4), child: Text('Cardio', style: TextStyle(fontSize: 12.5, color: faint, fontWeight: FontWeight.w700))),
-      PressFx(child: GestureDetector(
-        onTap: widget.onPick,
-        child: Container(
-          padding: EdgeInsets.fromLTRB(14, 12, 14, 12),
-          decoration: cardDeco(22),
-          child: Row(children: [
-            Container(width: 40, height: 40, decoration: BoxDecoration(color: _cpColor.withOpacity(.14), shape: BoxShape.circle), child: Icon(Icons.favorite, color: _cpColor, size: 20)),
-            SizedBox(width: 12),
-            Expanded(child: Text((actName ?? 'All cardio'), maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Figtree', fontSize: 19, fontWeight: FontWeight.w600))),
-            Icon(Icons.keyboard_arrow_down_rounded, color: gold),
-          ]),
-        ),
-      )),
-      SizedBox(height: 12),
-      _CpWeek(data: widget.data, uid: widget.uid, onData: widget.onData),
-      if (acts.length > 1)
-        Padding(
-          padding: EdgeInsets.only(top: 12),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(children: [
-              chip('All cardio', actName == null, () => widget.onAct('__all')),
-              for (final a in acts) chip(a.name, actName == a.name, () => widget.onAct(a.name)),
+    void menu() {
+      showModalBottomSheet<void>(
+        context: context,
+        builder: (ctx) => SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(20, 22, 20, 12),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('Chart', style: disp(25)),
+              SizedBox(height: 12),
+              Text('One bar for each', style: TextStyle(fontSize: 14.5, color: dim)),
+              SizedBox(height: 8),
+              ChartTabs(options: const ['Session', 'Week', 'Month'], locked: pro ? const {} : const {1, 2}, selected: const ['session', 'week', 'month'].indexOf(rg), onChanged: (i) {
+                Navigator.pop(ctx);
+                if (i > 0 && !pro) {
+                  widget.onPro();
+                  return;
+                }
+                setState(() {
+                  range = const ['session', 'week', 'month'][i];
+                  sel = null;
+                });
+              }),
+              SizedBox(height: 6),
+              SheetRow(icon: Icons.flag_outlined, title: 'Change weekly goal', last: true, onTap: () {
+                Navigator.pop(ctx);
+                cardioGoalSheet(context, d, widget.uid, widget.onData);
+              }),
             ]),
           ),
         ),
-      SizedBox(height: 12),
+      );
+    }
+
+    final tabs = [('time', 'Time'), if (anyDist) ('dist', 'Distance'), if (canPace) ('pace', 'Pace')];
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _CpWeek(data: widget.data, uid: widget.uid, onData: widget.onData),
+      SizedBox(height: 10),
       Container(
-        padding: EdgeInsets.all(4),
-        decoration: cardDeco(22),
-        child: Row(children: [
-          tab('time', 'Time'),
-          if (anyDist) tab('dist', 'Distance'),
-          if (canPace) tab('pace', 'Pace'),
-        ]),
-      ),
-      SizedBox(height: 12),
-      Container(
-        padding: EdgeInsets.fromLTRB(12, 12, 12, 10),
-        decoration: cardDeco(22),
-        child: Column(children: [
-          if (statL != null) Row(children: [statBlock(statLabel!, statL), SizedBox(width: 10), statBlock('Latest', statR!)]),
-          SizedBox(height: 12),
-          SizedBox(
-            height: 176,
-            child: (vals.length >= 2 || (vals.length == 1 && mt != 'pace'))
-                ? CustomPaint(size: Size.infinite, painter: _CardioChart(items.map((p) => (p.label, _val(p, mt))).toList(), mt, rg == 'session'))
-                : Center(child: Text(mt == 'pace' ? 'Log this with a distance on two sessions to see your pace trend.' : 'Log one more session to start seeing a trend.', textAlign: TextAlign.center, style: TextStyle(color: faint, fontSize: 13))),
-          ),
-          SizedBox(height: 8),
-          if (pro)
-            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              for (final r in ['session', 'week', 'month'])
-                PressFx(child: GestureDetector(
-                  onTap: () => setState(() => range = r),
-                  child: Container(
-                    margin: EdgeInsets.symmetric(horizontal: 4),
-                    padding: EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                    decoration: BoxDecoration(color: rg == r ? txt : panel2, borderRadius: BorderRadius.circular(18)),
-                    child: Text(r == 'session' ? 'Session' : r == 'week' ? 'Week' : 'Month', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: rg == r ? bg : dim)),
+        padding: EdgeInsets.fromLTRB(16, 14, 16, 14),
+        decoration: cardDeco(),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Expanded(
+              child: PressFx(child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: acts.length > 1 ? widget.onPick : null,
+                child: Row(children: [
+                  Container(width: 46, height: 46, decoration: BoxDecoration(color: _cpColor.withOpacity(.16), borderRadius: BorderRadius.circular(14)), child: Icon(Icons.directions_run_rounded, color: _cpColor, size: 25)),
+                  SizedBox(width: 12),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(actName ?? 'All cardio', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 18.5, height: 1.15, fontWeight: FontWeight.w700, color: txt)),
+                      Text('${all.length} session${all.length == 1 ? '' : 's'}', style: TextStyle(fontSize: 14, color: dim)),
+                    ]),
                   ),
-                )),
-            ])
-          else
-            PressFx(child: GestureDetector(
-              onTap: widget.onPro,
-              child: Container(
-                padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), color: panel2),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.lock_outline, size: 12, color: gold), SizedBox(width: 6), Text('Pro views', style: TextStyle(fontSize: 13, color: goldTxt, fontWeight: FontWeight.w700))]),
+                  if (acts.length > 1) ...[SizedBox(width: 6), Icon(Icons.keyboard_arrow_down_rounded, size: 25, color: dim)],
+                ]),
+              )),
+            ),
+            ChartMenuBtn(onTap: menu),
+          ]),
+          if (tabs.length > 1) ...[
+            SizedBox(height: 13),
+            ChartTabs(options: [for (final t in tabs) t.$2], selected: tabs.indexWhere((t) => t.$1 == mt), onChanged: (i) => setState(() {
+                  metric = tabs[i].$1;
+                  sel = null;
+                })),
+          ],
+          SizedBox(height: 14),
+          if (items.isEmpty)
+            SizedBox(height: 120, child: Center(child: Text('Nothing logged here in this time yet.', textAlign: TextAlign.center, style: TextStyle(color: dim, fontSize: 14))))
+          else ...[
+            Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text.rich(TextSpan(children: [TextSpan(text: big(_val(items[at], mt)!), style: disp(49, h: 1.1)), TextSpan(text: ' $small', style: disp(25))]), maxLines: 1),
+                ),
               ),
-            )),
-          if (!pro && win.length < all.length) Padding(padding: EdgeInsets.only(top: 8), child: Text('Showing your last 3 months · Pro shows your full history', style: TextStyle(fontSize: 12.5, color: faint))),
+              SizedBox(width: 10),
+              Text(rg == 'week' ? 'Week of ${items[at].label}' : items[at].label, style: TextStyle(fontSize: 14, color: dim)),
+            ]),
+            SizedBox(height: 6),
+            TapChart(
+              values: [for (final p in items) _val(p, mt)!],
+              labels: [for (final p in items) p.label],
+              color: _cpColor,
+              bars: mt != 'pace',
+              time: mt == 'pace',
+              selected: at,
+              picked: sel != null,
+              semantics: '${actName ?? 'Cardio'} over time',
+              onSelect: (i) => setState(() => sel = sel == i ? null : i),
+            ),
+          ],
+          if (!pro && win.length < all.length) Padding(padding: EdgeInsets.only(top: 10), child: Text('Showing your last 3 months. Pro shows your full history.', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: dim))),
         ]),
       ),
-      SizedBox(height: 12),
-      Row(children: [
-        statBlock('Sessions', '${all.length}'),
-        SizedBox(width: 8),
-        statBlock('Total time', tMin >= 120 ? '${(tMin / 6).round() / 10} h' : '$tMin min'),
-        SizedBox(width: 8),
-        statBlock('Total dist', tKm > 0 ? '${(kmD(tKm) * 100).round() / 100} $u' : '–'),
-      ]),
-      SectionTitle('Personal bests'),
-      if (pbs.isNotEmpty) Row(children: pbs),
+      SizedBox(height: 10),
+      Container(
+        padding: EdgeInsets.fromLTRB(16, 15, 16, 14),
+        decoration: cardDeco(),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('Your bests', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: txt)),
+          SizedBox(height: 11),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            for (int i = 0; i < pbs.length; i++) ...[
+              if (i > 0) SizedBox(width: 10),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text.rich(TextSpan(children: [TextSpan(text: pbs[i].$1, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: txt)), TextSpan(text: ' ${pbs[i].$2}', style: TextStyle(fontSize: 13, color: dim))]), maxLines: 1),
+                  ),
+                  Text(pbs[i].$3, style: TextStyle(fontSize: 13.5, color: dim)),
+                  Text(pbs[i].$4, style: TextStyle(fontSize: 13.5, color: dim)),
+                ]),
+              ),
+            ],
+          ]),
+          Container(height: 1, margin: EdgeInsets.symmetric(vertical: 12), color: line),
+          Text('${tMin >= 120 ? '${(tMin / 6).round() / 10} h' : '$tMin min'}${tKm > 0 ? ' and ${(kmD(tKm) * 100).round() / 100} $u' : ''} in total', style: TextStyle(fontSize: 14, color: dim)),
+        ]),
+      ),
     ]);
   }
-
-}
-
-class _CardioChart extends CustomPainter {
-  _CardioChart(this.items, this.metric, this.session);
-  final List<(String, double?)> items;
-  final String metric;
-  final bool session;
-
-  void _text(Canvas c, String t, Offset o, {bool right = false, bool center = false}) {
-    final tp = TextPainter(text: TextSpan(text: t, style: TextStyle(fontFamily: 'Figtree', color: faint, fontSize: 12)), textDirection: TextDirection.ltr)..layout();
-    var dx = o.dx;
-    if (right) dx -= tp.width;
-    if (center) dx -= tp.width / 2;
-    tp.paint(c, Offset(dx, o.dy - tp.height / 2));
-  }
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const L = 40.0, T = 10.0, B = 22.0;
-    final cw = size.width - L - 6, ch = size.height - T - B;
-    final real = items.map((e) => e.$2).whereType<double>().toList();
-    if (real.isEmpty) return;
-    double lo, hi;
-    if (metric == 'pace') {
-      lo = real.reduce((a, b) => a < b ? a : b);
-      hi = real.reduce((a, b) => a > b ? a : b);
-      if (hi - lo < 20) {
-        lo -= 15;
-        hi += 15;
-      }
-      final pad = (hi - lo) * .12;
-      lo = (lo - pad).clamp(0, double.infinity);
-      hi += pad;
-    } else {
-      lo = 0;
-      hi = real.reduce((a, b) => a > b ? a : b) * 1.15;
-      if (hi <= 0) hi = 1;
-    }
-    double y(double v) => T + (hi - v) / (hi - lo) * ch;
-    final n = items.length;
-    double x(int i) => n == 1 ? L + cw / 2 : L + (i + .5) / n * cw;
-    final grid = Paint()..color = line.withOpacity(.6)..strokeWidth = 1;
-    for (int i = 0; i < 4; i++) {
-      final v = lo + (hi - lo) * i / 3;
-      canvas.drawLine(Offset(L, y(v)), Offset(size.width, y(v)), grid);
-      final lab = metric == 'pace' ? '${v.round() ~/ 60}:${(v.round() % 60).toString().padLeft(2, '0')}' : (v >= 100 ? v.round().toString() : (v * 10).round() / 10 == (v).roundToDouble() ? v.round().toString() : '${(v * 10).round() / 10}');
-      _text(canvas, lab, Offset(L - 6, y(v)), right: true);
-    }
-    final pts = <Offset>[];
-    for (int i = 0; i < n; i++) {
-      final v = items[i].$2;
-      if (v != null) pts.add(Offset(x(i), y(v)));
-    }
-    if (metric == 'time' || metric == 'dist') {
-      final bw = (cw / n * .5).clamp(4.0, 22.0);
-      for (int i = 0; i < n; i++) {
-        final v = items[i].$2 ?? 0;
-        final r = Rect.fromLTRB(x(i) - bw / 2, y(v), x(i) + bw / 2, y(0));
-        canvas.drawRRect(RRect.fromRectAndCorners(r, topLeft: Radius.circular(4), topRight: Radius.circular(4)), Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [_cpColor, _cpColor.withOpacity(.45)]).createShader(r));
-      }
-    } else {
-      final path = Path();
-      for (int i = 0; i < pts.length; i++) {
-        i == 0 ? path.moveTo(pts[i].dx, pts[i].dy) : path.lineTo(pts[i].dx, pts[i].dy);
-      }
-      canvas.drawPath(path, Paint()..color = _cpColor..style = PaintingStyle.stroke..strokeWidth = 2.5..strokeJoin = StrokeJoin.round);
-      for (final p in pts) {
-        canvas.drawCircle(p, 4.5, Paint()..color = panel);
-        canvas.drawCircle(p, 3.2, Paint()..color = _cpColor);
-      }
-    }
-    final idx = <int>{0, n ~/ 2, n - 1};
-    for (final i in idx) {
-      _text(canvas, items[i].$1, Offset(x(i).clamp(L + 14, size.width - 16), size.height - 8), center: true);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _CardioChart old) => true;
 }
 
 
 /// "This week" card on the cardio Progress page: minutes vs the weekly goal plus a box per day.
-class _CpWeek extends StatefulWidget {
+class _CpWeek extends StatelessWidget {
   _CpWeek({required this.data, this.uid, this.onData});
   final UserData data;
   final String? uid;
   final void Function(UserData)? onData;
-  @override
-  State<_CpWeek> createState() => _CpWeekState();
-}
-
-class _CpWeekState extends State<_CpWeek> {
-  bool open = false;
-
-  Future<void> _setGoal(int g) async {
-    widget.onData?.call(widget.data.copyWith(settingsPatch: {'cardioGoalMin': g}));
-    final u = widget.uid;
-    if (u == null) return;
-    try {
-      await Repo(u).setSetting('cardioGoalMin', g);
-    } catch (_) {}
-  }
 
   @override
   Widget build(BuildContext context) {
-    final w = computeWeeklyCardio(widget.data), goal = cardioGoalMin(widget.data);
-    final mins = (w.totalSec / 60).round();
-    final pct = (mins / goal).clamp(0.02, 1.0).toDouble();
-    final left = goal - mins > 0 ? goal - mins : 0;
-    final today = DateTime.now().weekday - 1;
-    const letters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-    return Container(
-      padding: EdgeInsets.fromLTRB(16, 14, 16, 14),
-      decoration: BoxDecoration(color: Color.alphaBlend(_cpColor.withOpacity(Pal.light ? .16 : .12), panel), borderRadius: BorderRadius.circular(22)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Expanded(child: Text('This week', style: TextStyle(fontFamily: 'Figtree', fontSize: 12, color: _cpColor, fontWeight: FontWeight.w700))),
-          PressFx(child: GestureDetector(
-            onTap: () => setState(() => open = !open),
-            child: Padding(padding: EdgeInsets.fromLTRB(8, 4, 0, 4), child: Text('Goal $goal min', style: TextStyle(fontFamily: 'Figtree', fontSize: 12, color: _cpColor, fontWeight: FontWeight.w700))),
-          )),
-        ]),
-        if (open) ...[
-          SizedBox(height: 8),
-          Wrap(spacing: 8, children: [
-            for (final g in [90, 120, 150, 200, 300])
-              ChoiceChip(label: Text('$g'), selected: g == goal, selectedColor: _cpColor, labelStyle: TextStyle(color: g == goal ? ink : txt, fontWeight: FontWeight.w700), onSelected: (_) => _setGoal(g)),
+    final w = computeWeeklyCardio(data), goal = cardioGoalMin(data);
+    final mins = (w.totalSec / 60).round(), left = goal - mins;
+    return PressFx(child: GestureDetector(
+      onTap: () => cardioGoalSheet(context, data, uid, onData),
+      child: Container(
+        padding: EdgeInsets.fromLTRB(16, 15, 16, 16),
+        decoration: cardDeco(),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text('This week', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: txt)))),
+            SizedBox(width: 8),
+            for (var i = 0; i < 7; i++)
+              Container(
+                width: 22,
+                height: 22,
+                margin: EdgeInsets.only(left: 3),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: w.days[i] > 0 ? blue : panel2),
+                child: Text('MTWTFSS'[i], style: TextStyle(fontSize: 12.5, height: 1, fontWeight: FontWeight.w600, color: w.days[i] > 0 ? Color(0xFF06232B) : dim)),
+              ),
           ]),
-        ],
-        SizedBox(height: 6),
-        Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-          Text('$mins', style: TextStyle(fontFamily: 'Figtree', fontSize: 32, fontWeight: FontWeight.w600, color: txt)),
-          SizedBox(width: 8),
-          Text('of $goal min · ${left > 0 ? '$left to go' : 'goal hit'}', style: TextStyle(fontFamily: 'Figtree', fontSize: 12.5, color: dim, fontWeight: FontWeight.w500)),
-        ]),
-        SizedBox(height: 10),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(6),
-          child: Stack(children: [
-            Container(height: 10, color: panel3),
-            FractionallySizedBox(widthFactor: pct, child: Container(height: 10, color: _cpColor)),
+          SizedBox(height: 10),
+          Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+            Text('$mins', style: disp(38, h: 1.15, color: _cpColor)),
+            SizedBox(width: 7),
+            Expanded(child: Text('of $goal min', style: TextStyle(fontSize: 15.5, color: txt))),
+            Text(left > 0 ? '$left to go' : 'Goal hit', style: TextStyle(fontSize: 14, color: left > 0 ? dim : okTxt)),
           ]),
-        ),
-        SizedBox(height: 12),
-        Row(children: [
-          for (var i = 0; i < 7; i++)
-            Expanded(
-              child: Column(children: [
-                Container(
-                  height: 26,
-                  margin: EdgeInsets.symmetric(horizontal: 3),
-                  decoration: BoxDecoration(
-                    color: w.days[i] > 0 ? _cpColor : panel3,
-                    borderRadius: BorderRadius.circular(7),
-                    border: i == today ? Border.all(color: _cpColor.withOpacity(.6), width: 2) : null,
-                  ),
-                ),
-                SizedBox(height: 4),
-                Text(letters[i], style: TextStyle(fontFamily: 'Figtree', fontSize: 12, color: dim, fontWeight: FontWeight.w600)),
-              ]),
-            ),
+          SizedBox(height: 9),
+          ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: goal <= 0 ? 0 : (mins / goal).clamp(0.0, 1.0).toDouble(), minHeight: 8, color: _cpColor, backgroundColor: panel2)),
         ]),
-      ]),
-    );
+      ),
+    ));
   }
+}
+
+/// Pick how many cardio minutes you want each week.
+Future<void> cardioGoalSheet(BuildContext context, UserData data, String? uid, void Function(UserData)? onData) async {
+  final now = cardioGoalMin(data);
+  final g = await showModalBottomSheet<int>(
+    context: context,
+    builder: (ctx) => SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(20, 22, 20, 20),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('Weekly cardio goal', style: disp(25)),
+          SizedBox(height: 4),
+          Text('Minutes each week. 150 is the usual advice.', style: TextStyle(fontSize: 15, color: dim)),
+          SizedBox(height: 14),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final v in const [90, 120, 150, 200, 300])
+              PressFx(child: GestureDetector(
+                onTap: () => Navigator.pop(ctx, v),
+                child: Container(
+                  padding: EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                  decoration: v == now ? goldDeco(15) : raisedDeco(15),
+                  child: Text('$v min', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: v == now ? inkOnGold : txt)),
+                ),
+              )),
+          ]),
+        ]),
+      ),
+    ),
+  );
+  if (g == null || g == now) return;
+  onData?.call(data.copyWith(settingsPatch: {'cardioGoalMin': g}));
+  if (uid == null) return;
+  try {
+    await Repo(uid).setSetting('cardioGoalMin', g);
+  } catch (_) {}
 }

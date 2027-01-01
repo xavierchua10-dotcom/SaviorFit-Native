@@ -442,6 +442,11 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin, Wi
     );
   }
 
+  Widget _topIcon(IconData i, String say, VoidCallback f, {Key? key}) => PressFx(
+        key: key,
+        child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: f, child: SizedBox(width: 44, height: 46, child: Icon(i, size: 25, color: txt, semanticLabel: say))),
+      );
+
   /// Logo (or the page title) on the left, week streak on the right. Everything else moved into the + button and Profile.
   Widget _topBar(BuildContext context, UserData cur) {
     final title = const [null, 'History', 'Insights', 'Profile'][tab];
@@ -462,10 +467,13 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin, Wi
                       Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(homeGreeting(cur), maxLines: 1, style: TextStyle(fontSize: 15, color: dim)))),
                     ]),
             ),
-            if (!newHere) StreakPill(weeks: profileStats(cur).streak, onTap: () => go(3), compact: timer.running || timer.justDone),
+            if (tab == 3) ...[
+              _topIcon(Icons.notifications_none_rounded, 'Notifications', () => showBell(context, data ?? cur, () => _openPricing(data ?? cur)), key: TourCtl.key('bellRow')),
+              _topIcon(Icons.settings_outlined, 'Settings', () => TourCtl.settings?.call(true, null)),
+            ] else if (!newHere) StreakPill(weeks: profileStats(cur).streak, onTap: () => go(3), compact: timer.running || timer.justDone),
             RestClock(
               timer: timer,
-              idle: SizedBox(width: 10), // start it from the workout tools, or by saving a set
+              idle: SizedBox(width: tab == 3 ? 0 : 10), // start it from the workout tools, or by saving a set
             ),
           ]),
         ),

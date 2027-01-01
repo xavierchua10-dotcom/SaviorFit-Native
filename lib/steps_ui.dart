@@ -7,7 +7,7 @@ import 'steps.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-const _stepCol = blue;
+Color get _stepCol => blueTxt;
 
 String fmtSteps(int n) {
   final s = n.toString();
@@ -144,7 +144,7 @@ class _StepsViewState extends State<StepsView> {
           Center(
             child: Column(children: [
               SizedBox(height: 10),
-              Text(fmtSteps(c.today), style: disp(70, h: 1.15)),
+              Text(fmtSteps(c.today), style: disp(70, h: 1.15, color: blueTxt)),
               Text(left > 0 ? 'steps today, goal ${fmtSteps(c.goal)}' : 'steps today, goal reached', style: TextStyle(fontSize: 17, color: dim)),
             ]),
           ),

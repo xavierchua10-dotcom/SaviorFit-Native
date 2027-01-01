@@ -367,14 +367,14 @@ class _PricingState extends State<PricingScreen> {
         _feat('Coach plan', 'A full workout built from your own numbers, then guided set by set'),
         _feat('Tips & Target', 'A clear goal for your next session, set 1 prefilled with your last best'),
         _feat('Full Progress', 'All-time charts, weekly and monthly views, weight trend'),
-        _feat('AI Log Assistant', 'Ask your gym coach anything, any time'),
+        _feat('AI Log Assistant', 'Ask your gym coach, up to 60 messages a day'),
         _feat('7-day Brief', 'Keep your activity feed for 7 days, not 24 hours'),
         _feat('Pro PDF receipts', 'Modern layout with overload tips'),
         SizedBox(height: 8),
         Row(children: [
           _planCard('monthly', 'Monthly', _price(skuMonthly, priceMonthly, '/mo'), 'Cancel anytime'),
           SizedBox(width: 10),
-          _planCard('annual', 'Annual', _price(skuAnnual, priceAnnual, '/yr'), '\$${(priceAnnual / 12).toStringAsFixed(2)}/mo · 5 months free', tag: 'SAVE ~42%'),
+          _planCard('annual', 'Annual', _price(skuAnnual, priceAnnual, '/yr'), '5 months free', tag: 'SAVE ~42%'),
         ]),
         SizedBox(height: 14),
         if (trial && confirmTrial) ...[
@@ -398,7 +398,7 @@ class _PricingState extends State<PricingScreen> {
           SizedBox(height: 10),
           if (billing) _ghost('Or subscribe — ${plan == 'annual' ? _price(skuAnnual, priceAnnual, '/yr') + '/yr' : _price(skuMonthly, priceMonthly, '/mo') + '/mo'}', _buy),
         ] else
-          _cta('SUBSCRIBE — ${plan == 'annual' ? _price(skuAnnual, priceAnnual, '/yr') + '/yr' : _price(skuMonthly, priceMonthly, '/mo') + '/mo'}', _buy),
+          _cta('Subscribe for ${plan == 'annual' ? _price(skuAnnual, priceAnnual, '/yr') + '/yr' : _price(skuMonthly, priceMonthly, '/mo') + '/mo'}', _buy),
         if (!billing) Padding(padding: EdgeInsets.only(top: 10), child: Text('Subscriptions use Google Play Billing. Not available on this phone or build yet.', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: dim))),
         if (msg != null) Padding(padding: EdgeInsets.only(top: 8), child: Text(msg!, textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: dim))),
         SizedBox(height: 6),

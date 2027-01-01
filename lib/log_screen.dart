@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'achievements.dart';
 import 'brief.dart';
 import 'celebrate.dart';
+import 'challenge.dart';
 import 'push.dart';
 import 'session_summary.dart';
 import 'coach.dart';
@@ -24,7 +25,6 @@ import 'models.dart';
 import 'name_workout.dart';
 import 'repo.dart';
 import 'rest_timer.dart';
-import 'say_set.dart';
 import 'routines_screen.dart';
 import 'templates_screen.dart';
 import 'theme.dart';
@@ -641,7 +641,7 @@ class LogScreenState extends State<LogScreen> {
               SheetRow(icon: Icons.mic_none_rounded, title: 'Ask your coach', onTap: () => go(() => widget.onTell(false))),
               SheetRow(icon: Icons.fitness_center_rounded, title: 'Plate calculator', onTap: () => go(() => showPlateCalc(context, unit: data.unit, startWeight: null, canUse: true))),
               SheetRow(icon: Icons.timer_outlined, title: 'Rest timer', onTap: () => go(() => showRestPicker(context, data.restSeconds, widget.timer))),
-              SheetRow(icon: Icons.emoji_events_outlined, title: 'Today\u2019s trophies', trailing: Text('${todayStatus(data).n} of 3', style: TextStyle(fontSize: 15, color: dim)), onTap: () => go(() => showToday(context, data: data, uid: widget.uid, onData: widget.onData, onStartRoutine: (r) async => startRoutine(r), onGoLog: () {}))),
+              SheetRow(icon: Icons.local_fire_department_outlined, title: 'Daily challenge', trailing: Text(challengeToday(data).short, style: TextStyle(fontSize: 15, color: challengeToday(data).done ? okTxt : dim)), onTap: () => go(() => showToday(context, data: data, uid: widget.uid, onData: widget.onData, onStartRoutine: (r) async => startRoutine(r), onGoLog: () {}))),
               SheetRow(
                 icon: Icons.scale_outlined,
                 title: 'Weight unit',
@@ -758,7 +758,7 @@ class LogScreenState extends State<LogScreen> {
           ] else
             TileBtn('Cancel', card: true, height: 46, padding: 18, onTap: () => setState(() => _building = false)),
         ]),
-        SizedBox(height: hasEx ? 2 : 14),
+        SizedBox(height: hasEx ? 10 : 14),
       ]);
       for (final ex in s.exercises) {
         children.add(ExerciseCard(
@@ -1563,32 +1563,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
     if (added && mounted && !w) _firePop(setNo);
   }
 
-  /// The mic: say "80 for 8", check the numbers, log it. Runs on the phone, free for everyone.
-  Future<void> _say() async {
-    FocusManager.instance.primaryFocus?.unfocus();
-    final w = wCtl.text.trim().isEmpty ? '60' : wCtl.text.trim(), r = rCtl.text.trim().isEmpty ? (_hold ? '45' : '8') : rCtl.text.trim();
-    String shown(SaidSet s) {
-      if (_hold) return s.weight == null ? '${s.reps} seconds' : '${_num(s.weight!)} ${widget.unit}, ${s.reps} sec';
-      final kg = s.weight == null ? w : _num(s.weight!);
-      return '$kg ${widget.unit} \u00d7 ${s.reps}';
-    }
 
-    final got = await sayASet(context, exercise: widget.ex.name, unit: widget.unit, hold: _hold, setName: warm ? 'warm-up' : 'set ${widget.ex.sets.length + 1}', example: _hold ? '$r seconds' : '$w for $r', show: shown);
-    if (got == null || !mounted) return;
-    setState(() {
-      if (got.weight != null) {
-        wCtl.text = _num(got.weight!);
-        if (_hold && got.weight! > 0) _holdKg = true;
-      } else if (!_hold && wCtl.text.trim().isEmpty) {
-        wCtl.text = w;
-      }
-      rCtl.text = '${got.reps}';
-      adding = true;
-    });
-    await _log();
-  }
-
-  String _num(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : '$v';
 
   Widget _strip(Exercise ex) {
     final lb = widget.lastBest;
@@ -1633,14 +1608,6 @@ class _ExerciseCardState extends State<ExerciseCard> {
     final nextN = ex.sets.length + 1;
     final clock = _hold && HoldStore.exId == ex.id;
     final off = widget.busy;
-    final say = Semantics(
-      label: 'Say your set',
-      button: true,
-      child: PressFx(child: GestureDetector(
-        onTap: off ? null : _say,
-        child: Container(width: 46, height: 46, decoration: raisedDeco(14), child: Icon(Icons.mic_none_rounded, size: 22, color: txt)),
-      )),
-    );
     return Padding(
       padding: EdgeInsets.fromLTRB(12, 0, 12, 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -1655,10 +1622,8 @@ class _ExerciseCardState extends State<ExerciseCard> {
             PressFx(child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: off ? null : () => _hold ? _startHold(true) : _openBoxes(true),
-              child: Container(height: 46, alignment: Alignment.center, padding: EdgeInsets.fromLTRB(4, 0, 10, 0), child: Text('+ Warm-up', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: dim))),
+              child: Container(height: 46, alignment: Alignment.center, padding: EdgeInsets.fromLTRB(4, 0, 16, 0), child: Text('+ Warm-up', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: dim))),
             )),
-            say,
-            SizedBox(width: 8),
             Expanded(
               child: PressFx(child: GestureDetector(
                 onTap: off ? null : () => _hold ? _startHold(false) : _openBoxes(false),
@@ -1707,8 +1672,6 @@ class _ExerciseCardState extends State<ExerciseCard> {
             child: Stack(clipBehavior: Clip.none, children: [
               Positioned.fill(
                 child: Row(children: [
-                  say,
-                  SizedBox(width: 8),
                   Expanded(
                     child: PressFx(child: GestureDetector(
                       onTap: off ? null : _log,
@@ -1739,7 +1702,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
               ),
               if (_popOn && !MediaQuery.of(context).disableAnimations)
                 Positioned(
-                  left: 54,
+                  left: 0,
                   right: 0,
                   top: -6,
                   child: IgnorePointer(
@@ -2217,7 +2180,7 @@ const cardColorOptions = <String, int?>{
 
 Color? cardColorOf(UserData d) {
   final k = (d.rawSettings['cardColor'] ?? 'gold').toString();
-  final v = cardColorOptions[k];
+  final v = cardColorOptions.containsKey(k) ? cardColorOptions[k] : cardColorOptions['gold'];
   return v == null ? null : Color(v);
 }
 
