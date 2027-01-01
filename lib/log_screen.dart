@@ -531,7 +531,7 @@ class LogScreenState extends State<LogScreen> {
     final r = await openPricing(context, data, widget.uid, widget.onData, widget.onReload);
     if (r == 'signup' && mounted) {
       await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => LoginScreen(linking: true)));
-      await widget.onReload();
+      if (mounted) await widget.onReload();
     }
     return true;
   }

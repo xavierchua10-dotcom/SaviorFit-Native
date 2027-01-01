@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'widgets.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import 'guest_carry.dart';
 import 'pro.dart';
+import 'repo.dart';
 import 'theme.dart';
 
 /// Makes the users/{uid} doc once for a brand new account (same fields as the web app).
@@ -57,6 +59,7 @@ Future<AuthCredential?> googleCredential() async {
 }
 
 String authMsg(Object e) {
+  if (e is SaveException) return e.message;
   if (e is FirebaseAuthException) {
     switch (e.code) {
       case 'invalid-credential':
@@ -150,10 +153,15 @@ class _LoginScreenState extends State<LoginScreen> {
           await ensureUserDoc(u);
           if (widget.linking && mounted) Navigator.of(context).pop(true);
         } else {
-          await a.signInWithEmailAndPassword(email: em, password: pass.text);
-          if (widget.linking && mounted) Navigator.of(context).pop(true);
+          await GuestCarry.signIn(() => a.signInWithEmailAndPassword(email: em, password: pass.text));
+          _leave();
         }
       });
+
+  /// A guest is now in another account: close this page and anything of the guest's behind it.
+  void _leave() {
+    if (widget.linking && mounted) Navigator.of(context).popUntil((r) => r.isFirst);
+  }
 
   // The phone's own account chooser (no browser page).
   Future<void> _google() => _run(() async {
@@ -163,7 +171,16 @@ class _LoginScreenState extends State<LoginScreen> {
         final cur = a.currentUser;
         UserCredential cred;
         if (widget.linking && cur != null && cur.isAnonymous) {
-          cred = await cur.linkWithCredential(gc);
+          try {
+            cred = await cur.linkWithCredential(gc);
+          } on FirebaseAuthException catch (e) {
+            if (e.code != 'credential-already-in-use' && e.code != 'email-already-in-use') rethrow;
+            // this Google account already has a SaviorFit account: log in to it, and bring the guest workouts
+            cred = await GuestCarry.signIn(() => a.signInWithCredential(e.credential ?? gc));
+            _leave();
+            if (cred.user != null) await ensureUserDoc(cred.user!);
+            return;
+          }
         } else {
           cred = await a.signInWithCredential(gc);
         }
@@ -200,7 +217,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 SizedBox(height: 12),
                 Text('SAVIORFIT', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Oswald', fontSize: 32, fontWeight: FontWeight.w700, letterSpacing: 3, color: gold)),
                 SizedBox(height: 4),
-                Text(widget.linking ? 'Keep your guest workouts. Make it a real account.' : 'Log your lifts. See your progress.', textAlign: TextAlign.center, style: TextStyle(color: dim)),
+                Text(widget.linking ? (signup ? 'Keep your guest workouts. Make it a real account.' : 'Log in and bring your guest workouts with you.') : 'Log your lifts. See your progress.', textAlign: TextAlign.center, style: TextStyle(color: dim)),
                 SizedBox(height: 26),
                 Text(title, style: TextStyle(fontFamily: 'Oswald', fontSize: 20, fontWeight: FontWeight.w600, color: txt)),
                 SizedBox(height: 12),

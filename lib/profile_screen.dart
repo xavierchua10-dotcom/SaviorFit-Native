@@ -49,7 +49,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => LoginScreen(linking: true)));
     if (ok == true) {
       await FirebaseAuth.instance.currentUser?.reload();
-      widget.onReload();
+      if (mounted) widget.onReload();
     }
   }
 

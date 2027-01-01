@@ -25,6 +25,7 @@ import 'brief.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'local_notif.dart';
+import 'guest_carry.dart';
 import 'push.dart';
 import 'repo.dart';
 import 'settings_extra.dart';
@@ -179,7 +180,10 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin, Wi
         if (mounted) await reload();
       }));
     }
+    await GuestCarry.ready();
     await Future<void>.delayed(Duration(milliseconds: 400));
+    if (!mounted) return;
+    if (data != null && !widget.user.isAnonymous) await GuestCarry.offer(context, widget.user.uid, strength: data!.goal == 'strength', reload: reload);
     if (!mounted) return;
     await _offerWizard();
     if (!mounted) return;
@@ -298,7 +302,7 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin, Wi
 
   Future<void> _linkGuest() async {
     final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => LoginScreen(linking: true)));
-    if (ok == true) {
+    if (ok == true && mounted) {
       await FirebaseAuth.instance.currentUser?.reload();
       await reload();
       if (mounted) await _offerWizard();

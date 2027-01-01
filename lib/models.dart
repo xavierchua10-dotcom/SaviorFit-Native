@@ -271,33 +271,12 @@ class UserData {
   String? prKind(String name, double kg, int reps) {
     kg = roundNice(kg); // saved sets are rounded, so compare like with like (135 lb must equal 135 lb)
     final key = name.trim().toLowerCase();
-    final floor = goal == 'strength' ? 1 : 5;
-    double e1(double w, int r) => r <= 1 ? w : w * (1 + r / 30);
-    double bestE = 0, bestW = 0, bestQ = 0;
-    final repsAt = <int, int>{};
-    int n = 0;
-    for (final s in sessions) {
-      for (final e in s.exercises) {
-        if (e.name.trim().toLowerCase() != key) continue;
-        for (final x in e.sets) {
-          n++;
-          final v = e1(x.kg, x.reps);
-          if (v > bestE) bestE = v;
-          if (x.kg > bestW) bestW = x.kg;
-          if (x.reps >= floor && x.kg > bestQ) bestQ = x.kg;
-          final k = (x.kg * 1000).round();
-          if ((repsAt[k] ?? 0) < x.reps) repsAt[k] = x.reps;
-        }
-      }
-    }
-    if (n == 0) return null;
-    final thisE = e1(kg, reps);
-    if (reps >= floor && kg > 0 && bestQ > 0 && kg > bestQ + 0.001) return 'weight';
-    final topW = bestQ > 0 ? bestQ : bestW;
-    final prev = repsAt[(kg * 1000).round()] ?? 0;
-    if (prev > 0 && reps > prev && kg >= topW - 0.001) return 'reps';
-    if (thisE > bestE + 0.001) return 'e1rm';
-    return null;
+    return prKindOf([
+      for (final s in sessions)
+        for (final e in s.exercises)
+          if (e.name.trim().toLowerCase() == key)
+            for (final x in e.sets) (x.kg, x.reps)
+    ], kg, reps, goal == 'strength' ? 1 : 5);
   }
 
   double get factor => unit == 'lb' ? 2.2046226 : 1.0;

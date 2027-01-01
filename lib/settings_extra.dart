@@ -487,11 +487,11 @@ Future<void> confirmLogOut(BuildContext context, {VoidCallback? onSignUp}) async
     builder: (ctx) => AlertDialog(
       backgroundColor: panel,
       title: Text('Lose your guest workouts?'),
-      content: Text('Guest workouts have no account to come back to. If you log out, they are gone for good. Sign up free to keep them.', style: TextStyle(fontSize: 13, color: dim, height: 1.4)),
+      content: Text('Guest workouts have no account to come back to. If you log out, they are gone for good. Sign up or log in to keep them.', style: TextStyle(fontSize: 13, color: dim, height: 1.4)),
       actions: [
         PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Cancel'))),
         PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, 'out'), child: Text('Log out and lose them', style: TextStyle(color: Color(0xFFE5686B))))),
-        if (onSignUp != null) PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, 'signup'), child: Text('Sign up'))),
+        if (onSignUp != null) PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, 'signup'), child: Text('Sign up or log in'))),
       ],
     ),
   );

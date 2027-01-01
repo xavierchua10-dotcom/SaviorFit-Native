@@ -14,7 +14,7 @@ class SafetyCopy {
   final String hash;
   final List<String> ids;
 
-  static const kinds = {'daily': 'Automatic', 'manual': 'Made by you', 'before-restore': 'Before a restore', 'before-erase': 'Before erasing'};
+  static const kinds = {'daily': 'Automatic', 'manual': 'Made by you', 'before-restore': 'Before a restore', 'before-erase': 'Before erasing', 'guest': 'From guest mode'};
   String get kindLabel => kinds[kind] ?? 'Automatic';
 
   Map<String, dynamic> toMeta() => {'id': id, 'ts': ts, 'kind': kind, 'count': count, 'sets': sets, 'hash': hash, 'ids': ids};
@@ -53,29 +53,34 @@ class Safety {
       final raw = await Repo(uid).fetchRaw();
       final done = raw.sessions.where((s) => s['status'] == 'done').toList();
       if (done.isEmpty && raw.routines.isEmpty) return null;
-      var sets = 0;
-      for (final s in done) {
-        for (final e in (s['exercises'] is List ? s['exercises'] as List : const [])) {
-          if (e is Map && e['sets'] is List) sets += (e['sets'] as List).length;
-        }
-      }
-      final body = jsonEncode({'sessions': done, 'routines': raw.routines});
-      final hash = '${body.length}-${body.hashCode}';
-      final cur = await list(uid);
-      if (cur.isNotEmpty && cur.first.hash == hash) return null;
-      final ts = DateTime.now().millisecondsSinceEpoch;
-      final rec = SafetyCopy(id: '$uid:$ts', ts: ts, kind: kind, count: done.length, sets: sets, hash: hash, ids: [for (final s in done) if (s['id'] != null) '${s['id']}']);
-      final p = await SharedPreferences.getInstance();
-      await p.setString(_bodyKey(uid, rec.id), body);
-      final next = [rec, ...cur];
-      for (final d in next.skip(keep)) {
-        await p.remove(_bodyKey(uid, d.id));
-      }
-      await p.setString(_metaKey(uid), jsonEncode([for (final r in next.take(keep)) r.toMeta()]));
-      return rec;
+      return await store(uid, kind, done, raw.routines);
     } catch (_) {
       return null;
     }
+  }
+
+  /// Keeps these workouts as a copy on this phone. Null when the last copy is identical.
+  static Future<SafetyCopy?> store(String uid, String kind, List<Map<String, dynamic>> done, List<dynamic> routines) async {
+    var sets = 0;
+    for (final s in done) {
+      for (final e in (s['exercises'] is List ? s['exercises'] as List : const [])) {
+        if (e is Map && e['sets'] is List) sets += (e['sets'] as List).length;
+      }
+    }
+    final body = jsonEncode({'sessions': done, 'routines': routines});
+    final hash = '${body.length}-${body.hashCode}';
+    final cur = await list(uid);
+    if (cur.isNotEmpty && cur.first.hash == hash) return null;
+    final ts = DateTime.now().millisecondsSinceEpoch;
+    final rec = SafetyCopy(id: '$uid:$ts', ts: ts, kind: kind, count: done.length, sets: sets, hash: hash, ids: [for (final s in done) if (s['id'] != null) '${s['id']}']);
+    final p = await SharedPreferences.getInstance();
+    await p.setString(_bodyKey(uid, rec.id), body);
+    final next = [rec, ...cur];
+    for (final d in next.skip(keep)) {
+      await p.remove(_bodyKey(uid, d.id));
+    }
+    await p.setString(_metaKey(uid), jsonEncode([for (final r in next.take(keep)) r.toMeta()]));
+    return rec;
   }
 
   static Future<({List<dynamic> sessions, List<dynamic> routines})?> body(String uid, SafetyCopy c) async {

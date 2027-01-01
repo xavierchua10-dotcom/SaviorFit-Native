@@ -129,6 +129,31 @@ class SaveException implements Exception {
   String toString() => message;
 }
 
+/// Is this set a record compared with the sets done [before] it? 'weight', 'reps', 'e1rm' or null. Same rules as the web app.
+String? prKindOf(Iterable<(double, int)> before, double kg, int reps, int floor) {
+  double e1(double w, int r) => r <= 1 ? w : w * (1 + r / 30);
+  double bestE = 0, bestW = 0, bestQ = 0;
+  final repsAt = <int, int>{};
+  int n = 0;
+  for (final (w, r) in before) {
+    n++;
+    final v = e1(w, r);
+    if (v > bestE) bestE = v;
+    if (w > bestW) bestW = w;
+    if (r >= floor && w > bestQ) bestQ = w;
+    final k = (w * 1000).round();
+    if ((repsAt[k] ?? 0) < r) repsAt[k] = r;
+  }
+  if (n == 0) return null;
+  final thisE = e1(kg, reps);
+  if (reps >= floor && kg > 0 && bestQ > 0 && kg > bestQ + 0.001) return 'weight';
+  final topW = bestQ > 0 ? bestQ : bestW;
+  final prev = repsAt[(kg * 1000).round()] ?? 0;
+  if (prev > 0 && reps > prev && kg >= topW - 0.001) return 'reps';
+  if (thisE > bestE + 0.001) return 'e1rm';
+  return null;
+}
+
 /// Saves to the SAME Firestore document the web app uses.
 /// Every change is one transaction that reads the newest copy, changes ONE workout, and writes the list back.
 /// It never deletes a workout, never touches the archive, and keeps every field it does not understand.
@@ -723,6 +748,100 @@ class Repo {
       tx.set(_ref, {'sessions': sl, 'routines': rl, 'updatedAt': DateTime.now().millisecondsSinceEpoch}, SetOptions(merge: true));
     });
     return (sessions: addS.length, routines: addR.length);
+  }
+
+  /// Waits until every save that was started is done.
+  static Future<void> idle() => _queue;
+
+  static bool _has(dynamic x) => x is Map && x['exercises'] is List && (x['exercises'] as List).isNotEmpty;
+
+  /// Leaves out an open workout that has nothing in it.
+  static List<Map<String, dynamic>> withWork(List<dynamic> l) => [for (final x in l) if (x is Map && '${x['id'] ?? ''}'.isNotEmpty && x['exercises'] is List && (x['status'] != 'active' || _has(x))) _deep(x) as Map<String, dynamic>];
+
+  static String _when(Map s, [dynamic set]) => '${(set is Map ? set['timestamp'] : null) ?? s['date'] ?? ''}';
+
+  /// The same workouts, with an open one marked as finished at its last set.
+  static List<Map<String, dynamic>> closed(List<dynamic> l) => [
+        for (final s in withWork(l))
+          if (s['status'] != 'active')
+            s
+          else
+            {
+              ...s,
+              'status': 'done',
+              'finishedAt': [
+                _when(s),
+                for (final e in s['exercises'] as List)
+                  if (e is Map)
+                    for (final k in const ['sets', 'warmups', 'cardio'])
+                      if (e[k] is List)
+                        for (final x in e[k] as List) _when(s, x),
+              ].reduce((a, b) => a.compareTo(b) >= 0 ? a : b),
+            },
+      ];
+
+  /// Adds a guest's workouts and routines to this account. Nothing that is already here is changed or removed.
+  Future<({int sessions, int routines})> addGuest(List<dynamic> sessions, List<dynamic> routines, {bool strength = false}) async {
+    final have = await fetchRaw(); // with the archive, so nothing is added twice
+    final ids = {for (final x in have.sessions) '${x['id']}'};
+    final mine = [for (final x in withWork(sessions)) if (ids.add('${x['id']}')) x];
+    _checkBadges(mine, have.sessions, strength ? 1 : 5);
+    var addedS = 0, addedR = 0;
+    await _txn<void>(_ref, (tx) async {
+      final data = (await tx.get(_ref)).data() ?? <String, dynamic>{};
+      var sl = data['sessions'] is List ? (_deep(data['sessions']) as List<dynamic>) : <dynamic>[];
+      final rl = data['routines'] is List ? (_deep(data['routines']) as List<dynamic>) : <dynamic>[];
+      // Only one workout can be open. If this account has one going, the guest's open one goes to History.
+      final busy = sl.any((x) => x is Map && x['status'] == 'active' && _has(x));
+      final guestOpen = mine.any((x) => x['status'] == 'active');
+      if (guestOpen && !busy) sl = [for (final x in sl) if (!(x is Map && x['status'] == 'active')) x]; // an empty one makes room
+      final there = {for (final x in sl) if (x is Map) '${x['id']}'};
+      final add = [for (final x in busy ? closed(mine) : mine) if (!there.contains('${x['id']}')) x];
+      sl.addAll(add);
+      final names = {for (final x in rl) if (x is Map) '${x['name'] ?? ''}'.trim().toLowerCase()};
+      final rids = {for (final x in rl) if (x is Map) '${x['id']}'};
+      final addR = [for (final x in routines) if (x is Map && '${x['id'] ?? ''}'.isNotEmpty && !rids.contains('${x['id']}') && names.add('${x['name'] ?? ''}'.trim().toLowerCase())) _deep(x)];
+      rl.addAll(addR);
+      addedS = add.length;
+      addedR = addR.length;
+      if (add.isEmpty && addR.isEmpty) return;
+      tx.set(_ref, {'sessions': sl, 'routines': rl, 'updatedAt': DateTime.now().millisecondsSinceEpoch}, SetOptions(merge: true));
+    });
+    return (sessions: addedS, routines: addedR);
+  }
+
+  /// A guest starts with no history, so a guest record may not be one in this account. Those badges are taken off.
+  static void _checkBadges(List<Map<String, dynamic>> guest, List<Map<String, dynamic>> account, int floor) {
+    final all = <({String name, DateTime at, double kg, int reps, Map? mine})>[];
+    void read(List<Map<String, dynamic>> l, bool mine) {
+      for (final s in l) {
+        for (final e in s['exercises'] is List ? s['exercises'] as List : const []) {
+          if (e is! Map || e['sets'] is! List) continue;
+          for (final x in e['sets'] as List) {
+            final at = x is Map ? DateTime.tryParse(_when(s, x)) : null;
+            if (at == null || x is! Map) continue;
+            final kg = x['weightKg'], reps = x['reps'];
+            all.add((name: '${e['name'] ?? ''}'.trim().toLowerCase(), at: at, kg: kg is num ? kg.toDouble() : 0, reps: reps is num ? reps.toInt() : 0, mine: mine ? x : null));
+          }
+        }
+      }
+    }
+
+    read(account, false);
+    read(guest, true);
+    for (final g in all) {
+      final x = g.mine;
+      if (x == null || x['isPR'] != true) continue;
+      final older = [for (final o in all) if (o.name == g.name && o.at.isBefore(g.at)) o];
+      if (older.every((o) => o.mine != null)) continue; // never done in this account before: the guest's own badge stands
+      final kind = prKindOf([for (final o in older) (o.kg, o.reps)], g.kg, g.reps, floor);
+      if (kind == null) {
+        x['isPR'] = false;
+        x.remove('prType');
+      } else {
+        x['prType'] = kind;
+      }
+    }
   }
 
   /// Erases every workout and routine. Settings and the account stay.
