@@ -593,7 +593,10 @@ class RestDock extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: Pal.light ? [Color(0xFFFFFFFF), Color(0xFFF4EBD6)] : [Color(0xFF3C4552), Color(0xFF2D343F)]),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(Pal.light ? .08 : .34), blurRadius: 14, offset: Offset(0, -6))],
+        boxShadow: [
+          BoxShadow(color: Pal.light ? Color(0xFFF4EBD6) : Color(0xFF2D343F), offset: Offset(0, 1.5)), // no hairline gap above the tabs
+          BoxShadow(color: Colors.black.withOpacity(Pal.light ? .08 : .34), blurRadius: 14, offset: Offset(0, -6)),
+        ],
       ),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         FractionallySizedBox(widthFactor: frac, child: Container(height: 4, color: gold)),
