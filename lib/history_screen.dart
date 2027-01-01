@@ -5,10 +5,11 @@ import 'export.dart';
 import 'history_extra.dart';
 import 'ex_lib.dart';
 import 'models.dart';
+import 'insights_tab.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-const _oswald = 'Oswald';
+const _oswald = 'Figtree';
 
 class HistoryScreen extends StatefulWidget {
   HistoryScreen({super.key, required this.data, required this.uid, required this.onReload, required this.onGoLog});
@@ -90,28 +91,29 @@ class _HistoryScreenState extends State<HistoryScreen> {
           width: 50,
           height: 50,
           alignment: Alignment.center,
-          decoration: cal ? goldDeco(25) : raisedDeco(25),
+          decoration: cal ? goldDeco(25) : wellDeco(25),
           child: Svg(svgCalendar, size: 21, color: cal ? inkOnGold : txt),
         ),
       )),
     ]);
-    final children = <Widget>[searchRow, SizedBox(height: 18)];
+    if (all.isEmpty) {
+      return ListView(padding: EdgeInsets.only(bottom: 100), children: [EmptyPage(icon: Icons.notes_rounded, title: 'No workouts yet', text: 'Finish your first one and it shows up here, with every set.', button: 'Browse templates', onTap: InsightsCtl.browse ?? widget.onGoLog)]);
+    }
+    final children = <Widget>[searchRow, SizedBox(height: 16)];
     if (range != null && !cal) {
       String f(DateTime d) => '${d.day} ${_mon[d.month - 1]} ${d.year}';
       children.add(Padding(
         padding: EdgeInsets.only(bottom: 12),
         child: Row(children: [
-          Expanded(child: Text('Showing ${f(range!.start)} – ${f(range!.end)}', style: TextStyle(color: dim, fontSize: 12.5, fontWeight: FontWeight.w600))),
-          PressFx(child: TextButton(onPressed: () => setState(() => range = null), child: Text('Clear filter', style: TextStyle(color: gold, fontWeight: FontWeight.w700)))),
+          Expanded(child: Text('Showing ${f(range!.start)} – ${f(range!.end)}', style: TextStyle(color: dim, fontSize: 13, fontWeight: FontWeight.w600))),
+          PressFx(child: TextButton(onPressed: () => setState(() => range = null), child: Text('Clear filter', style: TextStyle(color: goldTxt, fontWeight: FontWeight.w700)))),
         ]),
       ));
     }
     if (cal) {
       children.addAll(_calendar());
-    } else if (all.isEmpty) {
-      children.add(Padding(padding: EdgeInsets.symmetric(vertical: 30), child: Center(child: Text('Finish a workout in the Log tab and it is saved here.', style: TextStyle(color: dim), textAlign: TextAlign.center))));
     } else if (list.isEmpty) {
-      children.add(Padding(padding: EdgeInsets.symmetric(vertical: 24), child: Center(child: Text('No sessions match your search.', style: TextStyle(color: dim)))));
+      children.add(Padding(padding: EdgeInsets.symmetric(vertical: 24), child: Center(child: Text('No workouts match your search.', style: TextStyle(color: dim)))));
     } else {
       // Monday to Sunday weeks, newest first. This week is open, older ones start closed.
       final order = <String>[];
@@ -164,13 +166,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   )
                 : Container(
                     padding: EdgeInsets.symmetric(vertical: 15),
-                    decoration: BoxDecoration(border: Border(top: BorderSide(color: line.withOpacity(.65)))),
+                    decoration: BoxDecoration(border: Border(top: BorderSide(color: line))),
                     child: Row(children: [
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(name ?? dates, style: disp(20)),
-                          SizedBox(height: 2),
-                          Text(name == null ? count : '$dates \u00b7 $count', style: TextStyle(fontSize: 14, color: dim)),
+                          Text(name ?? dates, style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w700, color: txt)),
+                          Text(name == null ? count : '$dates, $count', style: TextStyle(fontSize: 14, color: dim)),
                         ]),
                       ),
                       Text('${data.vol(total)} ${data.unit}', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: txt)),
@@ -194,7 +195,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         ]));
       }
     }
-    return ListView(padding: EdgeInsets.fromLTRB(20, 14, 20, 112), children: rising(children));
+    return ListView(padding: EdgeInsets.fromLTRB(16, 8, 16, 100), children: rising(children));
   }
 
   List<Widget> _calendar() {
@@ -228,14 +229,14 @@ class _HistoryScreenState extends State<HistoryScreen> {
       cells.add(PressFx(child: GestureDetector(
         onTap: () => setState(() => selDay = k),
         child: Container(
-          margin: EdgeInsets.all(3),
+          margin: EdgeInsets.all(2.5),
           decoration: BoxDecoration(
-            gradient: has ? barGold : null,
-            borderRadius: BorderRadius.circular(12),
+            color: has ? gold : null,
+            borderRadius: BorderRadius.circular(14),
             border: Border.all(color: sel ? txt : (today ? gold : Colors.transparent), width: sel || today ? 1.5 : 0),
           ),
           alignment: Alignment.center,
-          child: Text('$d', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: has ? Colors.black : (dt.isAfter(DateTime.now()) ? line : dim))),
+          child: Text('$d', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: has ? inkOnGold : (dt.isAfter(DateTime.now()) ? dim.withOpacity(.45) : dim))),
         ),
       )));
     }
@@ -247,7 +248,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         PressFx(child: IconButton(onPressed: () => setState(() => month = DateTime(month.year, month.month + 1, 1)), icon: Icon(Icons.chevron_right, color: dim))),
       ]),
       Row(children: [
-        for (final d in ['M', 'T', 'W', 'T', 'F', 'S', 'S']) Expanded(child: Center(child: Text(d, style: TextStyle(color: dim, fontSize: 11, fontWeight: FontWeight.w700)))),
+        for (final d in ['M', 'T', 'W', 'T', 'F', 'S', 'S']) Expanded(child: Center(child: Text(d, style: TextStyle(color: dim, fontSize: 12.5, fontWeight: FontWeight.w700)))),
       ]),
       SizedBox(height: 4),
       GridView.count(crossAxisCount: 7, shrinkWrap: true, physics: NeverScrollableScrollPhysics(), children: cells),
@@ -262,7 +263,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         ]),
       ),
       SizedBox(height: 14),
-      for (final s in shown) SessionTile(data: data, s: s, uid: widget.uid, onReload: widget.onReload, onGoLog: widget.onGoLog),
+      for (final s in shown) SessionRow(data: data, s: s, part: 1, open: true, onToggle: () {}, uid: widget.uid, onReload: widget.onReload, onGoLog: widget.onGoLog),
       if (shown.isEmpty) Padding(padding: EdgeInsets.all(12), child: Center(child: Text('No workout on this day.', style: TextStyle(color: dim)))),
     ];
   }
@@ -306,7 +307,7 @@ class SessionRow extends StatelessWidget {
     }
     final sub = TextStyle(fontSize: 14, color: dim);
     return Container(
-      decoration: BoxDecoration(border: Border(top: BorderSide(color: line.withOpacity(.65)))),
+      decoration: BoxDecoration(border: Border(top: BorderSide(color: line))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         PressFx(child: GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -317,7 +318,7 @@ class SessionRow extends StatelessWidget {
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(s.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: disp(21)),
+                    Text(calm(s.title), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 18, height: 1.3, fontWeight: FontWeight.w700, color: txt)),
                     SizedBox(height: 2),
                     Text('${fmtDay(s.when)}, ${SessionTile._time(s.when)}', style: sub),
                   ]),
@@ -359,7 +360,7 @@ class SessionRow extends StatelessWidget {
           if (muscles.isNotEmpty) Padding(padding: EdgeInsets.only(bottom: 12), child: Text(muscles.join(', '), style: sub)),
           PressFx(child: GestureDetector(
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SessionDetail(data: data, s: s, uid: uid, onReload: onReload, onGoLog: onGoLog))),
-            child: Container(height: 48, margin: EdgeInsets.only(bottom: 18), alignment: Alignment.center, decoration: raisedDeco(16), child: Text('See every set', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: txt))),
+            child: Container(height: 48, margin: EdgeInsets.only(bottom: 16), alignment: Alignment.center, decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(24)), child: Text('See every set', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600, color: txt))),
           )),
         ],
       ]),
@@ -398,9 +399,9 @@ class SessionTile extends StatelessWidget {
           child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(s.title.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: _oswald, fontSize: 15, fontWeight: FontWeight.w600, letterSpacing: .3)),
+                Text(calm(s.title), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: _oswald, fontSize: 15, fontWeight: FontWeight.w600)),
                 SizedBox(height: 2),
-                Text('${fmtDate(s.when)} · ${_time(s.when)}', style: TextStyle(fontFamily: 'JBMono', fontSize: 11, color: dim)),
+                Text('${fmtDate(s.when)} · ${_time(s.when)}', style: TextStyle(fontFamily: 'Figtree', fontSize: 12.5, color: dim)),
                 if (muscles.isNotEmpty || s.duration != null) ...[
                   SizedBox(height: 8),
                   Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
@@ -411,14 +412,14 @@ class SessionTile extends StatelessWidget {
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
                           Icon(Icons.schedule, size: 13, color: gold),
                           SizedBox(width: 4),
-                          Text(fmtDur(s.duration!), style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: gold, height: 1)),
+                          Text(fmtDur(s.duration!), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: goldTxt, height: 1)),
                         ]),
                       ),
                     for (final m in muscles.take(3))
                       Container(
                         padding: EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                         decoration: BoxDecoration(color: gold.withOpacity(.12), borderRadius: BorderRadius.circular(99)),
-                        child: Text(m.toUpperCase(), style: TextStyle(fontFamily: 'JBMono', fontSize: 10, fontWeight: FontWeight.w600, letterSpacing: .8, color: gold, height: 1)),
+                        child: Text(m, style: TextStyle(fontFamily: 'Figtree', fontSize: 12, fontWeight: FontWeight.w600, color: goldTxt, height: 1)),
                       ),
                   ]),
                 ],
@@ -427,11 +428,11 @@ class SessionTile extends StatelessWidget {
             SizedBox(width: 10),
             Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
               Text.rich(TextSpan(children: [
-                TextSpan(text: data.vol(s.volumeKg), style: TextStyle(fontFamily: _oswald, fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: .7, color: txt)),
-                TextSpan(text: ' ${data.unit}', style: TextStyle(fontFamily: 'JBMono', fontSize: 11, color: faint)),
+                TextSpan(text: data.vol(s.volumeKg), style: TextStyle(fontFamily: _oswald, fontSize: 18, fontWeight: FontWeight.w700, color: txt)),
+                TextSpan(text: ' ${data.unit}', style: TextStyle(fontFamily: 'Figtree', fontSize: 12.5, color: faint)),
               ])),
               SizedBox(height: 4),
-              Text('${s.exercises.length} ex · ${s.setCount} set${s.setCount == 1 ? '' : 's'}', style: TextStyle(fontSize: 11, color: faint)),
+              Text('${s.exercises.length} ex · ${s.setCount} set${s.setCount == 1 ? '' : 's'}', style: TextStyle(fontSize: 12.5, color: faint)),
             ]),
             PressFx(child: GestureDetector(
               behavior: HitTestBehavior.opaque,
@@ -447,15 +448,6 @@ class SessionTile extends StatelessWidget {
 
 class SessionDetail extends StatelessWidget {
   SessionDetail({super.key, required this.data, required this.s, required this.uid, required this.onReload, required this.onGoLog});
-  Widget _stat(String label, String value, Color color, {bool border = false}) => Container(
-        padding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: border ? Border.all(color: gold, width: 1.5) : null),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(label, style: TextStyle(fontSize: 10, letterSpacing: 1, color: dim, fontWeight: FontWeight.w600)),
-          SizedBox(height: 4),
-          FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(value, style: TextStyle(fontFamily: 'JBMono', fontSize: 17, fontWeight: FontWeight.w700, color: color))),
-        ]),
-      );
   final String uid;
   final Future<void> Function() onReload;
   final VoidCallback onGoLog;
@@ -463,55 +455,48 @@ class SessionDetail extends StatelessWidget {
   final WorkoutSession s;
   @override
   Widget build(BuildContext context) {
+    Widget st(String v, String l) => Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(v, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: txt))),
+            Text(l, style: TextStyle(fontSize: 14, color: dim)),
+          ]),
+        );
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: bg,
-        elevation: 0,
-        title: Text(s.title.toUpperCase(), style: TextStyle(fontFamily: _oswald, fontSize: 18, fontWeight: FontWeight.w600, letterSpacing: .5)),
+        title: Text(calm(s.title)),
         actions: [
-          PressFx(child: IconButton(onPressed: () => shareWorkout(data, s), icon: Icon(Icons.ios_share, size: 20), tooltip: 'Share')),
-          PressFx(child: IconButton(onPressed: () => showSessionMenu(context, data: data, s: s, uid: uid, onReload: onReload, onGoLog: onGoLog, popAfter: true), icon: Icon(Icons.more_vert, size: 21), tooltip: 'Session options')),
+          IconButton(onPressed: () => shareWorkout(data, s), icon: Icon(Icons.ios_share_rounded, size: 22), tooltip: 'Share'),
+          IconButton(onPressed: () => showSessionMenu(context, data: data, s: s, uid: uid, onReload: onReload, onGoLog: onGoLog, popAfter: true), icon: Icon(Icons.more_vert_rounded, size: 24), tooltip: 'Workout options'),
         ],
       ),
-      body: ListView(padding: EdgeInsets.fromLTRB(14, 4, 14, 40), children: [
-        if (s.duration == null)
-          Text('${fmtDate(s.when)} · ${s.setCount} set${s.setCount == 1 ? '' : 's'} · ${data.vol(s.volumeKg)} ${data.unit.toUpperCase()}', style: TextStyle(color: dim, fontSize: 12))
-        else ...[
-          Text(fmtDate(s.when), style: TextStyle(color: dim, fontSize: 13)),
-          SizedBox(height: 10),
-          Row(children: [
-            Expanded(flex: 13, child: _stat('DURATION', fmtClock(s.duration!), gold, border: true)),
-            SizedBox(width: 8),
-            Expanded(flex: 11, child: _stat('VOLUME', '${data.vol(s.volumeKg)} ${data.unit}', txt)),
-            SizedBox(width: 8),
-            Expanded(flex: 8, child: _stat('SETS', '${s.setCount}', txt)),
+      body: ListView(padding: EdgeInsets.fromLTRB(16, 0, 16, 40), children: [
+        Padding(
+          padding: EdgeInsets.only(left: 4),
+          child: Text(s.duration == null ? fmtDate(s.when) : '${fmtDate(s.when)}, ${SessionTile._time(s.spanStart)} to ${SessionTile._time(s.spanEnd)}', style: TextStyle(fontSize: 15, color: dim)),
+        ),
+        SizedBox(height: 12),
+        Container(
+          padding: EdgeInsets.fromLTRB(18, 16, 18, 16),
+          decoration: cardDeco(),
+          child: Row(children: [
+            st(data.vol(s.volumeKg), data.unit),
+            if (s.duration != null) st(fmtDur(s.duration!), 'time'),
+            st('${s.setCount}', s.setCount == 1 ? 'set' : 'sets'),
           ]),
-          SizedBox(height: 8),
-          Container(
-            padding: EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-            decoration: cardDeco(16),
-            child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-              Text('Started', style: TextStyle(fontSize: 12.5, color: dim)),
-              Text(SessionTile._time(s.spanStart), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-              Text('→', style: TextStyle(fontSize: 13, color: dim)),
-              Text('Finished', style: TextStyle(fontSize: 12.5, color: dim)),
-              Text(SessionTile._time(s.spanEnd), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-            ]),
-          ),
-        ],
+        ),
         SizedBox(height: 12),
         for (final e in s.exercises)
           Container(
-            margin: EdgeInsets.only(bottom: 8),
-            padding: EdgeInsets.all(14),
-            decoration: cardDeco(22),
+            margin: EdgeInsets.only(bottom: 12),
+            padding: EdgeInsets.fromLTRB(18, 16, 18, 12),
+            decoration: cardDeco(),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 if (ExPic.has(e.name)) ...[ExPic(name: e.name, size: 44), SizedBox(width: 12)],
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(e.name.toUpperCase(), style: TextStyle(fontFamily: _oswald, fontSize: 15, fontWeight: FontWeight.w600)),
-                    if (e.muscle.isNotEmpty) Text(e.muscle.toUpperCase(), style: TextStyle(fontSize: 10, color: dim, letterSpacing: 1)),
+                    Text(e.name, style: TextStyle(fontSize: 17, height: 1.25, fontWeight: FontWeight.w700, color: txt)),
+                    if (e.muscle.isNotEmpty) Text(e.muscle, style: TextStyle(fontSize: 14, color: dim)),
                   ]),
                 ),
               ]),
@@ -535,26 +520,18 @@ class SessionDetail extends StatelessWidget {
                     child: Row(children: [
                       Container(width: 2, height: 16, margin: EdgeInsets.only(left: 1), color: line),
                       SizedBox(width: 14),
-                      Text(_restText(e.sets[i - 1].ts, e.sets[i].ts)!, style: TextStyle(fontSize: 11.5, color: faint)),
+                      Text(_restText(e.sets[i - 1].ts, e.sets[i].ts)!, style: TextStyle(fontSize: 12.5, color: faint)),
                     ]),
                   ),
                 Padding(
-                  padding: EdgeInsets.symmetric(vertical: 4),
+                  padding: EdgeInsets.symmetric(vertical: 8),
                   child: Row(children: [
-                    CircleAvatar(radius: 11, backgroundColor: panel2, child: Text('${i + 1}', style: TextStyle(fontSize: 10, color: dim, fontWeight: FontWeight.w700))),
-                    SizedBox(width: 12),
-                    Text(Eff.isHold(e.name) ? holdSet(e.sets[i].kg, e.sets[i].reps, data.unit) : '${data.w(e.sets[i].kg)} ${data.unit.toUpperCase()}  ×  ${e.sets[i].reps} reps', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                    if (e.sets[i].isPR) ...[
-                      SizedBox(width: 8),
-                      Container(
-                        padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(6)),
-                        child: Text('PR', style: TextStyle(color: Colors.black, fontSize: 10, fontWeight: FontWeight.w800)),
-                      ),
-                    ],
+                    SizedBox(width: 54, child: Text('Set ${i + 1}', style: TextStyle(fontSize: 15, color: dim))),
+                    Flexible(child: Text(Eff.isHold(e.name) ? holdSet(e.sets[i].kg, e.sets[i].reps, data.unit) : '${data.w(e.sets[i].kg)} ${data.unit} \u00d7 ${e.sets[i].reps}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: txt))),
+                    if (e.sets[i].isPR) Padding(padding: EdgeInsets.only(left: 10), child: Text('Record', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: goldTxt))),
                     if (e.sets[i].ts != null) ...[
                       Spacer(),
-                      Text(SessionTile._time(e.sets[i].ts), style: TextStyle(fontFamily: 'JBMono', fontSize: 12, color: dim)),
+                      Text(SessionTile._time(e.sets[i].ts), style: TextStyle(fontFamily: 'Figtree', fontSize: 14, color: dim)),
                     ],
                   ]),
                 ),

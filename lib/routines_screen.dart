@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'widgets.dart';
+import 'body_stage.dart';
+import 'hero_tile.dart';
 
 import 'models.dart';
 import 'theme.dart';
@@ -36,31 +38,38 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(backgroundColor: bg, elevation: 0, title: Text('MY ROUTINES', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600, letterSpacing: .5))),
+      appBar: AppBar(title: Text('My routines')),
       body: list.isEmpty
-          ? Center(child: Padding(padding: EdgeInsets.all(30), child: Text('No routines yet.\nStart a workout, add exercises, then tap ⋮ and "Save as routine".', textAlign: TextAlign.center, style: TextStyle(color: dim, height: 1.4))))
-          : ListView(padding: EdgeInsets.fromLTRB(14, 4, 14, 40), children: [
+          ? SingleChildScrollView(child: EmptyPage(icon: Icons.format_list_bulleted_rounded, title: 'No routines yet', text: 'Start a workout, add exercises, then tap \u201cSave as routine\u201d.'))
+          : ListView(padding: EdgeInsets.fromLTRB(16, 4, 16, 40), children: [
               for (final r in list)
-                Container(
-                  margin: EdgeInsets.only(bottom: 8),
-                  decoration: cardDeco(22),
-                  child: PressFx(child: InkWell(
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: () => Navigator.of(context).pop(r),
-                    child: Padding(
-                      padding: EdgeInsets.fromLTRB(14, 10, 4, 12),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Row(children: [
-                          Expanded(child: Text(r.name.toUpperCase(), style: TextStyle(fontFamily: 'Oswald', fontWeight: FontWeight.w600, fontSize: 16))),
-                          Text('${r.exercises.length} ex', style: TextStyle(color: gold, fontFamily: 'JBMono', fontSize: 12, fontWeight: FontWeight.w700)),
-                          PressFx(child: IconButton(onPressed: () => _delete(r), icon: Icon(Icons.delete_outline, color: dim, size: 20))),
-                        ]),
-                        for (final e in r.exercises) Padding(padding: EdgeInsets.only(top: 2, right: 10), child: Text(e.name, style: TextStyle(color: dim, fontSize: 12))),
-                      ]),
-                    ),
-                  )),
+                ListRow(
+                  pic: r.exercises.isEmpty ? null : r.exercises.first.name,
+                  title: calm(r.name),
+                  sub: '${r.exercises.length} exercise${r.exercises.length == 1 ? '' : 's'}${muscleWords([for (final e in r.exercises) e.muscle]).isEmpty ? '' : ', ${muscleWords([for (final e in r.exercises) e.muscle]).toLowerCase()}'}',
+                  onTap: () => _open(r),
+                  trailing: IconButton(onPressed: () => _delete(r), tooltip: 'Delete routine', icon: Icon(Icons.delete_outline_rounded, color: dim, size: 23)),
                 ),
             ]),
     );
+  }
+
+  Future<void> _open(Routine r) async {
+    final go = await Navigator.of(context).push<bool>(MaterialPageRoute(
+      builder: (ctx) => Scaffold(
+        appBar: AppBar(title: Text(calm(r.name))),
+        body: Column(children: [
+          Expanded(
+            child: ListView(padding: EdgeInsets.fromLTRB(16, 0, 16, 20), children: [
+              SizedBox(height: 250, child: BodyStage(id: r.id, look: lookOf([for (final e in r.exercises) if (!e.cardio) (e.muscle, 3)]), fill: .92)),
+              SizedBox(height: 12),
+              for (final e in r.exercises) ListRow(pic: e.name, title: e.name, sub: e.cardio ? 'Cardio' : e.muscle),
+            ]),
+          ),
+          SafeArea(top: false, child: Padding(padding: EdgeInsets.fromLTRB(16, 10, 16, 14), child: SizedBox(width: double.infinity, child: TileBtn('Start ${calm(r.name)}', onTap: () => Navigator.pop(ctx, true))))),
+        ]),
+      ),
+    ));
+    if (go == true && mounted) Navigator.of(context).pop(r);
   }
 }

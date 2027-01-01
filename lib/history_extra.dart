@@ -39,7 +39,7 @@ Future<void> showSessionMenu(
   final act = await showModalBottomSheet<String>(
     context: context,
     backgroundColor: panel,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
     builder: (ctx) => SafeArea(
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         SizedBox(height: 8),
@@ -172,8 +172,8 @@ Future<DateTimeRange?> pickHistoryRange(BuildContext context, DateTimeRange? cur
     firstDate: DateTime(now.year - 6),
     lastDate: DateTime(now.year, now.month, now.day),
     initialDateRange: cur,
-    helpText: 'SHOW SESSIONS BETWEEN',
-    saveText: 'SHOW',
+    helpText: 'Show sessions between',
+    saveText: 'Show',
     builder: (ctx, child) => Theme(
       data: Theme.of(ctx).copyWith(colorScheme: Pal.light ? const ColorScheme.light(primary: gold) : const ColorScheme.dark(primary: gold)),
       child: child!,
@@ -309,7 +309,7 @@ class _SessionEditState extends State<SessionEditScreen> {
             TextField(controller: kgC, keyboardType: TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: hold ? 'Weight (${d.unit}), 0 if none' : 'Weight (${d.unit})')),
             SizedBox(height: 8),
             TextField(controller: repsC, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: hold ? 'Seconds' : 'Reps')),
-            if (msg != null) Padding(padding: EdgeInsets.only(top: 8), child: Text(msg!, style: TextStyle(color: _red, fontSize: 12.5))),
+            if (msg != null) Padding(padding: EdgeInsets.only(top: 8), child: Text(msg!, style: TextStyle(color: _red, fontSize: 13))),
           ]),
           actions: [
             PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Cancel'))),
@@ -423,9 +423,9 @@ class _SessionEditState extends State<SessionEditScreen> {
           leadingWidth: 84,
           leading: PressFx(child: TextButton(onPressed: () async { if (await _leave() && mounted) Navigator.of(context).pop(); }, child: Text('Cancel', style: TextStyle(color: dim, fontWeight: FontWeight.w600)))),
           centerTitle: true,
-          title: Text('EDIT SESSION', style: TextStyle(fontFamily: 'Oswald', fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: .6)),
+          title: Text('Edit session', style: TextStyle(fontFamily: 'Figtree', fontSize: 17, fontWeight: FontWeight.w600)),
           actions: [
-            PressFx(child: TextButton(onPressed: draft == null || saving ? null : _save, child: Text(saving ? 'Saving…' : 'Save', style: TextStyle(color: gold, fontWeight: FontWeight.w800)))),
+            PressFx(child: TextButton(onPressed: draft == null || saving ? null : _save, child: Text(saving ? 'Saving…' : 'Save', style: TextStyle(color: goldTxt, fontWeight: FontWeight.w800)))),
           ],
         ),
         body: err != null
@@ -448,7 +448,7 @@ class _SessionEditState extends State<SessionEditScreen> {
                     OutlinedButton.icon(
                       onPressed: _addExercise,
                       icon: Icon(Icons.add, color: gold),
-                      label: Text('Add exercise', style: TextStyle(color: gold, fontWeight: FontWeight.w700)),
+                      label: Text('Add exercise', style: TextStyle(color: goldTxt, fontWeight: FontWeight.w700)),
                       style: OutlinedButton.styleFrom(side: BorderSide(color: gold.withOpacity(.5)), padding: EdgeInsets.symmetric(vertical: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
                     ),
                   ]),
@@ -477,9 +477,9 @@ class _SessionEditState extends State<SessionEditScreen> {
               if (ExPic.has(nm)) ...[ExPic(name: nm, size: 40), SizedBox(width: 10)],
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(nm.toUpperCase(), style: TextStyle(fontFamily: 'Oswald', fontSize: 15, fontWeight: FontWeight.w600, letterSpacing: .3)),
+                  Text(nm, style: TextStyle(fontFamily: 'Figtree', fontSize: 15, fontWeight: FontWeight.w600)),
                   SizedBox(height: 3),
-                  Text(cardio ? '${cl.length} entr${cl.length == 1 ? 'y' : 'ies'}' : '${sets.length} set${sets.length == 1 ? '' : 's'}${vol > 0 ? ' · ${d.vol(vol)} ${d.unit.toUpperCase()}' : ''}', style: TextStyle(fontSize: 11.5, color: dim)),
+                  Text(cardio ? '${cl.length} entr${cl.length == 1 ? 'y' : 'ies'}' : '${sets.length} set${sets.length == 1 ? '' : 's'}${vol > 0 ? ' · ${d.vol(vol)} ${d.unit}' : ''}', style: TextStyle(fontSize: 12.5, color: dim)),
                 ]),
               ),
               if (isOpen)
@@ -522,8 +522,8 @@ class _SessionEditState extends State<SessionEditScreen> {
                   ListTile(
                     dense: true,
                     contentPadding: EdgeInsets.zero,
-                    leading: CircleAvatar(radius: 12, backgroundColor: panel2, child: Text('${i + 1}', style: TextStyle(fontSize: 11, color: dim, fontWeight: FontWeight.w700))),
-                    title: Text(Eff.isHold('${e['name'] ?? ''}') ? holdSet(_kg(sets[i]['weightKg']), (sets[i]['reps'] as num?)?.toInt() ?? 0, d.unit) : '${_fmt(_kg(sets[i]['weightKg']))} ${d.unit.toUpperCase()}  ×  ${sets[i]['reps']} reps', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                    leading: CircleAvatar(radius: 12, backgroundColor: panel2, child: Text('${i + 1}', style: TextStyle(fontSize: 12.5, color: dim, fontWeight: FontWeight.w700))),
+                    title: Text(Eff.isHold('${e['name'] ?? ''}') ? holdSet(_kg(sets[i]['weightKg']), (sets[i]['reps'] as num?)?.toInt() ?? 0, d.unit) : '${_fmt(_kg(sets[i]['weightKg']))} ${d.unit}  ×  ${sets[i]['reps']} reps', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                     onTap: () => _editSet(e, sets[i]),
                     trailing: PressFx(child: IconButton(icon: Icon(Icons.close, color: dim, size: 19), onPressed: () => _touch(() => (e['sets'] as List).removeWhere((x) => x is Map && '${x['id']}' == '${sets[i]['id']}')))),
                   ),
@@ -532,7 +532,7 @@ class _SessionEditState extends State<SessionEditScreen> {
                 child: TextButton.icon(
                   onPressed: () => cardio ? _addCardio(e) : _editSet(e, null),
                   icon: Icon(Icons.add, color: gold, size: 18),
-                  label: Text(cardio ? 'Add entry' : 'Add set', style: TextStyle(color: gold, fontWeight: FontWeight.w700)),
+                  label: Text(cardio ? 'Add entry' : 'Add set', style: TextStyle(color: goldTxt, fontWeight: FontWeight.w700)),
                 ),
               ),
             ]),

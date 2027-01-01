@@ -15,6 +15,7 @@ import 'ex_lib.dart';
 import 'models.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'hero_tile.dart';
 
 /// A spot counts as "at the gym" within this many metres.
 const double kGymRadius = 100;
@@ -574,7 +575,7 @@ class _GymMapScreenState extends State<GymMapScreen> {
         backgroundColor: bg,
         elevation: 0,
         iconTheme: IconThemeData(color: txt),
-        title: Text('Add gym', style: TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w600, color: txt)),
+        title: Text('Add gym', style: TextStyle(fontFamily: 'Figtree', fontSize: 24, fontWeight: FontWeight.w600, color: txt)),
       ),
       body: Column(children: [
         Expanded(
@@ -663,7 +664,7 @@ class _GymMapScreenState extends State<GymMapScreen> {
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       Icon(Icons.my_location, size: 18, color: gold),
                       SizedBox(width: 8),
-                      Text('Use my location', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: gold)),
+                      Text('Use my location', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: goldTxt)),
                     ]),
                   ),
                 ),
@@ -698,7 +699,7 @@ class _GymMapScreenState extends State<GymMapScreen> {
                   height: 56,
                   alignment: Alignment.center,
                   decoration: goldDeco(14),
-                  child: Text('SAVE GYM', style: TextStyle(fontFamily: 'Oswald', fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: 1.5, color: Colors.black)),
+                  child: Text('Save gym', style: TextStyle(fontFamily: 'Figtree', fontSize: 20, fontWeight: FontWeight.w700, color: Colors.black)),
                 ),
               ),
             ),
@@ -798,7 +799,7 @@ Future<_Route?> _drive(LatLng from, LatLng to) async {
     req.headers.set('X-Goog-FieldMask', 'routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline');
     req.headers.set('X-Android-Package', _androidPkg);
     req.headers.set('X-Android-Cert', _androidCert);
-    req.add(utf8.encode(jsonEncode({'origin': at(from), 'destination': at(to), 'travelMode': 'DRIVE'})));
+    req.add(utf8.encode(jsonEncode({'origin': at(from), 'destination': at(to), 'travelMode': 'Drive'})));
     final res = await req.close().timeout(Duration(seconds: 15));
     final text = await res.transform(utf8.decoder).join();
     if (res.statusCode != 200) return null;
@@ -833,7 +834,7 @@ Future<List<_Hit>> _nearby(LatLng at, double radius) async {
     found.addAll(await _places('searchNearby', {
       'includedTypes': ['gym', 'fitness_center'],
       'maxResultCount': 20,
-      'rankPreference': 'DISTANCE',
+      'rankPreference': 'Distance',
       'locationRestriction': _circle(at, radius),
     }));
     return found;
@@ -1270,7 +1271,7 @@ class _FindGymScreenState extends State<_FindGymScreen> with WidgetsBindingObser
           Padding(
             padding: EdgeInsets.only(bottom: 4),
             child: Text.rich(TextSpan(children: [
-              TextSpan(text: way.minutes, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: gold)),
+              TextSpan(text: way.minutes, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: goldTxt)),
               TextSpan(text: ' drive · ${way.far}', style: TextStyle(fontSize: 14, color: txt)),
             ])),
           ),
@@ -1279,7 +1280,7 @@ class _FindGymScreenState extends State<_FindGymScreen> with WidgetsBindingObser
         Row(children: [
           _go(h),
           SizedBox(width: 10),
-          Expanded(child: _wideButton('THIS IS MY GYM', () => _choose(h), filled: true)),
+          Expanded(child: _wideButton('This is my gym', () => _choose(h), filled: true)),
         ]),
       ]),
     );
@@ -1360,7 +1361,7 @@ class _FindGymScreenState extends State<_FindGymScreen> with WidgetsBindingObser
                   Center(child: Container(width: 40, height: 5, margin: EdgeInsets.symmetric(vertical: 12), decoration: BoxDecoration(color: line, borderRadius: BorderRadius.circular(3)))),
                   if (_loading) Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator(color: gold))),
                   if (_msg.isNotEmpty) Padding(padding: EdgeInsets.symmetric(horizontal: 20, vertical: 8), child: Text(_msg, style: TextStyle(fontSize: 14, color: dim))),
-                  if (_off) Padding(padding: EdgeInsets.symmetric(horizontal: 20, vertical: 8), child: _wideButton('TURN ON LOCATION', _turnOn, filled: true)),
+                  if (_off) Padding(padding: EdgeInsets.symmetric(horizontal: 20, vertical: 8), child: _wideButton('Turn on location', _turnOn, filled: true)),
                   for (var i = 0; i < _list.length; i++) _row(i),
                 ],
               ),
@@ -1431,7 +1432,7 @@ class _TrainedMapScreenState extends State<_TrainedMapScreen> {
 
   Widget _foot() => Column(mainAxisSize: MainAxisSize.min, children: [
         if (_spots.isNotEmpty) TextButton(onPressed: _forget, child: Text('Forget remembered places', style: TextStyle(color: dim, fontSize: 13))),
-        Text('These stay on your phone and in backups you export. Maps use ${_google ? 'Google Maps' : 'OpenStreetMap'}.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, height: 1.4, color: dim)),
+        Text('These stay on your phone and in backups you export. Maps use ${_google ? 'Google Maps' : 'OpenStreetMap'}.', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, height: 1.4, color: dim)),
       ]);
 
   @override
@@ -1444,7 +1445,7 @@ class _TrainedMapScreenState extends State<_TrainedMapScreen> {
         backgroundColor: bg,
         elevation: 0,
         iconTheme: IconThemeData(color: txt),
-        title: Text("Gyms you've been to", style: TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w600, color: txt)),
+        title: Text("Gyms you've been to", style: TextStyle(fontFamily: 'Figtree', fontSize: 24, fontWeight: FontWeight.w600, color: txt)),
       ),
       body: _loading
           ? Center(child: CircularProgressIndicator(color: gold))
@@ -1455,7 +1456,7 @@ class _TrainedMapScreenState extends State<_TrainedMapScreen> {
                   Container(
                     padding: EdgeInsets.fromLTRB(16, 14, 16, 14 + MediaQuery.of(context).padding.bottom),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-                      Text(_pins[i].title, style: TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w600, color: txt)),
+                      Text(_pins[i].title, style: TextStyle(fontFamily: 'Figtree', fontSize: 24, fontWeight: FontWeight.w600, color: txt)),
                       Text('${_spots[i].visits} ${_spots[i].visits == 1 ? 'visit' : 'visits'}', style: TextStyle(fontSize: 14, color: dim)),
                       for (final t in lifts) Padding(padding: EdgeInsets.only(top: 6), child: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: txt))),
                       SizedBox(height: 12),
@@ -1479,6 +1480,9 @@ class GymHere extends StatefulWidget {
   /// True while this card is showing its own "Next here", so Log hides its other suggestion.
   static final ValueNotifier<bool> suggesting = ValueNotifier<bool>(false);
 
+  /// Height of the big tile on Home, so this card is the same size when it takes its place.
+  static double height = 380;
+
   /// Opens "My gyms" (the button on Log calls this).
   static VoidCallback? openGyms;
   @override
@@ -1489,6 +1493,7 @@ class _GymHereState extends State<GymHere> with WidgetsBindingObserver {
   String? _at;
   List<String> _ids = []; // workouts finished at this spot
   bool _known = false; // finished here at least twice
+  bool _passed = false; // "Next" was tapped: show the normal picks
 
   @override
   void initState() {
@@ -1571,7 +1576,7 @@ class _GymHereState extends State<GymHere> with WidgetsBindingObserver {
             builder: (_, gyms, __) => ListView(shrinkWrap: true, padding: EdgeInsets.fromLTRB(20, 12, 20, 16), children: [
               Center(child: Container(width: 40, height: 5, decoration: BoxDecoration(color: line, borderRadius: BorderRadius.circular(3)))),
               SizedBox(height: 14),
-              Text('My gyms', style: TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w700, color: txt)),
+              Text('My gyms', style: TextStyle(fontFamily: 'Figtree', fontSize: 24, fontWeight: FontWeight.w700, color: txt)),
               if (gyms.isEmpty) Padding(padding: EdgeInsets.symmetric(vertical: 14), child: Text('No gym saved yet.', style: TextStyle(fontSize: 14, color: dim))),
               for (var i = 0; i < gyms.length; i++)
                 Container(
@@ -1581,14 +1586,14 @@ class _GymHereState extends State<GymHere> with WidgetsBindingObserver {
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(gyms[i].name, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: txt)),
-                        if (gyms[i].name == _at) Text("You're here", style: TextStyle(fontSize: 13, color: gold)),
+                        if (gyms[i].name == _at) Text("You're here", style: TextStyle(fontSize: 13, color: goldTxt)),
                       ]),
                     ),
                     IconButton(tooltip: 'Remove gym', icon: Icon(Icons.delete_outline, color: dim), onPressed: () => GymStore.removeAt(i)),
                   ]),
                 ),
               SizedBox(height: 16),
-              _wideButton('FIND A GYM ON MAP', () {
+              _wideButton('Find a gym on map', () {
                 Navigator.of(sheet).pop();
                 open(_FindGymScreen());
               }, filled: true),
@@ -1622,7 +1627,7 @@ class _GymHereState extends State<GymHere> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final at = _at;
     final shown = !widget.active && (at != null || _known);
-    final next = shown ? _nextHere(widget.data, _ids) : null;
+    final next = shown && !_passed ? _nextHere(widget.data, _ids) : null;
     _tell(next != null);
     if (widget.active) return SizedBox.shrink();
     if (!shown) return SizedBox.shrink(); // the "My gyms" button sits under the big card
@@ -1635,50 +1640,34 @@ class _GymHereState extends State<GymHere> with WidgetsBindingObserver {
     }
     final n = days.length;
     final th = (n % 100 >= 11 && n % 100 <= 13) ? 'th' : const ['th', 'st', 'nd', 'rd', 'th', 'th', 'th', 'th', 'th', 'th'][n % 10];
+    final name = at ?? 'Your gym';
     return Padding(
-      padding: EdgeInsets.only(bottom: 16),
-      child: Container(
-        clipBehavior: Clip.antiAlias,
-        decoration: next == null ? cardDeco(20) : heroDeco(28),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Padding(
-            padding: next == null ? EdgeInsets.fromLTRB(16, 14, 16, 14) : EdgeInsets.fromLTRB(22, 20, 22, 0),
-            child: Row(children: [
-              Icon(Icons.place, color: next == null ? gold : inkOnGold, size: 18),
-              SizedBox(width: 6),
-              Expanded(
-                child: Text.rich(
-                  TextSpan(children: [
-                    TextSpan(text: at ?? 'Your gym', style: TextStyle(fontWeight: FontWeight.w700)),
-                    TextSpan(text: ' · $n$th visit', style: TextStyle(fontWeight: FontWeight.w600)),
-                  ]),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 14, color: next == null ? txt : inkOnGold),
-                ),
-              ),
-            ]),
-          ),
-          if (next != null) ...[
-            Padding(
-              padding: EdgeInsets.fromLTRB(22, 10, 22, 22),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(next.title, maxLines: 1, style: disp(62, color: inkOnGold, w: FontWeight.w700))),
-                SizedBox(height: 4),
-                Text('Last done here ${_ago(next.when!)}', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: inkOnGold)),
+      padding: EdgeInsets.only(bottom: 10),
+      child: next == null
+          ? Container(
+              padding: EdgeInsets.fromLTRB(16, 13, 16, 13),
+              decoration: cardDeco(),
+              child: Row(children: [
+                Icon(Icons.place_outlined, color: goldTxt, size: 20),
+                SizedBox(width: 8),
+                Expanded(child: Text('$name, $n$th visit', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: txt))),
+              ]),
+            )
+          : HeroTile(
+              id: 'gym${next.id}',
+              height: GymHere.height,
+              icon: Icons.place_outlined,
+              tag: '$name, $n$th visit',
+              title: calm(next.title),
+              text: muscleWords([for (final e in next.exercises) e.muscle]),
+              more: 'Last done here ${_ago(next.when!)}',
+              look: lookOf([for (final e in next.exercises) if (!e.cardio) (e.muscle, e.sets.length)]),
+              buttons: Row(children: [
+                Expanded(child: TileBtn('Start', onTap: widget.busy ? null : () => widget.onRepeat(next))),
+                SizedBox(width: 10),
+                TileBtn('Next', soft: true, onTap: () => setState(() => _passed = true)),
               ]),
             ),
-            Material(
-              type: MaterialType.transparency,
-              child: Ink(
-                height: 72,
-                decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFFFFCF3), Color(0xFFF6E3B8)])),
-                child: InkWell(onTap: widget.busy ? null : () => widget.onRepeat(next), child: Center(child: Text('Start', style: disp(25, color: inkOnGold, w: FontWeight.w700)))),
-              ),
-            ),
-          ],
-        ]),
-      ),
     );
   }
 }

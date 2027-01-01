@@ -7,6 +7,8 @@ import 'models.dart';
 import 'pro.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'body_stage.dart';
+import 'hero_tile.dart';
 
 /// "Session done": this workout against the last time you did each exercise. Same rules as the web app.
 class _M {
@@ -125,14 +127,7 @@ SessionSum buildSessionSum(UserData data, WorkoutSession s) {
 
 Future<void> showSessionSummary(BuildContext context, UserData data, WorkoutSession s) async {
   final sum = buildSessionSum(data, s);
-  if (!sum.anyBaseline) return; // nothing to compare with yet (your very first session)
-  await showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: panel,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
-    builder: (ctx) => _SummarySheet(data: data, sum: sum),
-  );
+  await Navigator.of(context).push<void>(MaterialPageRoute(fullscreenDialog: true, builder: (_) => _SummarySheet(data: data, sum: sum)));
 }
 
 class _SummarySheet extends StatefulWidget {
@@ -193,19 +188,20 @@ class _SummarySheetState extends State<_SummarySheet> {
     }
   }
 
-  Color _col(String k) => k == 'up' ? ok : (k == 'down' ? Color(0xFFE5686B) : (k == 'first' ? gold : dim));
+  Color _col(String k) => k == 'up' ? okTxt : (k == 'down' ? (Pal.light ? Color(0xFFB93A30) : Color(0xFFF0776E)) : (k == 'first' ? goldTxt : dim));
+  String? _openItem; // the exercise whose numbers are showing
 
   Widget _metric(String label, String val, {String? delta, String dk = 'same'}) => Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Flexible(child: Text(label, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, letterSpacing: .8, color: faint))),
-            if (label == 'VOLUME') InfoDot(data: widget.data, term: 'volume'),
-            if (label == 'EST. 1RM') InfoDot(data: widget.data, term: '1rm'),
-            if (label == 'TOP SET') InfoDot(data: widget.data, term: 'topset'),
+            Flexible(child: Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: faint))),
+            if (label == 'Volume') InfoDot(data: widget.data, term: 'volume'),
+            if (label == 'Est. 1RM') InfoDot(data: widget.data, term: '1rm'),
+            if (label == 'Top set') InfoDot(data: widget.data, term: 'topset'),
           ]),
           SizedBox(height: 2),
-          Text(val, style: TextStyle(fontFamily: 'JBMono', fontSize: 14, fontWeight: FontWeight.w700, color: txt)),
-          if (delta != null) Text(delta, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: _col(dk))),
+          Text(val, style: TextStyle(fontFamily: 'Figtree', fontSize: 14, fontWeight: FontWeight.w700, color: txt)),
+          if (delta != null) Text(delta, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: _col(dk))),
         ]),
       );
 
@@ -225,16 +221,16 @@ class _SummarySheetState extends State<_SummarySheet> {
       final tD = _arrow(it.dReps, .5, suffix: '%');
       final bD = _arrow((c.bestReps - (p?.bestReps ?? 0)).toDouble(), .5, suffix: ' sec');
       metrics = Row(children: [
-        _metric('LONGEST', holdTxt(c.bestReps), delta: p == null ? null : bD.t, dk: bD.k),
-        _metric('TOTAL TIME', holdTxt(c.reps), delta: p == null ? null : tD.t, dk: tD.k),
+        _metric('Longest', holdTxt(c.bestReps), delta: p == null ? null : bD.t, dk: bD.k),
+        _metric('Total time', holdTxt(c.reps), delta: p == null ? null : tD.t, dk: tD.k),
         Expanded(child: SizedBox()),
       ]);
       foot = p == null ? 'First time logging this — these numbers are your baseline for next time.' : 'Last time: longest ${holdTxt(p.bestReps)} · total ${holdTxt(p.reps)}';
     } else if (it.first) {
       metrics = Row(children: [
-        _metric(c.top > 0 ? 'VOLUME' : 'TOTAL REPS', c.top > 0 ? vol(c.vol) : '${c.reps}'),
-        _metric(c.top > 0 ? 'TOP SET' : 'BEST SET', c.top > 0 ? '${d.w(c.top)} ${d.unit}' : '${c.bestReps} reps'),
-        _metric(c.top > 0 ? 'EST. 1RM' : '', c.top > 0 ? '${d.w(c.e1)} ${d.unit}' : ''),
+        _metric(c.top > 0 ? 'Volume' : 'Total reps', c.top > 0 ? vol(c.vol) : '${c.reps}'),
+        _metric(c.top > 0 ? 'Top set' : 'Best set', c.top > 0 ? '${d.w(c.top)} ${d.unit}' : '${c.bestReps} reps'),
+        _metric(c.top > 0 ? 'Est. 1RM' : '', c.top > 0 ? '${d.w(c.e1)} ${d.unit}' : ''),
       ]);
       foot = 'First time logging this — these numbers are your baseline for next time.';
     } else if (it.mode == 'load') {
@@ -243,9 +239,9 @@ class _SummarySheetState extends State<_SummarySheet> {
       final tD = _arrow(it.dTop, .01);
       final topTxt = tD.k == 'same' ? 'same' : '${tD.t.split(' ').first} ${d.w(it.dTop.abs())} ${d.unit}';
       metrics = Row(children: [
-        _metric('VOLUME', vol(c.vol), delta: vD.t, dk: vD.k),
-        _metric('TOP SET', '${d.w(c.top)} ${d.unit}', delta: topTxt, dk: tD.k),
-        _metric('EST. 1RM', '${d.w(c.e1)} ${d.unit}', delta: eD.t, dk: eD.k),
+        _metric('Volume', vol(c.vol), delta: vD.t, dk: vD.k),
+        _metric('Top set', '${d.w(c.top)} ${d.unit}', delta: topTxt, dk: tD.k),
+        _metric('Est. 1RM', '${d.w(c.e1)} ${d.unit}', delta: eD.t, dk: eD.k),
       ]);
       final p = it.prev!;
       foot = 'Last time: ${vol(p.vol)} · ${d.w(p.top)} ${d.unit} · ${d.w(p.e1)} ${d.unit}';
@@ -254,129 +250,106 @@ class _SummarySheetState extends State<_SummarySheet> {
       final rD = _arrow(it.dReps, .5, suffix: '%');
       final bD = _arrow((c.bestReps - p.bestReps).toDouble(), .5);
       metrics = Row(children: [
-        _metric('TOTAL REPS', '${c.reps}', delta: rD.t, dk: rD.k),
-        _metric('BEST SET', '${c.bestReps} reps', delta: bD.t, dk: bD.k),
+        _metric('Total reps', '${c.reps}', delta: rD.t, dk: rD.k),
+        _metric('Best set', '${c.bestReps} reps', delta: bD.t, dk: bD.k),
         Expanded(child: SizedBox()),
       ]);
       foot = 'Last time: ${p.reps} reps total · best ${p.bestReps} reps';
     }
-    return Container(
-      margin: EdgeInsets.only(bottom: 10),
-      padding: EdgeInsets.all(14),
-      decoration: cardDeco(20),
+    final open = _openItem == it.name;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => setState(() => _openItem = open ? null : it.name),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Expanded(
-            child: Text.rich(TextSpan(children: [
-              TextSpan(text: it.name, style: disp(17)),
-              if (it.hasPR) TextSpan(text: '  PR', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: gold)),
-            ])),
-          ),
-          Text(it.label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _col(it.key))),
-        ]),
-        SizedBox(height: 10),
-        metrics,
-        if (it.sub != null) Padding(padding: EdgeInsets.only(top: 8), child: Text('${it.sub![0].toUpperCase()}${it.sub!.substring(1)}.', style: TextStyle(fontSize: 12, color: dim))),
-        if (foot != null) Padding(padding: EdgeInsets.only(top: 8), child: Text(foot, style: TextStyle(fontSize: 11.5, color: faint))),
-      ]),
-    );
-  }
-
-  /// The gold top: what you just finished, in big numbers.
-  Widget _done(WorkoutSession s, double vol) {
-    final prs = s.exercises.fold<int>(0, (a, e) => a + e.sets.where((x) => x.isPR).length);
-    String n(double v) => v.round().toString().replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},');
-    Widget st(String v, String l) => Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(v, style: disp(27, color: inkOnGold))),
-            Text(l, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500, color: inkOnGold)),
+        SizedBox(
+          height: 44,
+          child: Row(children: [
+            Expanded(child: Text(it.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16, color: txt))),
+            SizedBox(width: 10),
+            Text(it.hasPR && it.key != 'first' ? '${it.label}, record' : it.label, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: _col(it.key))),
+            Icon(open ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded, size: 22, color: dim),
           ]),
-        );
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.fromLTRB(22, 20, 18, 20),
-      decoration: heroDeco(26),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Workout saved', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: inkOnGold)),
-        SizedBox(height: 4),
-        FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text('${s.title}\ndone', maxLines: 2, style: disp(58, color: inkOnGold, w: FontWeight.w700, h: 1.06))),
-        SizedBox(height: 16),
-        if (vol > 0) ...[
-          FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text('${n(vol)} ${widget.data.unit}', style: disp(40, color: inkOnGold))),
-          Text('lifted in total', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500, color: inkOnGold)),
-          SizedBox(height: 14),
-        ],
-        Row(children: [
-          st('${s.setCount}', s.setCount == 1 ? 'set' : 'sets'),
-          if (s.duration != null) st(fmtDur(s.duration!), 'time') else st('${s.exercises.length}', s.exercises.length == 1 ? 'exercise' : 'exercises'),
-          st('$prs', prs == 1 ? 'new record' : 'new records'),
-        ]),
+        ),
+        if (open)
+          Container(
+            margin: EdgeInsets.only(bottom: 10),
+            padding: EdgeInsets.all(14),
+            decoration: raisedDeco(18),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              metrics,
+              if (it.sub != null) Padding(padding: EdgeInsets.only(top: 8), child: Text('${it.sub![0].toUpperCase()}${it.sub!.substring(1)}.', style: TextStyle(fontSize: 14, color: dim))),
+              if (foot != null) Padding(padding: EdgeInsets.only(top: 8), child: Text(foot, style: TextStyle(fontSize: 14, color: dim))),
+            ]),
+          ),
       ]),
     );
   }
-
-  Widget _chip(String t, String k) => Container(
-        margin: EdgeInsets.only(right: 8),
-        padding: EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(color: _col(k).withOpacity(.14), borderRadius: BorderRadius.circular(99)),
-        child: Text(t, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _col(k))),
-      );
 
   @override
   Widget build(BuildContext context) {
     final sum = widget.sum, d = widget.data, s = sum.session;
     final vol = s.volumeKg * d.factor;
-    final h = MediaQuery.of(context).size.height;
-    return SafeArea(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: h * .92),
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(18, 10, 18, 12),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: line, borderRadius: BorderRadius.circular(4)))),
-            SizedBox(height: 12),
-            Flexible(
-              child: SingleChildScrollView(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            _done(s, vol),
-            SizedBox(height: 16),
-            Row(children: [
-              if (sum.tally('up') > 0) _chip('${sum.tally('up')} up', 'up'),
-              if (sum.tally('same') > 0) _chip('${sum.tally('same')} same', 'same'),
-              if (sum.tally('down') > 0) _chip('${sum.tally('down')} down', 'down'),
-              if (sum.tally('first') > 0) _chip('${sum.tally('first')} new', 'first'),
+    final prs = s.exercises.fold<int>(0, (a, e) => a + e.sets.where((x) => x.isPR).length);
+    String n(double v) => v.round().toString().replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},');
+    Widget st(String v, String l) => Expanded(
+          child: Padding(
+            padding: EdgeInsets.only(right: 8),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(v, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: txt))),
+              Text(l, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, color: dim)),
             ]),
-            SizedBox(height: 12),
-                  if (loading || recap != null)
-                    Container(
-                      width: double.infinity,
-                      margin: EdgeInsets.only(bottom: 10),
-                      padding: EdgeInsets.all(14),
-                      decoration: BoxDecoration(color: gold.withOpacity(.08), borderRadius: BorderRadius.circular(16), border: Border.all(color: gold.withOpacity(.35))),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('✦ AI RECAP  PRO', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1, color: gold)),
-                        SizedBox(height: 6),
-                        if (loading) SizedBox(height: 14, width: 14, child: CircularProgressIndicator(strokeWidth: 2, color: gold)) else Text(recap!, style: TextStyle(fontSize: 13.5, height: 1.4, color: txt)),
-                      ]),
-                    ),
-                  for (final it in sum.items) _item(it),
-                  Padding(
-                    padding: EdgeInsets.only(top: 2, bottom: 8),
-                    child: Text('Compared with the last time you did each exercise. Volume is weight × reps added up; est. 1RM comes from your single best set.', style: TextStyle(fontSize: 11.5, color: faint, height: 1.4)),
-                  ),
-                ]),
-              ),
-            ),
-            SizedBox(height: 12),
-            Row(children: [
-              Expanded(child: PressFx(child: GestureDetector(onTap: () => shareWorkout(d, s), child: Container(height: 56, alignment: Alignment.center, decoration: raisedDeco(18), child: Text('Share', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: txt)))))),
-              SizedBox(width: 12),
-              Expanded(child: PressFx(child: GestureDetector(onTap: () => Navigator.pop(context), child: Container(height: 56, alignment: Alignment.center, decoration: goldDeco(18), child: Text('Done', style: disp(21, color: inkOnGold, w: FontWeight.w700)))))),
+          ),
+        );
+    final look = BodyLook(lookOf([for (final e in s.exercises) if (!e.cardio) (e.muscle, e.sets.length)]).on, yaw: -.3, turn: true);
+    return Scaffold(
+      body: SafeArea(
+        child: Column(children: [
+          Expanded(
+            child: ListView(padding: EdgeInsets.fromLTRB(16, 0, 16, 16), children: [
+              SizedBox(height: 300, child: BodyStage(id: s.id, look: look, fill: .92)),
+              SizedBox(height: 6),
+              Text('${calm(s.title)} done', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 36, height: 1.1, letterSpacing: -.3, fontWeight: FontWeight.w700, color: txt)),
+              SizedBox(height: 16),
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                if (vol > 0) st(n(vol), '${d.unit} lifted'),
+                st('${s.setCount}', s.setCount == 1 ? 'set' : 'sets'),
+                if (s.duration != null) st(fmtDur(s.duration!), 'time') else st('${s.exercises.length}', s.exercises.length == 1 ? 'exercise' : 'exercises'),
+                st('$prs', prs == 1 ? 'record' : 'records'),
+              ]),
+              SizedBox(height: 18),
+              if (loading || recap != null)
+                Container(
+                  margin: EdgeInsets.only(bottom: 12),
+                  padding: EdgeInsets.all(18),
+                  decoration: cardDeco(),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Your coach says', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: txt)),
+                    SizedBox(height: 6),
+                    if (loading) SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2, color: gold)) else Text(recap!, style: TextStyle(fontSize: 15.5, height: 1.45, color: txt)),
+                  ]),
+                ),
+              if (sum.items.isNotEmpty)
+                Container(
+                  padding: EdgeInsets.fromLTRB(18, 16, 14, 10),
+                  decoration: cardDeco(),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Against last time', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: txt)),
+                    SizedBox(height: 4),
+                    for (final it in sum.items) _item(it),
+                  ]),
+                ),
             ]),
-          ]),
-        ),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(16, 8, 16, 14),
+            child: Row(children: [
+              TileBtn('Share', card: true, onTap: () => shareWorkout(d, s)),
+              SizedBox(width: 10),
+              Expanded(child: TileBtn('Done', onTap: () => Navigator.pop(context))),
+            ]),
+          ),
+        ]),
       ),
     );
   }
 }
-

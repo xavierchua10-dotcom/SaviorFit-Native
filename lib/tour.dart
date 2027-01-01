@@ -21,49 +21,39 @@ class TourCtl {
 // The tour: five short steps. title -> [keys to try, tab, settings page (null = none)]
 const _where = <String, List<Object?>>{
   'Start here': [['addBtn'], 0, ''],
-  'Ask your coach': [['tellBar', 'tellPill'], 0, ''],
+  'Ask your coach': [['tellBar', 'tellPill', 'logTools'], 0, ''],
   'Your history': [['tab1'], 1, ''],
   'Your progress': [['tab2'], 2, ''],
   'Your profile': [['tab3'], 3, null],
 };
 
 const _tourSteps = <Map<String, String>>[
-  {'title': 'Start here', 'text': 'Tap the + button to start a workout. Pick a ready-made template, one of your routines, build your own, or log cardio.'},
-  {'title': 'Ask your coach', 'text': 'Tap this bar, or the mic, to tell me a set, ask about your numbers, or get a plan. During a workout it sits above the tabs.'},
-  {'title': 'Your history', 'text': 'Every finished workout lands here, with how long it took. Tap one to see all the details.'},
-  {'title': 'Your progress', 'text': 'See which muscles you trained and how your lifts are growing over time.'},
-  {'title': 'Your profile', 'text': 'Settings, medals, rest-day games and backups all live here. That is it. Have a great workout!'},
+  {'title': 'Start here', 'text': 'Tap + to start a workout: a template, your own routine, or cardio. Your gyms are here too.'},
+  {'title': 'Ask your coach', 'text': 'Tell it a set, ask about your numbers, or get a plan. During a workout it is in this corner menu.'},
+  {'title': 'Your history', 'text': 'Every finished workout lands here. Tap one to see all of it.'},
+  {'title': 'Your progress', 'text': 'See which muscles you trained and how your lifts grow.'},
+  {'title': 'Your profile', 'text': 'Settings, medals, rest-day games and backups live here.'},
 ];
 
 /// New accounts get a choice first: start the tour or skip it.
 Future<void> offerTour(BuildContext context) async {
-  final go = await showDialog<bool>(
+  final go = await showModalBottomSheet<bool>(
     context: context,
-    barrierDismissible: false,
-    builder: (ctx) => Dialog(
-      backgroundColor: panel,
-      insetPadding: EdgeInsets.symmetric(horizontal: 28),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+    backgroundColor: panel,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+    builder: (ctx) => SafeArea(
       child: Padding(
-        padding: EdgeInsets.fromLTRB(24, 26, 24, 20),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Container(width: 58, height: 58, decoration: BoxDecoration(shape: BoxShape.circle, color: gold.withOpacity(.2)), child: Icon(Icons.explore_outlined, color: gold, size: 30)),
-          SizedBox(height: 14),
-          Text('Quick look around?', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w700, color: txt)),
-          SizedBox(height: 8),
-          Text('Five quick taps to show you where things are. You can replay it any time from Settings \u203a Help & about.', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, height: 1.45, color: dim)),
-          SizedBox(height: 12),
-          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            for (final t in ['30 SECONDS', 'SKIP ANYTIME'])
-              Container(margin: EdgeInsets.symmetric(horizontal: 4), padding: EdgeInsets.symmetric(horizontal: 10, vertical: 4), decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(99)), child: Text(t, style: TextStyle(fontFamily: 'JBMono', fontSize: 10.5, letterSpacing: 1, color: faint, fontWeight: FontWeight.w700))),
+        padding: EdgeInsets.fromLTRB(20, 24, 20, 16),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Quick look around?', style: disp(26)),
+          SizedBox(height: 6),
+          Text('Five quick taps to show you where things are.', style: TextStyle(fontSize: 16, height: 1.4, color: dim)),
+          SizedBox(height: 20),
+          Row(children: [
+            TileBtn('No thanks', soft: true, onTap: () => Navigator.pop(ctx, false)),
+            SizedBox(width: 10),
+            Expanded(child: TileBtn('Show me', onTap: () => Navigator.pop(ctx, true))),
           ]),
-          SizedBox(height: 18),
-          PressFx(child: GestureDetector(
-            onTap: () => Navigator.pop(ctx, true),
-            child: Container(width: double.infinity, padding: EdgeInsets.symmetric(vertical: 14), decoration: goldDeco(16), child: Text('Show me', textAlign: TextAlign.center, style: TextStyle(color: ink, fontWeight: FontWeight.w800, fontSize: 15))),
-          )),
-          SizedBox(height: 4),
-          PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('No thanks', style: TextStyle(color: dim, fontWeight: FontWeight.w600)))),
         ]),
       ),
     ),
@@ -167,9 +157,7 @@ class _TourState extends State<TourScreen> {
     final step = steps.isEmpty ? null : steps[i.clamp(0, steps.length - 1)];
     final last = i >= steps.length - 1;
     final below = h == null ? true : h.center.dy < size.height * .5;
-    const cardW = 330.0;
-    final left = ((size.width - cardW) / 2).clamp(12.0, 999.0);
-    final ax = h == null ? size.width / 2 : h.center.dx.clamp(left + 28, left + cardW - 28);
+    final ask = '${step?['title']}' == 'Ask your coach' && TourCtl.key('tellBar').currentContext != null;
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: Stack(children: [
@@ -186,44 +174,27 @@ class _TourState extends State<TourScreen> {
         ),
         if (ready && h != null && step != null)
           Positioned(
-            left: left,
-            width: cardW,
-            top: below ? h.bottom + 14 : null,
-            bottom: below ? null : size.height - h.top + 14,
-            child: Stack(clipBehavior: Clip.none, children: [
-              Container(
-                padding: EdgeInsets.fromLTRB(18, 14, 18, 14),
-                decoration: BoxDecoration(color: Pal.light ? Color(0xFFFBF7EE) : panel, borderRadius: BorderRadius.circular(22)),
-                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('STEP ${i + 1} OF $total', style: TextStyle(fontFamily: 'JBMono', fontSize: 11, letterSpacing: 1.3, color: faint, fontWeight: FontWeight.w700)),
-                  SizedBox(height: 4),
-                  Text('${step['title']}', style: TextStyle(fontFamily: 'Oswald', fontSize: 22, fontWeight: FontWeight.w700, color: txt, height: 1.15)),
-                  SizedBox(height: 6),
-                  Text('${step['text']}', style: TextStyle(fontSize: 14, height: 1.45, color: dim)),
-                  SizedBox(height: 14),
-                  Row(children: [
-                    PressFx(child: GestureDetector(onTap: () => Navigator.pop(context), child: Padding(padding: EdgeInsets.symmetric(vertical: 8, horizontal: 2), child: Text('Skip', style: TextStyle(color: dim, fontWeight: FontWeight.w600))))),
-                    Spacer(),
-                    if (i > 0)
-                      PressFx(child: GestureDetector(onTap: () => _show(i - 1, -1), child: Padding(padding: EdgeInsets.symmetric(vertical: 8, horizontal: 12), child: Text('Back', style: TextStyle(color: txt, fontWeight: FontWeight.w700))))),
-                    PressFx(child: GestureDetector(
-                      onTap: () => last ? Navigator.pop(context) : _show(i + 1, 1),
-                      child: Container(
-                        padding: EdgeInsets.symmetric(horizontal: 22, vertical: 10),
-                        decoration: goldDeco(14),
-                        child: Text(last ? 'Got it' : 'Next', style: TextStyle(color: ink, fontWeight: FontWeight.w800)),
-                      ),
-                    )),
-                  ]),
+            left: 16,
+            right: 16,
+            top: below ? h.bottom + 16 : null,
+            bottom: below ? null : size.height - h.top + 16,
+            child: Container(
+              padding: EdgeInsets.fromLTRB(20, 18, 20, 14),
+              decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(28)),
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${i + 1} of $total', style: TextStyle(fontSize: 15, color: dim)),
+                SizedBox(height: 2),
+                Text('${step['title']}', style: disp(27)),
+                SizedBox(height: 6),
+                Text(ask ? 'Tell it a set, ask about your numbers, or get a plan.' : '${step['text']}', style: TextStyle(fontSize: 16, height: 1.4, color: txt)),
+                SizedBox(height: 14),
+                Row(children: [
+                  PressFx(child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => Navigator.pop(context), child: Padding(padding: EdgeInsets.fromLTRB(0, 14, 20, 14), child: Text('Skip', style: TextStyle(fontSize: 16, color: dim, fontWeight: FontWeight.w600))))),
+                  Spacer(),
+                  TileBtn(last ? 'Done' : 'Next', height: 48, onTap: () => last ? Navigator.pop(context) : _show(i + 1, 1)),
                 ]),
-              ),
-              Positioned(
-                left: ax - left - 8,
-                top: below ? -7 : null,
-                bottom: below ? null : -7,
-                child: Transform.rotate(angle: .785398, child: Container(width: 16, height: 16, color: Pal.light ? Color(0xFFFBF7EE) : panel)),
-              ),
-            ]),
+              ]),
+            ),
           ),
       ]),
     );
@@ -236,16 +207,15 @@ class _SpotPainter extends CustomPainter {
   @override
   void paint(Canvas c, Size s) {
     final full = Path()..addRect(Offset.zero & s);
-    final dim = Paint()..color = Color(0xB8140F06);
+    final dim = Paint()..color = Color(0xB8000000);
     final h = hole;
     if (h == null) {
       c.drawPath(full, dim);
       return;
     }
-    final rr = RRect.fromRectAndRadius(h, Radius.circular(math.min(18, h.shortestSide / 2)));
+    final rr = RRect.fromRectAndRadius(h, Radius.circular(math.min(20, h.shortestSide / 2)));
     c.drawPath(Path.combine(PathOperation.difference, full, Path()..addRRect(rr)), dim);
     c.drawRRect(rr, Paint()..style = PaintingStyle.stroke..strokeWidth = 2.5..color = gold);
-    c.drawRRect(rr.inflate(4), Paint()..style = PaintingStyle.stroke..strokeWidth = 4..color = gold.withOpacity(.25));
   }
 
   @override
@@ -270,7 +240,7 @@ class _HelpState extends State<HelpScreen> {
     final howHit = lq.isEmpty ? <String>[] : [for (final k in howto.keys) if (k.toLowerCase().contains(lq)) k];
     return Scaffold(
       backgroundColor: bg,
-      appBar: AppBar(backgroundColor: bg, elevation: 0, title: Text('Help', style: TextStyle(fontFamily: 'Oswald', fontWeight: FontWeight.w600, color: txt)), iconTheme: IconThemeData(color: txt)),
+      appBar: AppBar(backgroundColor: bg, elevation: 0, title: Text('Help', style: TextStyle(fontFamily: 'Figtree', fontWeight: FontWeight.w600, color: txt)), iconTheme: IconThemeData(color: txt)),
       body: ListView(padding: EdgeInsets.fromLTRB(16, 4, 16, 40), children: [
         TextField(
           onChanged: (v) => setState(() => q = v.trim()),
@@ -287,7 +257,7 @@ class _HelpState extends State<HelpScreen> {
               SizedBox(height: 8),
               for (final e in [for (final s in ((howto[k] as Map)['steps'] as List? ?? const [])) '$s'].asMap().entries) Padding(padding: EdgeInsets.only(bottom: 6), child: Text('${e.key + 1}. ${e.value}', style: TextStyle(color: dim, height: 1.4))),
               if ((howto[k] as Map)['start'] != null) Padding(padding: EdgeInsets.only(top: 4), child: Text('Start: ${(howto[k] as Map)['start']}', style: TextStyle(color: txt, height: 1.4))),
-              if ((howto[k] as Map)['avoid'] != null) Padding(padding: EdgeInsets.only(top: 4), child: Text('Avoid: ${(howto[k] as Map)['avoid']}', style: TextStyle(color: gold, height: 1.4))),
+              if ((howto[k] as Map)['avoid'] != null) Padding(padding: EdgeInsets.only(top: 4), child: Text('Avoid: ${(howto[k] as Map)['avoid']}', style: TextStyle(color: goldTxt, height: 1.4))),
             ]),
           ),
         for (final f in faqHit)
@@ -296,7 +266,7 @@ class _HelpState extends State<HelpScreen> {
             padding: EdgeInsets.all(14),
             decoration: cardDeco(22),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(((f['keywords'] as List?)?.isNotEmpty ?? false) ? '${(f['keywords'] as List).first}'.toUpperCase() : 'TIP', style: TextStyle(fontFamily: 'JBMono', fontSize: 10.5, color: gold, letterSpacing: 1, fontWeight: FontWeight.w700)),
+              Text(((f['keywords'] as List?)?.isNotEmpty ?? false) ? '${(f['keywords'] as List).first}' : 'Tip', style: TextStyle(fontFamily: 'Figtree', fontSize: 12, color: goldTxt, fontWeight: FontWeight.w700)),
               SizedBox(height: 6),
               Text('${f['answer']}', style: TextStyle(color: txt, height: 1.45)),
             ]),

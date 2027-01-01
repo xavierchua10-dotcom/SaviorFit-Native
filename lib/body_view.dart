@@ -7,15 +7,16 @@ import 'widgets.dart';
 import 'package:flutter/scheduler.dart';
 
 import 'body_model.dart';
+import 'body_stage.dart';
 import 'models.dart';
 import 'muscle_volume.dart';
 import 'theme.dart';
 
-const _colOff = [209.0, 209.0, 214.0];
-const _colBuild = [245.0, 176.0, 33.0];
-const _colGood = [71.0, 199.0, 115.0];
-const _colOver = [230.0, 71.0, 64.0];
-const _colNone = [204.0, 204.0, 209.0];
+const _colOff = [189.0, 194.0, 204.0];
+const _colBuild = [255.0, 179.0, 41.0];
+const _colGood = [61.0, 194.0, 115.0];
+const _colOver = [229.0, 83.0, 75.0];
+const _colNone = _colOff;
 
 List<double> _stCol(String st) => st == 'over' ? _colOver : (st == 'good' ? _colGood : (st == 'build' ? _colBuild : _colOff));
 Color _stColor(String st) {
@@ -52,8 +53,8 @@ class _View {
 const _top = 12.0, _bot = 30.0, _gutter = 42.0;
 
 class BodyView extends StatefulWidget {
-  BodyView({super.key, required this.data, this.footer, this.expand = false, this.onDotTap});
-  final VoidCallback? onDotTap;
+  BodyView({super.key, required this.data, this.footer, this.expand = false, this.onDotTap, this.onInfo});
+  final VoidCallback? onDotTap, onInfo;
   final UserData data;
   final Widget? footer; // sits inside the card at the bottom (the cardio strip)
   final bool expand;
@@ -202,21 +203,23 @@ class _BodyViewState extends State<BodyView> with SingleTickerProviderStateMixin
       context: context,
       isScrollControlled: true,
       backgroundColor: panel,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (ctx) => SafeArea(
         child: ConstrainedBox(
           constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * .8),
-          child: ListView(shrinkWrap: true, padding: EdgeInsets.fromLTRB(18, 18, 18, 18), children: [
-            Text('THIS WEEK BY MUSCLE', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600)),
-            SizedBox(height: 10),
+          child: ListView(shrinkWrap: true, padding: EdgeInsets.fromLTRB(20, 22, 20, 16), children: [
+            Row(children: [
+              Expanded(child: Text('Sets this week', style: disp(25))),
+              if (widget.onInfo != null) IconButton(tooltip: 'What is this', onPressed: widget.onInfo, icon: Icon(Icons.info_outline_rounded, size: 22, color: dim)),
+            ]),
+            SizedBox(height: 4),
             for (final st in list)
-              Padding(
-                padding: EdgeInsets.symmetric(vertical: 7),
+              SizedBox(
+                height: 40,
                 child: Row(children: [
-                  Container(width: 10, height: 10, decoration: BoxDecoration(color: _stColor(st.sets > st.cap ? 'over' : (st.sets == 0 ? 'off' : (st.sets < st.floor ? 'build' : 'good'))), shape: BoxShape.circle)),
-                  SizedBox(width: 10),
-                  Expanded(child: Text(st.key, style: TextStyle(fontWeight: FontWeight.w600))),
-                  Text('${st.sets} / ${st.cap} sets', style: TextStyle(fontFamily: 'JBMono', fontSize: 12.5, color: dim)),
+                  SizedBox(width: 100, child: Text(st.key, style: TextStyle(fontSize: 16, color: txt))),
+                  Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(3), child: LinearProgressIndicator(value: st.cap <= 0 ? 0 : (st.sets / st.cap).clamp(0.0, 1.0), minHeight: 6, color: _stColor(st.sets > st.cap ? 'over' : (st.sets < st.floor ? 'build' : 'good')), backgroundColor: panel2))),
+                  SizedBox(width: 66, child: Text('${st.sets} / ${st.cap}', textAlign: TextAlign.right, style: TextStyle(fontSize: 15, color: dim))),
                 ]),
               ),
           ]),
@@ -242,7 +245,7 @@ class _BodyViewState extends State<BodyView> with SingleTickerProviderStateMixin
         child: _failed
             ? Center(child: Text('Model failed to load', style: TextStyle(color: dim)))
             : _mesh == null
-                ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [CircularProgressIndicator(color: gold, strokeWidth: 3), SizedBox(height: 12), Text('Loading model…', style: TextStyle(color: dim, fontSize: 12))]))
+                ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [CircularProgressIndicator(color: gold, strokeWidth: 3), SizedBox(height: 12), Text('Loading model…', style: TextStyle(color: dim, fontSize: 13))]))
                 : Stack(children: [
                     Positioned.fill(
                       child: GestureDetector(
@@ -349,9 +352,9 @@ class _SideWords extends StatelessWidget {
     final n = list.length;
     final m = n == 1 ? 'muscle' : 'muscles';
     final words = over.isNotEmpty
-        ? '$m past the weekly cap'
+        ? '$m had too much this week'
         : under.isNotEmpty
-            ? (zero == under.length ? '$m not trained this week' : '$m still ${n == 1 ? 'needs' : 'need'} work this week')
+            ? (zero == under.length ? '$m to train this week' : '$m still ${n == 1 ? 'needs' : 'need'} work this week')
             : 'Every muscle is in range this week';
     Widget item(String t, String st) => Padding(
           padding: EdgeInsets.only(top: 11),
@@ -366,14 +369,14 @@ class _SideWords extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (n > 0) Text('$n', style: disp(80, h: 1.1)) else Padding(padding: EdgeInsets.only(bottom: 6), child: Icon(Icons.check_rounded, size: 64, color: ok)),
-          Text(words, style: TextStyle(fontSize: 16, height: 1.35, color: txt)),
+          if (n > 0) Text('$n', style: disp(80, h: 1.1)) else Padding(padding: EdgeInsets.only(bottom: 6), child: Icon(Icons.check_rounded, size: 64, color: okTxt)),
+          Text(words, style: TextStyle(fontSize: 17, height: 1.35, color: txt)),
           if (n > 0 && n <= 2) Padding(padding: EdgeInsets.only(top: 4), child: Text(list.join(' and '), style: TextStyle(fontSize: 14, color: dim))),
-          Padding(padding: EdgeInsets.only(top: 6), child: Text('See all  \u203a', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Pal.light ? Color(0xFF9A6700) : gold))),
+          Padding(padding: EdgeInsets.only(top: 6), child: Text('See all', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: goldTxt))),
         ]),
       )),
       SizedBox(height: 14),
-      IgnorePointer(child: Column(children: [item('On target', 'good'), item('Building', 'build'), item('Untrained', 'off'), item('Over cap', 'over')])),
+      IgnorePointer(child: Column(children: [item('On target', 'good'), item('Building', 'build'), item('Untrained', 'off'), item('Too much', 'over')])),
     ]);
   }
 }
@@ -383,7 +386,7 @@ class _BodyPainter extends CustomPainter {
     sx = Float32List(m.nV);
     sy = Float32List(m.nV);
     zc = Float32List(m.nV);
-    light = Float32List(m.nV);
+    col = Int32List(m.nV);
     vis = Int32List(m.nF);
     sorted = Int32List(m.nF);
     tz = Float32List(m.nF);
@@ -393,12 +396,10 @@ class _BodyPainter extends CustomPainter {
   final _View v;
   final BodyMesh m;
   final Map<String, MgStat> stats;
-  late final Float32List sx, sy, zc, light, tz, pos;
-  late final Int32List vis, sorted, cols;
+  late final Float32List sx, sy, zc, tz, pos;
+  late final Int32List vis, sorted, cols, col;
+  final _light = BodyLight();
   final _counts = Int32List(1025);
-
-  static const _kx = 0.3841, _ky = 0.5121, _kz = 0.7682; // key light
-  static const _rx = -0.6667, _ry = 0.3333, _rz = -0.6667; // rim light
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -406,10 +407,18 @@ class _BodyPainter extends CustomPainter {
     v.w = W;
     v.h = H;
     final tanH = math.tan(11 * math.pi / 180);
-    final dist = (0.55 / tanH) * (H / math.max(80.0, H - _top - v.bot)) / v.zoom;
+    final dist = (0.535 / tanH) * (H / math.max(80.0, H - _top - v.bot)) / v.zoom;
     final c = math.cos(v.yaw), s = math.sin(v.yaw);
     final shift = (_top - v.bot) / H, aspect = W / H, ty = v.ty, ox = v.ox;
-    _paintFloor(canvas, W, H, tanH, dist, shift, aspect, ox);
+    // zone colours (dimmed when one muscle is selected)
+    final zc3 = <List<double>>[];
+    for (int z = 0; z < 12; z++) {
+      final name = BodyMesh.zoneNames[z];
+      final st = stats[name];
+      final col = st != null ? _stCol(st.st) : (z == 11 ? _colNone : _colOff);
+      final f2 = (v.sel != null && name != v.sel) ? .32 : 1.0;
+      zc3.add([col[0] * f2, col[1] * f2, col[2] * f2]);
+    }
     final pp = m.pos, nn = m.nrm;
     for (int i = 0; i < m.nV; i++) {
       final x = pp[i * 3], y = pp[i * 3 + 1], z = pp[i * 3 + 2];
@@ -419,11 +428,10 @@ class _BodyPainter extends CustomPainter {
       sx[i] = (wx * inv / aspect * .5 + .5) * W + ox;
       sy[i] = (1 - (((y - ty) * inv - shift) * .5 + .5)) * H;
       zc[i] = zcv;
-      final nx = nn[i * 3] * c + nn[i * 3 + 2] * s, ny = nn[i * 3 + 1], nz = -nn[i * 3] * s + nn[i * 3 + 2] * c;
-      final kd = nx * _kx + ny * _ky + nz * _kz, rd = nx * _rx + ny * _ry + nz * _rz;
-      var l = .36 + (.5 + .5 * ny) * .26 + (kd > 0 ? kd * .55 : 0) + (rd > 0 ? rd * .22 : 0);
-      if (l > 1.12) l = 1.12;
-      light[i] = l;
+      _light.at(nn[i * 3] * c + nn[i * 3 + 2] * s, nn[i * 3 + 1], -nn[i * 3] * s + nn[i * 3 + 2] * c);
+      final q = zc3[m.zone[i]], l = _light.l, r = _light.rim, w = _light.shine;
+      final cr = math.min(255, (q[0] * l + 140 * r + w).toInt()), cg = math.min(255, (q[1] * l + 158 * r + w).toInt()), cb = math.min(255, (q[2] * l + 191 * r + w).toInt());
+      col[i] = (255 << 24) | (cr << 16) | (cg << 8) | cb;
     }
 
     // visible (front-facing) triangles, sorted far -> near with a counting sort
@@ -458,31 +466,14 @@ class _BodyPainter extends CustomPainter {
       sorted[_counts[k]++] = t;
     }
 
-    // zone colours (dimmed when one muscle is selected)
-    final zr = List<double>.filled(12, 0), zg = List<double>.filled(12, 0), zb = List<double>.filled(12, 0);
-    for (int z = 0; z < 12; z++) {
-      final name = BodyMesh.zoneNames[z];
-      final st = stats[name];
-      final col = st != null ? _stCol(st.st) : (z == 11 ? _colNone : _colOff);
-      final f2 = (v.sel != null && name != v.sel) ? .28 : 1.0;
-      zr[z] = col[0] * f2;
-      zg[z] = col[1] * f2;
-      zb[z] = col[2] * f2;
-    }
     var o = 0;
     for (int i = 0; i < cnt; i++) {
-      final t = sorted[i];
-      final z = m.tzone[t];
-      final k = m.tmix[t] == 1 ? .7 : 1.0;
-      final br = zr[z] * k, bg = zg[z] * k, bb = zb[z] * k;
+      final t = sorted[i] * 3;
       for (int j = 0; j < 3; j++) {
-        final vi = f[t * 3 + j];
-        final l = light[vi];
+        final vi = f[t + j];
         pos[o * 2] = sx[vi];
         pos[o * 2 + 1] = sy[vi];
-        final r = (br * l).clamp(0, 255).toInt(), g = (bg * l).clamp(0, 255).toInt(), b = (bb * l).clamp(0, 255).toInt();
-        cols[o] = (255 << 24) | (r << 16) | (g << 8) | b;
-        o++;
+        cols[o++] = col[vi];
       }
     }
     v.sx = sx;
@@ -497,24 +488,6 @@ class _BodyPainter extends CustomPainter {
 
     _paintDots(canvas, size, c, s, tanH, dist, shift, aspect);
     _paintZoom(canvas, size);
-  }
-
-  /// A soft light behind the body and its shadow on the floor.
-  void _paintFloor(Canvas canvas, double W, double H, double tanH, double dist, double shift, double aspect, double ox) {
-    final inv = 1 / (dist * tanH);
-    double yAt(double wy) => (1 - (((wy - v.ty) * inv - shift) * .5 + .5)) * H;
-    final cx = W / 2 + ox, foot = yAt(0), tall = foot - yAt(1);
-    void spot(double y, double rx, double ry, List<Color> c) {
-      final r = Rect.fromCircle(center: Offset.zero, radius: rx);
-      canvas.save();
-      canvas.translate(cx, y);
-      canvas.scale(1, ry / rx);
-      canvas.drawCircle(Offset.zero, rx, Paint()..shader = RadialGradient(colors: c).createShader(r));
-      canvas.restore();
-    }
-
-    spot(yAt(.58), tall * .42, tall * .58, Pal.light ? [Color(0xCCFFFFFF), Color(0x00FFFFFF)] : [Color(0x528098B8), Color(0x008098B8)]);
-    spot(foot, tall * .27, tall * .034, [Colors.black.withValues(alpha: Pal.light ? .28 : .70), Colors.black.withValues(alpha: 0)]);
   }
 
   void _paintDots(Canvas canvas, Size size, double c, double s, double tanH, double dist, double shift, double aspect) {
@@ -552,6 +525,7 @@ class _BodyPainter extends CustomPainter {
       final dim2 = (v.sel != null && v.sel != d.key) ? .55 : 1.0;
       final col = _stColor(st.st);
       final isSel = v.sel == d.key;
+      if (!isSel) continue;
       canvas.drawCircle(Offset(px, py), isSel ? 11 : 8.5, Paint()..color = sceneBg.withValues(alpha: .7 * op * dim2));
       canvas.drawCircle(Offset(px, py), isSel ? 8 : 6, Paint()..color = col.withValues(alpha: op * dim2));
       canvas.drawCircle(Offset(px, py), isSel ? 8 : 6, Paint()..style = PaintingStyle.stroke..strokeWidth = 1.6..color = txt.withValues(alpha: op * dim2));
@@ -591,27 +565,27 @@ class _BodyPainter extends CustomPainter {
     final rr = RRect.fromRectAndRadius(Rect.fromLTWH(cx, cy, cw, ch), Radius.circular(12));
     canvas.drawRRect(rr, Paint()..color = panel.withValues(alpha: .95).withValues(alpha: .95 * a));
     canvas.drawRRect(rr, Paint()..style = PaintingStyle.stroke..strokeWidth = 1.2..color = col.withValues(alpha: .6 * a));
-    _text(canvas, st.key.toUpperCase(), TextStyle(fontFamily: 'Oswald', fontSize: 12, letterSpacing: 1.4, fontWeight: FontWeight.w600, color: txt.withValues(alpha: a)), Offset(cx + 11, cy + 8));
-    final big = TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w700, color: (st.sets > st.cap ? Color(0xFFFF6B66) : txt).withValues(alpha: a), height: 1);
+    _text(canvas, st.key, TextStyle(fontFamily: 'Figtree', fontSize: 13, fontWeight: FontWeight.w600, color: txt.withValues(alpha: a)), Offset(cx + 11, cy + 8));
+    final big = TextStyle(fontFamily: 'Figtree', fontSize: 24, fontWeight: FontWeight.w700, color: (st.sets > st.cap ? Color(0xFFFF6B66) : txt).withValues(alpha: a), height: 1);
     _text(canvas, '${st.sets}', big, Offset(cx + 11, cy + 26));
     final bw = _textW('${st.sets}', big);
-    _text(canvas, '/${st.cap}', TextStyle(fontSize: 12, color: dim.withValues(alpha: a)), Offset(cx + 12 + bw, cy + 38));
+    _text(canvas, '/${st.cap}', TextStyle(fontSize: 13, color: dim.withValues(alpha: a)), Offset(cx + 12 + bw, cy + 38));
     final bar = Rect.fromLTWH(cx + 11, cy + 57, cw - 22, 5);
     canvas.drawRRect(RRect.fromRectAndRadius(bar, Radius.circular(3)), Paint()..color = panel2.withValues(alpha: a));
     canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(bar.left, bar.top, bar.width * math.min(1.0, st.sets / st.cap), bar.height), Radius.circular(3)), Paint()..color = col.withValues(alpha: a));
-    _text(canvas, st.statusText, TextStyle(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: .8, color: col.withValues(alpha: a)), Offset(cx + 11, cy + 66));
+    _text(canvas, st.statusText, TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: col.withValues(alpha: a)), Offset(cx + 11, cy + 66));
   }
 
   void _paintZoom(Canvas canvas, Size size) {
     if (v.tzoom <= 1.02 && v.zoom <= 1.02) return;
     final x = size.width - 30, top = size.height * .38;
-    final zt = TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: v.tzoom >= 1.999 ? gold : dim);
+    final zt = TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: v.tzoom >= 1.999 ? gold : dim);
     _text(canvas, '${v.zoom.toStringAsFixed(1)}×', zt, Offset(x - 2, top));
     final trackTop = top + 16, trackH = 70.0;
     canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x + 8, trackTop, 4, trackH), Radius.circular(2)), Paint()..color = txt.withValues(alpha: .13));
     final fh = trackH * (.06 + (v.zoom - 1) * .94);
     canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x + 8, trackTop + trackH - fh, 4, fh), Radius.circular(2)), Paint()..color = gold);
-    _text(canvas, 'MAX 2×', TextStyle(fontSize: 8, color: faint), Offset(x - 4, trackTop + trackH + 4));
+    _text(canvas, 'Max 2×', TextStyle(fontSize: 12, color: faint), Offset(x - 4, trackTop + trackH + 4));
   }
 
   @override

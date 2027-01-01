@@ -24,7 +24,7 @@ Widget _chipSel(String t, bool on, VoidCallback f) => PressFx(child: GestureDete
       ),
     ));
 
-Widget _lbl(String t) => Padding(padding: EdgeInsets.only(top: 16, bottom: 8), child: Text(t, style: TextStyle(fontFamily: 'JBMono', fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1.3, color: faint)));
+Widget _lbl(String t) => Padding(padding: EdgeInsets.only(top: 16, bottom: 8), child: Text(t, style: TextStyle(fontFamily: 'Figtree', fontSize: 12, fontWeight: FontWeight.w700, color: faint)));
 
 Widget coachSay(String text) => Container(
       padding: EdgeInsets.all(14),
@@ -33,7 +33,7 @@ Widget coachSay(String text) => Container(
         Container(width: 30, height: 30, alignment: Alignment.center, decoration: BoxDecoration(shape: BoxShape.circle, color: gold), child: Text('✦', style: TextStyle(fontSize: 15, color: ink))),
         SizedBox(width: 12),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('COACH', style: TextStyle(fontFamily: 'JBMono', fontSize: 9.5, fontWeight: FontWeight.w700, letterSpacing: 1.4, color: gold)),
+          Text('Coach', style: TextStyle(fontFamily: 'Figtree', fontSize: 12, fontWeight: FontWeight.w700, color: goldTxt)),
           SizedBox(height: 3),
           Text(text, style: TextStyle(fontSize: 14.5, height: 1.4, color: txt)),
         ])),
@@ -93,10 +93,10 @@ class _CoachPlanState extends State<CoachPlanScreen> {
     final fullFocus = o.focus == 'general' || o.focus == 'endurance' || o.focus == 'calisthenics';
     return Scaffold(
       backgroundColor: bg,
-      appBar: AppBar(backgroundColor: bg, elevation: 0, leading: PressFx(child: IconButton(icon: Icon(Icons.close, color: txt), onPressed: () => Navigator.pop(context))), title: Text('Coach me', style: TextStyle(fontFamily: 'Oswald', fontWeight: FontWeight.w600, color: txt))),
+      appBar: AppBar(backgroundColor: bg, elevation: 0, leading: PressFx(child: IconButton(icon: Icon(Icons.close, color: txt), onPressed: () => Navigator.pop(context))), title: Text('Coach me', style: TextStyle(fontFamily: 'Figtree', fontWeight: FontWeight.w600, color: txt))),
       body: ListView(padding: EdgeInsets.fromLTRB(16, 0, 16, 120), children: [
         coachSay('Tell me how you feel and I build today’s workout from your own numbers.'),
-        _lbl('TRAINING FOR'),
+        _lbl('Training for'),
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final k in coachFocusMeta.keys) _chipSel('${coachFocusMeta[k]![2]} ${coachFocusMeta[k]![0]}', o.focus == k, () {
             o.focus = k;
@@ -104,7 +104,7 @@ class _CoachPlanState extends State<CoachPlanScreen> {
           })
         ]),
         if (!fullFocus) ...[
-          _lbl('DAY'),
+          _lbl('Day'),
           Wrap(spacing: 8, runSpacing: 8, children: [
             _chipSel('🧠 Coach decides', o.day == 'auto', () {
               o.day = 'auto';
@@ -117,7 +117,7 @@ class _CoachPlanState extends State<CoachPlanScreen> {
               }),
           ]),
         ],
-        _lbl('ENERGY'),
+        _lbl('Energy'),
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final e in const [['low', '🪫 Low'], ['normal', '🙂 Normal'], ['fired', '🔥 Fired up']])
             _chipSel(e[1], o.energy == e[0], () {
@@ -125,7 +125,7 @@ class _CoachPlanState extends State<CoachPlanScreen> {
               _re();
             }),
         ]),
-        _lbl('TIME'),
+        _lbl('Time'),
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final t in [30, 45, 60])
             _chipSel('$t min', o.time == t, () {
@@ -133,7 +133,7 @@ class _CoachPlanState extends State<CoachPlanScreen> {
               _re();
             }),
         ]),
-        _lbl('ANYTHING ACHING?'),
+        _lbl('Anything aching?'),
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final a in ['none', 'Shoulder', 'Knee', 'Back'])
             _chipSel(a == 'none' ? 'All good' : a, o.ache == a, () {
@@ -146,13 +146,13 @@ class _CoachPlanState extends State<CoachPlanScreen> {
           padding: EdgeInsets.all(16),
           decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(20), border: Border.all(color: gold.withOpacity(.4))),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(plan.title, style: TextStyle(fontFamily: 'Oswald', fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: .6, color: txt)),
+            Text(plan.title, style: TextStyle(fontFamily: 'Figtree', fontSize: 22, fontWeight: FontWeight.w700, color: txt)),
             SizedBox(height: 2),
-            Text('About ${plan.est} min · ${plan.items.length} moves · ${plan.totalSets} sets', style: TextStyle(fontFamily: 'JBMono', fontSize: 11.5, color: dim)),
+            Text('About ${plan.est} min · ${plan.items.length} moves · ${plan.totalSets} sets', style: TextStyle(fontFamily: 'Figtree', fontSize: 12.5, color: dim)),
             SizedBox(height: 10),
             Text(plan.hype, style: TextStyle(fontSize: 14, color: txt, height: 1.4)),
             for (final w in plan.why) Padding(padding: EdgeInsets.only(top: 6), child: Text('• $w', style: TextStyle(fontSize: 13, color: dim, height: 1.35))),
-            for (final w in plan.notes) Padding(padding: EdgeInsets.only(top: 6), child: Text('• $w', style: TextStyle(fontSize: 13, color: gold, height: 1.35))),
+            for (final w in plan.notes) Padding(padding: EdgeInsets.only(top: 6), child: Text('• $w', style: TextStyle(fontSize: 13, color: goldTxt, height: 1.35))),
             SizedBox(height: 12),
             for (int i = 0; i < plan.items.length; i++) _item(i),
             if (plan.items.isEmpty) Text('No exercises found for this setup. Try another day or focus.', style: TextStyle(color: dim)),
@@ -173,7 +173,7 @@ class _CoachPlanState extends State<CoachPlanScreen> {
               width: double.infinity,
               padding: EdgeInsets.symmetric(vertical: 16),
               decoration: BoxDecoration(color: busy || plan.items.isEmpty ? panel3 : gold, borderRadius: BorderRadius.circular(18)),
-              child: Text('START THIS PLAN', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Oswald', fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: 1.5, color: ink)),
+              child: Text('Start this plan', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Figtree', fontSize: 16, fontWeight: FontWeight.w700, color: ink)),
             ),
           )),
         ),
@@ -209,15 +209,15 @@ class _CoachPlanState extends State<CoachPlanScreen> {
       padding: EdgeInsets.fromLTRB(10, 10, 4, 10),
       decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(18)),
       child: Row(children: [
-        Container(width: 26, height: 26, alignment: Alignment.center, decoration: BoxDecoration(shape: BoxShape.circle, color: gold.withOpacity(.2)), child: Text('${i + 1}', style: TextStyle(fontFamily: 'JBMono', fontSize: 12, fontWeight: FontWeight.w700, color: gold))),
+        Container(width: 26, height: 26, alignment: Alignment.center, decoration: BoxDecoration(shape: BoxShape.circle, color: gold.withOpacity(.2)), child: Text('${i + 1}', style: TextStyle(fontFamily: 'Figtree', fontSize: 13, fontWeight: FontWeight.w700, color: goldTxt))),
         SizedBox(width: 10),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(it.name, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: txt)),
-            if (sub.isNotEmpty) Padding(padding: EdgeInsets.only(top: 2), child: Text(sub, style: TextStyle(fontSize: 12, color: dim))),
+            if (sub.isNotEmpty) Padding(padding: EdgeInsets.only(top: 2), child: Text(sub, style: TextStyle(fontSize: 13, color: dim))),
           ]),
         ),
-        Text('${it.sets} \u00d7 $reps${hold ? 's' : ''}', style: TextStyle(fontFamily: 'JBMono', fontSize: 13, fontWeight: FontWeight.w700, color: txt)),
+        Text('${it.sets} \u00d7 $reps${hold ? 's' : ''}', style: TextStyle(fontFamily: 'Figtree', fontSize: 13, fontWeight: FontWeight.w700, color: txt)),
         PressFx(child: IconButton(
           icon: Icon(Icons.more_horiz, color: dim, size: 22),
           onPressed: () => setState(() => coachSwap(widget.data, plan, i, o)),
@@ -469,7 +469,7 @@ class _CoachModeState extends State<CoachModeScreen> {
               margin: EdgeInsets.only(right: 6),
               alignment: Alignment.center,
               decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(12), border: Border.all(color: cur ? gold : (done ? ok : line), width: cur ? 2 : 1.2)),
-              child: done ? Icon(Icons.check, size: 18, color: ok) : Text('${i + 1}', style: TextStyle(fontFamily: 'JBMono', fontWeight: FontWeight.w700, color: cur ? gold : dim)),
+              child: done ? Icon(Icons.check, size: 18, color: okTxt) : Text('${i + 1}', style: TextStyle(fontFamily: 'Figtree', fontWeight: FontWeight.w700, color: cur ? gold : dim)),
             );
           }),
       ]),
@@ -483,7 +483,7 @@ class _CoachModeState extends State<CoachModeScreen> {
           padding: EdgeInsets.symmetric(vertical: 17),
           alignment: Alignment.center,
           decoration: BoxDecoration(color: busy || f == null ? panel3 : gold, borderRadius: BorderRadius.circular(18)),
-          child: Text(t, style: TextStyle(fontFamily: 'Oswald', fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: 2, color: ink)),
+          child: Text(t, style: TextStyle(fontFamily: 'Figtree', fontSize: 16, fontWeight: FontWeight.w700, color: ink)),
         ),
       ));
 
@@ -497,11 +497,11 @@ class _CoachModeState extends State<CoachModeScreen> {
           padding: EdgeInsets.fromLTRB(14, 8, 14, 6),
           decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(20)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(label.toUpperCase(), style: TextStyle(fontFamily: 'JBMono', fontSize: 10, color: faint, letterSpacing: 1)),
+            Text(label, style: TextStyle(fontFamily: 'Figtree', fontSize: 12, color: faint)),
             TextField(
               controller: c,
               keyboardType: TextInputType.numberWithOptions(decimal: decimal),
-              style: TextStyle(fontFamily: 'Oswald', fontSize: 30, fontWeight: FontWeight.w700, color: txt),
+              style: TextStyle(fontFamily: 'Figtree', fontSize: 30, fontWeight: FontWeight.w700, color: txt),
               decoration: InputDecoration(border: InputBorder.none, isDense: true, contentPadding: EdgeInsets.symmetric(vertical: 4)),
             ),
           ]),
@@ -554,12 +554,12 @@ class _CoachModeState extends State<CoachModeScreen> {
         return _scroll([
           coachSay('${meta['hype'] ?? 'Let’s work.'}'),
           SizedBox(height: 18),
-          Text('${meta['title'] ?? ss.title}'.toUpperCase(), style: TextStyle(fontFamily: 'Oswald', fontSize: 28, fontWeight: FontWeight.w700, color: txt)),
+          Text(calm('${meta['title'] ?? ss.title}'), style: TextStyle(fontFamily: 'Figtree', fontSize: 28, fontWeight: FontWeight.w700, color: txt)),
           SizedBox(height: 4),
-          Text('About ${meta['est'] ?? 30} min · ${meta['plannedEx'] ?? coachExercises(ss).length} moves · ${meta['plannedSets'] ?? ''} sets', style: TextStyle(fontFamily: 'JBMono', fontSize: 12, color: dim)),
+          Text('About ${meta['est'] ?? 30} min · ${meta['plannedEx'] ?? coachExercises(ss).length} moves · ${meta['plannedSets'] ?? ''} sets', style: TextStyle(fontFamily: 'Figtree', fontSize: 13, color: dim)),
           SizedBox(height: 14),
           for (final w in why) Padding(padding: EdgeInsets.only(bottom: 6), child: Text('• $w', style: TextStyle(fontSize: 14, color: dim, height: 1.4))),
-        ], _primary('LET’S GO', () => _go(ex == null ? 'finale' : (ex.sets.isNotEmpty ? 'set' : 'move'))));
+        ], _primary('Let’s go', () => _go(ex == null ? 'finale' : (ex.sets.isNotEmpty ? 'set' : 'move'))));
       case 'move':
         if (ex == null) return SizedBox.shrink();
         final n = (c!['sets'] as num?)?.toInt() ?? 3;
@@ -567,9 +567,9 @@ class _CoachModeState extends State<CoachModeScreen> {
           Row(children: [
             if (ExPic.has(ex.name)) ...[ExPic(name: ex.name, size: 84), SizedBox(width: 14)],
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(ex.name.toUpperCase(), style: TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w700, color: txt)),
+              Text(calm(ex.name), style: TextStyle(fontFamily: 'Figtree', fontSize: 24, fontWeight: FontWeight.w700, color: txt)),
               SizedBox(height: 4),
-              Text('${ex.muscle.toUpperCase()} · $n SETS', style: TextStyle(fontFamily: 'JBMono', fontSize: 11, color: dim)),
+              Text('${ex.muscle} , $n sets', style: TextStyle(fontFamily: 'Figtree', fontSize: 12.5, color: dim)),
             ])),
           ]),
           SizedBox(height: 16),
@@ -579,13 +579,13 @@ class _CoachModeState extends State<CoachModeScreen> {
             Padding(
               padding: EdgeInsets.only(bottom: 10),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Container(width: 24, height: 24, alignment: Alignment.center, decoration: BoxDecoration(shape: BoxShape.circle, color: panel3), child: Text('${e.key + 1}', style: TextStyle(fontFamily: 'JBMono', fontSize: 11, fontWeight: FontWeight.w700, color: gold))),
+                Container(width: 24, height: 24, alignment: Alignment.center, decoration: BoxDecoration(shape: BoxShape.circle, color: panel3), child: Text('${e.key + 1}', style: TextStyle(fontFamily: 'Figtree', fontSize: 12.5, fontWeight: FontWeight.w700, color: goldTxt))),
                 SizedBox(width: 12),
                 Expanded(child: Text(e.value, style: TextStyle(fontSize: 14.5, height: 1.4, color: txt))),
               ]),
             ),
         ], Column(children: [
-          _primary('START', () {
+          _primary('Start', () {
             final needsWeight = c['kg'] == null;
             if (needsWeight && _bwLike(ex.name)) {
               _run(() => repo.coachPatch(ss.id, ex.id, {'kg': 0.0})).then((_) => _go('set'));
@@ -625,7 +625,7 @@ class _CoachModeState extends State<CoachModeScreen> {
           ],
         ], manual
             ? Column(children: [
-                _primary('SAVE', () async {
+                _primary('Save', () async {
                   final v = double.tryParse(manualCtl.text.trim().replaceAll(',', '.'));
                   final kg = (v != null && v > 0 && v < 2000) ? _toKg(v) : st.$1;
                   await _run(() => repo.coachPatch(ss.id, ex.id, {'kg': roundNice(kg)}));
@@ -641,9 +641,9 @@ class _CoachModeState extends State<CoachModeScreen> {
         final bw = (c['kg'] as num?)?.toDouble() == 0 && c['bw'] == true;
         final running = hold && HoldStore.exId == ex.id;
         return _scroll([
-          Text('SET ${ex.sets.length + 1} OF $n', style: TextStyle(fontFamily: 'JBMono', fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.5, color: gold)),
+          Text('SET ${ex.sets.length + 1} OF $n', style: TextStyle(fontFamily: 'Figtree', fontSize: 13, fontWeight: FontWeight.w700, color: goldTxt)),
           SizedBox(height: 6),
-          Text(ex.name.toUpperCase(), style: TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w700, color: txt)),
+          Text(calm(ex.name), style: TextStyle(fontFamily: 'Figtree', fontSize: 24, fontWeight: FontWeight.w700, color: txt)),
           SizedBox(height: 14),
           coachSay(_hint(ex)),
           SizedBox(height: 16),
@@ -664,13 +664,13 @@ class _CoachModeState extends State<CoachModeScreen> {
               _field(rCtl, hold ? 'seconds' : 'reps'),
               if (hold) ...[SizedBox(width: 10), HoldStep(ctl: rCtl, by: 1, onChanged: () => setState(() {}))],
             ]),
-          if (pr) Padding(padding: EdgeInsets.only(top: 12), child: Text('🏆 New personal best!', style: TextStyle(color: gold, fontWeight: FontWeight.w700))),
+          if (pr) Padding(padding: EdgeInsets.only(top: 12), child: Text('🏆 New personal best!', style: TextStyle(color: goldTxt, fontWeight: FontWeight.w700))),
         ], Column(children: [
           if (hold && !_typeHold && !running) ...[
-            _primary('START HOLD', () => HoldStore.start(ex.id)),
+            _primary('Start hold', () => HoldStore.start(ex.id)),
             _ghost('Type the time instead', () => setState(() => _typeHold = true)),
           ] else if (!running)
-            _primary('DONE SET', () => _logSet(ex)),
+            _primary('Done set', () => _logSet(ex)),
           if (!running) Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             PressFx(child: TextButton(onPressed: busy ? null : () => _go('move'), child: Text('How to', style: TextStyle(color: dim)))),
             if (ex.sets.isNotEmpty) PressFx(child: TextButton(onPressed: busy ? null : () => _fix(ex), child: Text('Undo last set', style: TextStyle(color: dim)))),
@@ -684,25 +684,25 @@ class _CoachModeState extends State<CoachModeScreen> {
       case 'feel':
         final fx = lastExId == null ? ex : ss.exercises.firstWhere((e) => e.id == lastExId, orElse: () => ex!);
         return _scroll([
-          Text('How did that feel?', style: TextStyle(fontFamily: 'Oswald', fontSize: 26, fontWeight: FontWeight.w700, color: txt)),
+          Text('How did that feel?', style: TextStyle(fontFamily: 'Figtree', fontSize: 26, fontWeight: FontWeight.w700, color: txt)),
           SizedBox(height: 14),
           for (final f in const [['easy', '😌 Easy', 'I could do more'], ['ok', '👌 Just right', 'Hard but clean'], ['hard', '😤 Hard', 'Close to my limit']])
             Padding(padding: EdgeInsets.only(bottom: 10), child: _bigChoice(f[1], f[2], () => setState(() => feel = f[0]), selected: feel == f[0])),
-        ], _primary('NEXT', feel == null || fx == null ? null : () => _feelNext(fx)));
+        ], _primary('Next', feel == null || fx == null ? null : () => _feelNext(fx)));
       case 'rest':
         return _rest(ss, ex);
       case 'moveDone':
         final dx = ss.exercises.firstWhere((e) => e.id == doneExId, orElse: () => ss.exercises.last);
         return _scroll([
-          Center(child: Icon(Icons.check_circle, size: 64, color: ok)),
+          Center(child: Icon(Icons.check_circle, size: 64, color: okTxt)),
           SizedBox(height: 12),
-          Center(child: Text('${dx.name} done', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Oswald', fontSize: 26, fontWeight: FontWeight.w700, color: txt))),
+          Center(child: Text('${dx.name} done', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Figtree', fontSize: 26, fontWeight: FontWeight.w700, color: txt))),
           SizedBox(height: 6),
-          Center(child: Text(Eff.isHold(dx.name) && dx.sets.isNotEmpty ? '${dx.sets.length} sets · longest ${holdTxt(dx.sets.map((x) => x.reps).reduce(math.max))}' : '${dx.sets.length} sets · ${data.vol(dx.sets.fold(0.0, (a, x) => a + x.kg * x.reps))} ${data.unit} volume', style: TextStyle(fontFamily: 'JBMono', fontSize: 12, color: dim))),
+          Center(child: Text(Eff.isHold(dx.name) && dx.sets.isNotEmpty ? '${dx.sets.length} sets · longest ${holdTxt(dx.sets.map((x) => x.reps).reduce(math.max))}' : '${dx.sets.length} sets · ${data.vol(dx.sets.fold(0.0, (a, x) => a + x.kg * x.reps))} ${data.unit} volume', style: TextStyle(fontFamily: 'Figtree', fontSize: 13, color: dim))),
           if (widget.timer.running) Padding(padding: EdgeInsets.only(top: 14), child: Center(child: Text('Rest ${fmtMMSS(widget.timer.remaining)} while you set up', style: TextStyle(color: dim)))),
           if (ex != null) Padding(padding: EdgeInsets.only(top: 18), child: coachSay('Next up: ${ex.name}.')),
         ], Column(children: [
-          _primary('NEXT EXERCISE', () {
+          _primary('Next exercise', () {
             widget.timer.stop();
             _go('move');
           }),
@@ -713,18 +713,18 @@ class _CoachModeState extends State<CoachModeScreen> {
         final prs = ss.exercises.fold<int>(0, (a, e) => a + e.sets.where((x) => x.isPR).length);
         return _scroll([
           Center(child: Text('🏁', style: TextStyle(fontSize: 54))),
-          Center(child: Text('Plan complete', style: TextStyle(fontFamily: 'Oswald', fontSize: 28, fontWeight: FontWeight.w700, color: txt))),
+          Center(child: Text('Plan complete', style: TextStyle(fontFamily: 'Figtree', fontSize: 28, fontWeight: FontWeight.w700, color: txt))),
           SizedBox(height: 16),
           Row(children: [
             _stat('${ss.setCount}', 'SETS'),
             _stat('${ss.exerciseCount}', 'EXERCISES'),
-            _stat(data.vol(vol), '${data.unit.toUpperCase()} VOL'),
+            _stat(data.vol(vol), '${data.unit} VOL'),
             if (prs > 0) _stat('$prs', 'PRs'),
           ]),
           SizedBox(height: 16),
           coachSay('Nice work. Finish to save it to your History, or add one more move if you still have energy.'),
         ], Column(children: [
-          _primary('FINISH WORKOUT', _finish),
+          _primary('Finish workout', _finish),
           _ghost('Add another exercise', () async {
             final pick = await pickExercise(context);
             if (pick == null) return;
@@ -804,9 +804,9 @@ class _CoachModeState extends State<CoachModeScreen> {
           padding: EdgeInsets.symmetric(vertical: 14),
           decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(14)),
           child: Column(children: [
-            Text(v, style: TextStyle(fontFamily: 'Oswald', fontSize: 22, fontWeight: FontWeight.w700, color: gold)),
+            Text(v, style: TextStyle(fontFamily: 'Figtree', fontSize: 22, fontWeight: FontWeight.w700, color: goldTxt)),
             SizedBox(height: 2),
-            Text(l, style: TextStyle(fontFamily: 'JBMono', fontSize: 9, color: dim, letterSpacing: .8)),
+            Text(l, style: TextStyle(fontFamily: 'Figtree', fontSize: 12, color: dim)),
           ]),
         ),
       );
@@ -819,7 +819,7 @@ class _CoachModeState extends State<CoachModeScreen> {
           decoration: BoxDecoration(color: selected ? gold.withOpacity(.16) : panel2, borderRadius: BorderRadius.circular(16), border: Border.all(color: selected ? gold : line, width: selected ? 2 : 1)),
           child: Row(children: [
             Expanded(child: Text(t, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: txt))),
-            if (sub.isNotEmpty) Text(sub, style: TextStyle(fontFamily: 'JBMono', fontSize: 12, color: dim)),
+            if (sub.isNotEmpty) Text(sub, style: TextStyle(fontFamily: 'Figtree', fontSize: 13, color: dim)),
           ]),
         ),
       ));
@@ -837,7 +837,7 @@ class _CoachModeState extends State<CoachModeScreen> {
     final nSets = (lx.coach?['sets'] as num?)?.toInt() ?? 3;
     return _scroll([
       SizedBox(height: 10),
-      Center(child: Text('REST', style: TextStyle(fontFamily: 'JBMono', fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 2, color: gold))),
+      Center(child: Text('Rest', style: TextStyle(fontFamily: 'Figtree', fontSize: 13, fontWeight: FontWeight.w700, color: goldTxt))),
       SizedBox(height: 14),
       Center(
         child: SizedBox(
@@ -845,13 +845,13 @@ class _CoachModeState extends State<CoachModeScreen> {
           height: 210,
           child: CustomPaint(
             painter: _RestRing((rem / total).clamp(0, 1).toDouble()),
-            child: Center(child: Text(fmtMMSS(rem), style: TextStyle(fontFamily: 'JBMono', fontSize: 46, fontWeight: FontWeight.w700, color: txt))),
+            child: Center(child: Text(fmtMMSS(rem), style: TextStyle(fontFamily: 'Figtree', fontSize: 46, fontWeight: FontWeight.w700, color: txt))),
           ),
         ),
       ),
       SizedBox(height: 18),
       Center(child: Text('Next: set ${lx.sets.length + 1} of $nSets · ${lx.name}', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: dim))),
-      if (note != null) Padding(padding: EdgeInsets.only(top: 10), child: Center(child: Text(note!, style: TextStyle(fontSize: 14, color: gold, fontWeight: FontWeight.w600)))),
+      if (note != null) Padding(padding: EdgeInsets.only(top: 10), child: Center(child: Text(note!, style: TextStyle(fontSize: 14, color: goldTxt, fontWeight: FontWeight.w600)))),
       SizedBox(height: 14),
       coachSay(['Sip some water and shake out your arms.', 'Breathe slowly, in through your nose and out through your mouth.', 'Walk around a little to stay loose.'][lx.sets.length % 3]),
     ], Column(children: [
@@ -861,7 +861,7 @@ class _CoachModeState extends State<CoachModeScreen> {
         Expanded(child: PressFx(child: OutlinedButton(onPressed: () => t.add(15), style: OutlinedButton.styleFrom(minimumSize: Size.fromHeight(48), side: BorderSide(color: line), foregroundColor: txt), child: Text('+ 15s')))),
       ]),
       SizedBox(height: 10),
-      _primary(confirmRest ? 'SKIP THE REST' : 'READY', () {
+      _primary(confirmRest ? 'Skip the rest' : 'Ready', () {
         if (rem > 5 && !confirmRest) {
           setState(() => confirmRest = true);
           return;

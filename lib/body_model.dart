@@ -41,6 +41,10 @@ class BodyMesh {
     final faces = Uint16List.view(buf.buffer, fOff, nF * 3);
     final zOff = al(fOff + nF * 6);
     final zone = Uint8List.view(buf.buffer, zOff, nV);
+    // the file marks a patch on the inside of one foot as hamstring; that is not a muscle
+    for (int i = 0; i < nV; i++) {
+      if (zone[i] == 9 && pos[i * 3 + 1] < .1) zone[i] = 11;
+    }
     final tzone = Uint8List(nF);
     final tmix = Uint8List(nF);
     for (int t = 0; t < nF; t++) {

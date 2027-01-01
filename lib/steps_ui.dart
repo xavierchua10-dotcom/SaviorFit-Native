@@ -7,7 +7,7 @@ import 'steps.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-const _stepCol = Color(0xFF5FD0A3);
+const _stepCol = blue;
 
 String fmtSteps(int n) {
   final s = n.toString();
@@ -70,7 +70,7 @@ class StepsChip extends StatelessWidget {
                 )
               else
                 Padding(padding: EdgeInsets.only(right: 6), child: Icon(Icons.directions_walk_rounded, size: 15, color: _stepCol)),
-              Text(on ? (short ? fmtSteps(c.today) : '${fmtSteps(c.today)} steps') : 'Count steps', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: txt)),
+              Text(on ? (short ? fmtSteps(c.today) : '${fmtSteps(c.today)} steps') : 'Count steps', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: txt)),
             ]),
           ),
         ));
@@ -83,24 +83,14 @@ Future<void> _goalSheet(BuildContext context) async {
   final v = await showModalBottomSheet<int>(
     context: context,
     backgroundColor: panel,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
     builder: (ctx) => SafeArea(
       child: Padding(
         padding: EdgeInsets.all(20),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('DAILY STEP GOAL', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600, color: txt)),
+          Text('Daily step goal', style: disp(25)),
           SizedBox(height: 14),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final g in [4000, 6000, 8000, 10000, 12000, 15000])
-              ChoiceChip(
-                label: Text(fmtSteps(g)),
-                selected: g == StepsCtl.I.goal,
-                selectedColor: _stepCol,
-                backgroundColor: panel2,
-                labelStyle: TextStyle(color: g == StepsCtl.I.goal ? ink : txt, fontWeight: FontWeight.w700),
-                onSelected: (_) => Navigator.pop(ctx, g),
-              ),
-          ]),
+          PickGrid(items: [4000, 6000, 8000, 10000, 12000, 15000], selected: StepsCtl.I.goal, label: fmtSteps, columns: 3, onPick: (g) => Navigator.pop(ctx, g)),
         ]),
       ),
     ),
@@ -151,33 +141,15 @@ class _StepsViewState extends State<StepsView> {
         final left = c.goal - c.today;
         const wd = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            SizedBox(
-              width: 128,
-              height: 128,
-              child: Stack(alignment: Alignment.center, children: [
-                CustomPaint(size: Size(128, 128), painter: _RingPainter(c.today / c.goal, 13, panel3)),
-                Column(mainAxisSize: MainAxisSize.min, children: [
-                  Text(fmtSteps(c.today), style: TextStyle(fontFamily: 'Oswald', fontSize: 26, fontWeight: FontWeight.w600, color: txt)),
-                  Text('steps today', style: TextStyle(fontSize: 11.5, color: dim)),
-                ]),
-              ]),
-            ),
-            SizedBox(width: 22),
-            Expanded(
-              child: PressFx(child: GestureDetector(
-                onTap: () => _goalSheet(context),
-                behavior: HitTestBehavior.opaque,
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Goal', style: TextStyle(fontSize: 12, color: dim)),
-                  SizedBox(height: 2),
-                  Text(fmtSteps(c.goal), style: TextStyle(fontFamily: 'Oswald', fontSize: 22, fontWeight: FontWeight.w600, color: txt)),
-                  SizedBox(height: 6),
-                  Text(left > 0 ? '${fmtSteps(left)} to go · tap to change' : 'Goal reached · tap to change', style: TextStyle(fontSize: 12, color: _stepCol, fontWeight: FontWeight.w600)),
-                ]),
-              )),
-            ),
-          ]),
+          Center(
+            child: Column(children: [
+              SizedBox(height: 10),
+              Text(fmtSteps(c.today), style: disp(70, h: 1.15)),
+              Text(left > 0 ? 'steps today, goal ${fmtSteps(c.goal)}' : 'steps today, goal reached', style: TextStyle(fontSize: 17, color: dim)),
+            ]),
+          ),
+          SizedBox(height: 18),
+          ClipRRect(borderRadius: BorderRadius.circular(7), child: LinearProgressIndicator(value: (c.today / c.goal).clamp(0.0, 1.0), minHeight: 14, color: _stepCol, backgroundColor: panel2)),
           SizedBox(height: 20),
           SizedBox(
             width: 200,
@@ -212,12 +184,12 @@ class _StepsViewState extends State<StepsView> {
                 SizedBox(height: 8),
                 if (n == 7)
                   Row(children: [
-                    for (final d in days) Expanded(child: Center(child: Text(wd[d.day.weekday - 1], style: TextStyle(fontSize: 11, color: dim, fontWeight: FontWeight.w600)))),
+                    for (final d in days) Expanded(child: Center(child: Text(wd[d.day.weekday - 1], style: TextStyle(fontSize: 12.5, color: dim, fontWeight: FontWeight.w600)))),
                   ])
                 else
                   Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                    Text('${days.first.day.day}/${days.first.day.month}', style: TextStyle(fontSize: 11, color: dim)),
-                    Text('Today', style: TextStyle(fontSize: 11, color: dim)),
+                    Text('${days.first.day.day}/${days.first.day.month}', style: TextStyle(fontSize: 12.5, color: dim)),
+                    Text('Today', style: TextStyle(fontSize: 12.5, color: dim)),
                   ]),
               ]);
             }),
@@ -229,10 +201,12 @@ class _StepsViewState extends State<StepsView> {
             Expanded(child: _stat(fmtSteps(best), 'Best day')),
           ]),
           SizedBox(height: 14),
+          SizedBox(width: double.infinity, child: TileBtn('Change step goal', card: true, onTap: () => _goalSheet(context))),
+          SizedBox(height: 4),
           Center(
             child: PressFx(child: TextButton(
               onPressed: () => StepsCtl.I.turnOff(),
-              child: Text('Turn off step counting', style: TextStyle(color: dim, fontSize: 12.5)),
+              child: Text('Turn off step counting', style: TextStyle(color: dim, fontSize: 13)),
             )),
           ),
         ]);
@@ -244,39 +218,26 @@ class _StepsViewState extends State<StepsView> {
         padding: EdgeInsets.all(16),
         decoration: cardDeco(20),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(v, style: TextStyle(fontFamily: 'Oswald', fontSize: 22, fontWeight: FontWeight.w600, color: txt)),
+          Text(v, style: TextStyle(fontFamily: 'Figtree', fontSize: 22, fontWeight: FontWeight.w600, color: txt)),
           SizedBox(height: 2),
-          Text(l, style: TextStyle(fontSize: 12, color: dim)),
+          Text(l, style: TextStyle(fontSize: 13, color: dim)),
         ]),
       );
 
   Widget _msg(String t) => Padding(padding: EdgeInsets.symmetric(vertical: 40), child: Center(child: Text(t, style: TextStyle(color: dim))));
 
-  Widget _intro(StepsCtl c) => Container(
-        padding: EdgeInsets.all(22),
-        decoration: cardDeco(24),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Container(width: 52, height: 52, decoration: BoxDecoration(shape: BoxShape.circle, color: _stepCol.withOpacity(.16)), child: Icon(Icons.directions_walk_rounded, color: _stepCol, size: 28)),
-          SizedBox(height: 14),
-          Text('Count your steps', style: TextStyle(fontFamily: 'Oswald', fontSize: 22, fontWeight: FontWeight.w600, color: txt)),
-          SizedBox(height: 6),
-          Text('Uses your phone’s step sensor, so it counts with the app closed. Needs the Physical activity permission.', style: TextStyle(fontSize: 13.5, height: 1.45, color: dim)),
-          SizedBox(height: 18),
-          PressFx(child: GestureDetector(
-            onTap: () async {
-              final ok = await c.turnOn();
-              if (!ok && context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Allow Physical activity for SaviorFit in your phone settings to count steps.')));
-              }
-            },
-            child: Container(
-              width: double.infinity,
-              padding: EdgeInsets.symmetric(vertical: 14),
-              decoration: BoxDecoration(color: _stepCol, borderRadius: BorderRadius.circular(16)),
-              child: Text('Turn on', textAlign: TextAlign.center, style: TextStyle(color: ink, fontWeight: FontWeight.w800, fontSize: 15)),
-            ),
-          )),
-        ]),
+  Widget _intro(StepsCtl c) => EmptyPage(
+        icon: Icons.directions_walk_rounded,
+        title: 'Count your steps',
+        text: 'Uses your phone\u2019s step sensor. It counts even when the app is closed.',
+        button: 'Turn on',
+        top: 40,
+        onTap: () async {
+          final ok = await c.turnOn();
+          if (!ok && context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Allow Physical activity for SaviorFit in your phone settings to count steps.')));
+          }
+        },
       );
 }
 
@@ -290,7 +251,7 @@ class StepsScreen extends StatelessWidget {
         backgroundColor: bg,
         elevation: 0,
         iconTheme: IconThemeData(color: txt),
-        title: Text('Steps', style: TextStyle(fontFamily: 'Oswald', fontSize: 24, fontWeight: FontWeight.w600, color: txt)),
+        title: Text('Steps'),
       ),
       body: ListView(padding: EdgeInsets.fromLTRB(16, 8, 16, 40), children: [StepsView()]),
     );

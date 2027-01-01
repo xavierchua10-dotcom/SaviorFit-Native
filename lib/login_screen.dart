@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'widgets.dart';
+import 'body_stage.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import 'guest_carry.dart';
@@ -104,12 +105,15 @@ class _LoginScreenState extends State<LoginScreen> {
   final pass = TextEditingController();
   final pass2 = TextEditingController();
   bool busy = false, signup = false, forgot = false;
+  bool form = false; // false = the first page with the 3D body
+  int day = 0;
   String? error, info;
 
   @override
   void initState() {
     super.initState();
     signup = widget.linking;
+    form = widget.linking;
   }
 
   Future<void> _run(Future<void> Function() f) async {
@@ -193,79 +197,185 @@ class _LoginScreenState extends State<LoginScreen> {
         if (cred.user != null) await ensureUserDoc(cred.user!);
       });
 
-  InputDecoration _dec(String hint) => InputDecoration(
-        hintText: hint,
-        filled: true,
-        fillColor: panel2,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+  void _open(bool up) => setState(() {
+        form = true;
+        signup = up;
+        forgot = false;
+        error = null;
+        info = null;
+      });
+
+  void _back() => setState(() {
+        error = null;
+        info = null;
+        if (forgot) {
+          forgot = false;
+        } else {
+          FocusManager.instance.primaryFocus?.unfocus();
+          form = false;
+        }
+      });
+
+  Widget _box(TextEditingController c, String hint, {bool hide = false, TextInputType? keys, Iterable<String>? fill}) => Padding(
+        padding: EdgeInsets.only(bottom: 10),
+        child: TextField(
+          controller: c,
+          obscureText: hide,
+          keyboardType: keys,
+          autocorrect: false,
+          enableSuggestions: !hide,
+          autofillHints: fill,
+          style: TextStyle(fontSize: 16, color: txt),
+          decoration: InputDecoration(
+            hintText: hint,
+            hintStyle: TextStyle(color: dim),
+            filled: true,
+            fillColor: panel,
+            contentPadding: EdgeInsets.symmetric(horizontal: 18, vertical: 18),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
+            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide(color: gold, width: 1.6)),
+          ),
+        ),
+      );
+
+  static const _days = [('Push day', 'Chest, shoulders, triceps'), ('Pull day', 'Back and biceps'), ('Leg day', 'Quads, hamstrings, glutes, calves')];
+  static const _reel = [
+    BodyLook({'Chest', 'Shoulders', 'Triceps'}, z: 1.62, f: .72, yaw: -.3),
+    BodyLook({'Back', 'Biceps'}, z: 1.62, f: .71, yaw: 3.35),
+    BodyLook({'Quads', 'Hamstrings', 'Glutes', 'Calves'}, z: 1.48, f: .29, yaw: .45),
+  ];
+
+  Widget _msgs() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (error != null) Padding(padding: EdgeInsets.fromLTRB(4, 4, 4, 10), child: Text(error!, style: TextStyle(fontSize: 15, color: Pal.light ? Color(0xFFB93A30) : Color(0xFFF0776E)))),
+        if (info != null) Padding(padding: EdgeInsets.fromLTRB(4, 4, 4, 10), child: Text(info!, style: TextStyle(fontSize: 15, color: okTxt))),
+      ]);
+
+  /// The first page: the body shows a push day, a pull day and a leg day, one after the other.
+  Widget _welcome(BuildContext context) => SafeArea(
+        child: Column(children: [
+          Expanded(
+            child: LayoutBuilder(builder: (context, box) {
+              final h = box.maxHeight;
+              return Stack(children: [
+                Positioned(left: 0, right: 0, top: 0, bottom: 96, child: BodyStage(id: 'login', reel: _reel, fill: .9, onStep: (i) => WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (mounted && day != i) setState(() => day = i);
+                    }))),
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.bottomCenter,
+                          end: Alignment.topCenter,
+                          colors: [bg, bg.withValues(alpha: 0), bg.withValues(alpha: 0), bg],
+                          stops: [(128 / h).clamp(0.0, .5), (230 / h).clamp(0.1, .8), (1 - 96 / h).clamp(.5, .98), 1],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(left: 16, top: 14, child: Image.asset(Pal.light ? 'assets/logo-mark-light.png' : 'assets/logo-mark.png', width: 64, errorBuilder: (_, __, ___) => SizedBox.shrink())),
+                Positioned(
+                  left: 20,
+                  right: 20,
+                  bottom: 6,
+                  child: IgnorePointer(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      AnimatedSwitcher(
+                        duration: Duration(milliseconds: 220),
+                        layoutBuilder: (c, p) => Stack(alignment: Alignment.centerLeft, children: [...p, if (c != null) c]),
+                        child: FittedBox(
+                          key: ValueKey(day),
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text.rich(
+                            TextSpan(children: [TextSpan(text: _days[day].$1, style: TextStyle(fontWeight: FontWeight.w700, color: goldTxt)), TextSpan(text: '   ${_days[day].$2}', style: TextStyle(fontSize: 15, color: dim))]),
+                            maxLines: 1,
+                            style: TextStyle(fontSize: 17),
+                          ),
+                        ),
+                      ),
+                      SizedBox(height: 8),
+                      FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text('Log your lifts.\nSee your progress.', style: TextStyle(fontSize: 36, height: 1.1, letterSpacing: -.3, fontWeight: FontWeight.w700, color: txt))),
+                    ]),
+                  ),
+                ),
+              ]);
+            }),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(16, 12, 16, 12),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              _msgs(),
+              TileBtn('Create account', onTap: busy ? null : () => _open(true)),
+              SizedBox(height: 10),
+              TileBtn('Continue with Google', card: true, onTap: busy ? null : _google),
+              SizedBox(height: 4),
+              Row(children: [
+                Expanded(child: TextButton(onPressed: busy ? null : () => _open(false), child: Padding(padding: EdgeInsets.symmetric(vertical: 6), child: Text('Log in', style: TextStyle(color: txt))))),
+                Expanded(child: TextButton(onPressed: busy ? null : _guest, child: Padding(padding: EdgeInsets.symmetric(vertical: 6), child: Text('Continue as guest', style: TextStyle(color: txt))))),
+              ]),
+            ]),
+          ),
+        ]),
       );
 
   @override
   Widget build(BuildContext context) {
+    if (!form) return Scaffold(body: Stack(children: [Positioned.fill(child: _welcome(context)), if (busy) Positioned(top: MediaQuery.of(context).padding.top, left: 0, right: 0, child: LinearProgressIndicator(minHeight: 3, color: gold, backgroundColor: Colors.transparent))]));
     final title = forgot ? 'Reset password' : (signup ? 'Create account' : 'Log in');
-    return Scaffold(
-      backgroundColor: bg,
-      appBar: widget.linking ? AppBar(backgroundColor: bg, elevation: 0, leading: PressFx(child: IconButton(icon: Icon(Icons.close, color: txt), onPressed: () => Navigator.pop(context)))) : null,
-      body: Container(
-        decoration: BoxDecoration(gradient: RadialGradient(center: Alignment(0, -0.6), radius: 1.1, colors: [Color(0x40F2B134), Color(0x00F2B134)])),
-        child: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: EdgeInsets.all(24),
-              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Image.asset('assets/logo-mark.png', height: 84, errorBuilder: (_, __, ___) => SizedBox.shrink()),
-                SizedBox(height: 12),
-                Text('SAVIORFIT', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Oswald', fontSize: 32, fontWeight: FontWeight.w700, letterSpacing: 3, color: gold)),
-                SizedBox(height: 4),
-                Text(widget.linking ? (signup ? 'Keep your guest workouts. Make it a real account.' : 'Log in and bring your guest workouts with you.') : 'Log your lifts. See your progress.', textAlign: TextAlign.center, style: TextStyle(color: dim)),
-                SizedBox(height: 26),
-                Text(title, style: TextStyle(fontFamily: 'Oswald', fontSize: 20, fontWeight: FontWeight.w600, color: txt)),
-                SizedBox(height: 12),
-                TextField(controller: email, keyboardType: TextInputType.emailAddress, autocorrect: false, decoration: _dec('Email')),
-                if (!forgot) ...[
-                  SizedBox(height: 10),
-                  TextField(controller: pass, obscureText: true, decoration: _dec('Password')),
-                ],
-                if (signup && !forgot) ...[
-                  SizedBox(height: 10),
-                  TextField(controller: pass2, obscureText: true, decoration: _dec('Repeat password')),
-                ],
-                if (error != null) Padding(padding: EdgeInsets.only(top: 10), child: Text(error!, style: TextStyle(color: Color(0xFFE5686B)))),
-                if (info != null) Padding(padding: EdgeInsets.only(top: 10), child: Text(info!, style: TextStyle(color: ok))),
-                SizedBox(height: 16),
-                SizedBox(
-                  height: 48,
-                  child: PressFx(child: FilledButton(
-                    onPressed: busy ? null : _submit,
-                    style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Colors.black, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-                    child: busy ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black)) : Text(forgot ? 'Send reset email' : (signup ? 'Sign up' : 'Log in'), style: TextStyle(fontWeight: FontWeight.w700)),
-                  )),
+    final line = forgot
+        ? 'We email you a link to pick a new one.'
+        : widget.linking
+            ? (signup ? 'Your guest workouts come with you.' : 'Log in and bring your guest workouts with you.')
+            : (signup ? 'Your workouts are saved and come back on any phone.' : 'Welcome back.');
+    return PopScope(
+      canPop: widget.linking && !forgot,
+      onPopInvokedWithResult: (did, _) {
+        if (!did) _back();
+      },
+      child: Scaffold(
+        appBar: AppBar(title: Text(title), leading: IconButton(tooltip: 'Back', icon: Icon(widget.linking && !forgot ? Icons.close_rounded : Icons.arrow_back_rounded, color: txt), onPressed: () => widget.linking && !forgot ? Navigator.pop(context) : _back())),
+        body: SafeArea(
+          child: Column(children: [
+            Expanded(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: AutofillGroup(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Padding(padding: EdgeInsets.fromLTRB(4, 0, 4, 18), child: Text(line, style: TextStyle(fontSize: 16, height: 1.4, color: dim))),
+                    _box(email, 'Email', keys: TextInputType.emailAddress, fill: [AutofillHints.email]),
+                    if (!forgot) _box(pass, 'Password', hide: true, fill: [signup ? AutofillHints.newPassword : AutofillHints.password]),
+                    if (signup && !forgot) _box(pass2, 'Repeat password', hide: true, fill: [AutofillHints.newPassword]),
+                    _msgs(),
+                    if (!signup && !forgot)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton(
+                          style: TextButton.styleFrom(padding: EdgeInsets.symmetric(horizontal: 4)),
+                          onPressed: busy
+                              ? null
+                              : () => setState(() {
+                                    forgot = true;
+                                    error = null;
+                                    info = null;
+                                  }),
+                          child: Text('Forgot password?'),
+                        ),
+                      ),
+                  ]),
                 ),
-                if (!forgot) ...[
-                  SizedBox(height: 10),
-                  SizedBox(
-                    height: 48,
-                    child: OutlinedButton.icon(
-                      onPressed: busy ? null : _google,
-                      icon: Text('G', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: gold)),
-                      label: Text('Continue with Google', style: TextStyle(color: txt, fontWeight: FontWeight.w600)),
-                      style: OutlinedButton.styleFrom(side: BorderSide(color: line), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-                    ),
-                  ),
-                ],
-                SizedBox(height: 8),
-                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                  PressFx(child: TextButton(onPressed: busy ? null : () => setState(() { forgot = false; signup = !signup; error = null; info = null; }), child: Text(signup ? 'Have an account? Log in' : 'New here? Sign up', style: TextStyle(color: gold)))),
-                  if (!signup) PressFx(child: TextButton(onPressed: busy ? null : () => setState(() { forgot = !forgot; error = null; info = null; }), child: Text(forgot ? 'Back' : 'Forgot password?', style: TextStyle(color: dim)))),
-                ]),
-                if (!widget.linking) ...[
-                  SizedBox(height: 6),
-                  Center(child: PressFx(child: TextButton(onPressed: busy ? null : _guest, child: Text('Continue as guest', style: TextStyle(color: dim, fontWeight: FontWeight.w600))))),
-                  Text('Guest: try the app without an account. Sign up later and keep your data.', textAlign: TextAlign.center, style: TextStyle(color: faint, fontSize: 11.5)),
-                ],
+              ),
+            ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(16, 8, 16, 10),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                TileBtn(busy ? 'One moment\u2026' : (forgot ? 'Send reset email' : title), onTap: busy ? null : _submit),
+                if (widget.linking && !forgot) ...[SizedBox(height: 10), TileBtn('Continue with Google', card: true, onTap: busy ? null : _google)],
+                if (!forgot) TextButton(onPressed: busy ? null : () => _open(!signup), child: Text(signup ? 'Have an account? Log in' : 'New here? Create account', style: TextStyle(color: txt))),
               ]),
             ),
-          ),
+          ]),
         ),
       ),
     );

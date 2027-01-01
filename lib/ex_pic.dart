@@ -57,8 +57,7 @@ class ExPic extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(size * .2),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(Pal.light ? .10 : .30), blurRadius: 7, offset: Offset(0, 4))],
+        borderRadius: BorderRadius.circular(size * .22),
       ),
       child: Image.asset('assets/exercise-photos/$f', fit: BoxFit.contain, errorBuilder: (_, __, ___) => SizedBox.shrink()),
     );

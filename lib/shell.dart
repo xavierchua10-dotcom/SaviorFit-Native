@@ -9,6 +9,8 @@ import 'assistant_screen.dart';
 import 'coach.dart';
 import 'tell_bar.dart';
 import 'steps.dart';
+import 'gyms.dart';
+import 'home.dart';
 import 'history_screen.dart';
 import 'add_sheet.dart';
 import 'insights_tab.dart';
@@ -87,8 +89,11 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin, Wi
   /// The slim chat bar shows during a workout, but hides while the keyboard is open (so it never covers what you type).
   bool _showPill(UserData cur) => tab == 0 && cur.active != null && cur.active!.exercises.isNotEmpty && View.of(context).viewInsets.bottom == 0;
 
+  /// The workout page has its own title and buttons on top, so the logo bar steps aside.
+  bool _inWorkout(UserData cur) => tab == 0 && shown == 0 && (cur.active?.exercises.isNotEmpty ?? false);
+
   /// Resting during a workout on the Log tab: the rest bar sits on the tab bar (the clock on top is for the other tabs).
-  bool _restHere(UserData cur) => _showPill(cur) && timer.running;
+  bool _restHere(UserData cur) => _showPill(cur) && (timer.running || timer.justDone);
 
   bool _coachOpen = false;
   Future<void> _openCoach(UserData cur, {bool mic = false}) async {
@@ -155,10 +160,10 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin, Wi
       context,
       data: cur,
       onBuild: () => onLog((l) => l.menuBuild()),
-      onRoutine: (r) => onLog((l) => l.menuStartRoutine(r)),
       onRoutines: () => onLog((l) => l.menuRoutines()),
       onTemplates: () => onLog((l) => l.menuTemplates()),
       onCardio: () => onLog((l) => l.menuCardio()),
+      onGyms: cur.active?.exercises.isNotEmpty ?? false ? null : () => onLog((l) => GymHere.openGyms?.call()),
     );
   }
 
@@ -166,6 +171,14 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin, Wi
   void initState() {
     StepsCtl.I.init().then((_) { if (mounted) setState(() {}); });
     TourCtl.goTab = go;
+    InsightsCtl.addCardio = () {
+      go(0);
+      logKey.currentState?.menuCardio();
+    };
+    InsightsCtl.browse = () {
+      go(0);
+      logKey.currentState?.menuTemplates();
+    };
     super.initState();
     Brief.use(widget.user.uid);
     WidgetsBinding.instance.addObserver(this);
@@ -325,10 +338,10 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin, Wi
   }
 
   static const _tabs = [
-    ['LOG', svgTabLog],
-    ['HISTORY', svgTabHistory],
-    ['INSIGHTS', svgTabProgress],
-    ['PROFILE', svgTabProfile],
+    ['Log', svgTabLog],
+    ['History', svgTabHistory],
+    ['Insights', svgTabProgress],
+    ['Profile', svgTabProfile],
   ];
 
   @override
@@ -347,7 +360,7 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin, Wi
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
                     Text('Could not load your data.', style: TextStyle(fontWeight: FontWeight.w700)),
                     SizedBox(height: 8),
-                    Text('$error', style: TextStyle(color: dim, fontSize: 12), textAlign: TextAlign.center),
+                    Text('$error', style: TextStyle(color: dim, fontSize: 13), textAlign: TextAlign.center),
                     SizedBox(height: 16),
                     PressFx(child: FilledButton(onPressed: reload, child: Text('Try again'))),
                     PressFx(child: TextButton(onPressed: () => confirmLogOut(context), child: Text('Sign out'))),
@@ -363,20 +376,7 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin, Wi
           HoldStore.vibrate = cur.restVibrate;
           timer.alerts = cur.rawDoc['fcmTokenUpdatedAt'] != 0; // 0 = switched off on purpose in Settings
           return DecoratedBox(decoration: pageDeco(), child: Column(children: [
-            ValueListenableBuilder<bool>(valueListenable: fullPage, builder: (c, full, _) => full ? SizedBox(height: MediaQuery.of(c).padding.top) : _topBar(c, cur)),
-            if (cur.isGuest)
-              PressFx(child: GestureDetector(
-                onTap: _linkGuest,
-                child: Container(
-                  width: double.infinity,
-                  padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  color: gold.withOpacity(.14),
-                  child: Row(children: [
-                    Expanded(child: Text('Guest mode. Sign up free to sync and keep your workouts.', style: TextStyle(fontSize: 12.5, color: txt, fontWeight: FontWeight.w600))),
-                    Text('SIGN UP', style: TextStyle(fontFamily: 'Oswald', fontSize: 12.5, fontWeight: FontWeight.w700, letterSpacing: 1, color: gold)),
-                  ]),
-                ),
-              )),
+            ValueListenableBuilder<bool>(valueListenable: fullPage, builder: (c, full, _) => full || _inWorkout(cur) ? SizedBox(height: MediaQuery.of(c).padding.top) : _topBar(c, cur)),
             Expanded(
               child: Stack(children: [
                 ClipRect(
@@ -402,7 +402,7 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin, Wi
                    builder: (c, full, _) => full ? SizedBox.shrink() : AnimatedBuilder(
                     animation: timer,
                     builder: (context, _) => Column(mainAxisSize: MainAxisSize.min, children: [
-                    if (_showPill(cur) && !_restHere(cur))
+                    if (_showPill(cur) && !_restHere(cur) && _pillText(cur).hot)
                       Padding(
                         padding: EdgeInsets.fromLTRB(14, 0, 14, 10),
                         child: Center(
@@ -413,14 +413,10 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin, Wi
                           ),
                         ),
                       ),
-                    if (_restHere(cur)) RestDock(timer: timer, next: _pillText(cur).hot ? _pillText(cur).text : null, onTell: () => _openCoach(cur), onMic: () => _openCoach(cur, mic: true)),
+                    if (_restHere(cur)) RestDock(timer: timer, next: _pillText(cur).hot ? _pillText(cur).text : null, onTell: () => _openCoach(cur)),
                     Container(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: Pal.light ? [Color(0xFFFFFDF8), Color(0xFFF1E9D7)] : [Color(0xFF2B323D), Color(0xFF1B2027)]),
-                        border: Border(top: BorderSide(color: Pal.light ? Color(0xFFE2D9C3) : Color(0x17FFFFFF))),
-                        boxShadow: [BoxShadow(color: Colors.black.withOpacity(Pal.light ? .06 : .30), blurRadius: 14, offset: Offset(0, -5))],
-                      ),
-                      padding: EdgeInsets.fromLTRB(6, 6, 6, 6 + MediaQuery.of(context).padding.bottom),
+                      color: panel,
+                      padding: EdgeInsets.fromLTRB(6, 8, 6, 8 + MediaQuery.of(context).padding.bottom),
                       child: Center(
                         heightFactor: 1,
                         child: ConstrainedBox(
@@ -449,29 +445,30 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin, Wi
   /// Logo (or the page title) on the left, week streak on the right. Everything else moved into the + button and Profile.
   Widget _topBar(BuildContext context, UserData cur) {
     final title = const [null, 'History', 'Insights', 'Profile'][tab];
+    final newHere = cur.done.isEmpty;
     return Container(
-      padding: EdgeInsets.fromLTRB(20, MediaQuery.of(context).padding.top + 8, 12, 4),
+      padding: EdgeInsets.fromLTRB(20, MediaQuery.of(context).padding.top + 8, 10, 4),
       child: SizedBox(
         height: 48,
-        child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          title == null
-              ? Image.asset(Pal.light ? 'assets/logo-mark-light.png' : 'assets/logo-mark.png', height: 46, errorBuilder: (_, __, ___) => SizedBox(height: 46))
-              : Text(title, style: disp(32)),
-          AnimatedBuilder(
-            animation: timer,
-            builder: (context, _) => Row(children: [
-              StreakPill(weeks: profileStats(cur).streak, onTap: () => go(3), compact: timer.running || timer.justDone),
-              SizedBox(width: 4),
-              if (_restHere(cur))
-                HeaderBtn(key: TourCtl.key('restBtn'), svg: svgClock, onTap: () => showRestPicker(context, cur.restSeconds, timer))
-              else
-              RestClock(
-                timer: timer,
-                idle: HeaderBtn(key: TourCtl.key('restBtn'), svg: svgClock, onTap: () => showRestPicker(context, cur.restSeconds, timer)),
-              ),
-            ]),
-          ),
-        ]),
+        child: AnimatedBuilder(
+          animation: timer,
+          builder: (context, _) => Row(children: [
+            Expanded(
+              child: title != null
+                  ? Text(title, maxLines: 1, style: disp(31))
+                  : Row(children: [
+                      Image.asset(Pal.light ? 'assets/logo-mark-light.png' : 'assets/logo-mark.png', width: 46, height: 46, errorBuilder: (_, __, ___) => SizedBox(height: 46)),
+                      SizedBox(width: 10),
+                      Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(homeGreeting(cur), maxLines: 1, style: TextStyle(fontSize: 15, color: dim)))),
+                    ]),
+            ),
+            if (!newHere) StreakPill(weeks: profileStats(cur).streak, onTap: () => go(3), compact: timer.running || timer.justDone),
+            RestClock(
+              timer: timer,
+              idle: HeaderBtn(key: TourCtl.key('restBtn'), svg: svgClock, onTap: () => showRestPicker(context, cur.restSeconds, timer)),
+            ),
+          ]),
+        ),
       ),
     );
   }
@@ -493,7 +490,7 @@ class HeaderBtn extends StatelessWidget {
         height: 44,
         color: Colors.transparent,
         child: Stack(alignment: Alignment.center, children: [
-          Svg(svg, size: 23, color: fg),
+          Svg(svg, size: 24, color: fg),
           if (spark) Positioned(top: 2, right: 2, child: Svg(svgSpark, size: 9, color: ink)),
         ]),
       ),
@@ -541,7 +538,7 @@ class _TabItemState extends State<TabItem> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final c = widget.active ? (Pal.light ? Color(0xFF9A6700) : gold) : dim;
+    final c = widget.active ? (goldTxt) : dim;
     final curved = CurvedAnimation(parent: pop, curve: Curves.easeOut);
     return Listener(
       onPointerDown: (_) => setState(() => pressed = true),
@@ -562,11 +559,11 @@ class _TabItemState extends State<TabItem> with SingleTickerProviderStateMixin {
                 builder: (context, child) => Transform.translate(offset: Offset(0, _dy.transform(curved.value)), child: Transform.scale(scale: _sc.transform(curved.value), child: child)),
                 child: Padding(
                   padding: EdgeInsets.symmetric(vertical: 4),
-                  child: Svg(widget.svg, size: 23, color: c),
+                  child: Svg(widget.svg, size: 24, color: c),
                 ),
               ),
               SizedBox(height: 3),
-              Text(widget.label[0] + widget.label.substring(1).toLowerCase(), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: c)),
+              Text(widget.label[0] + widget.label.substring(1).toLowerCase(), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: c)),
             ]),
           ),
         ),
@@ -575,59 +572,49 @@ class _TabItemState extends State<TabItem> with SingleTickerProviderStateMixin {
   }
 }
 
-/// Rest time during a workout, sitting right on the tab bar: time, what is next, +15 s, skip and the mic.
+/// Rest time during a workout, sitting right on the tab bar: time, +15 s and skip.
 class RestDock extends StatelessWidget {
-  RestDock({super.key, required this.timer, required this.onTell, required this.onMic, this.next});
+  RestDock({super.key, required this.timer, required this.onTell, this.next});
   final RestTimer timer;
-  final String? next;
-  final VoidCallback onTell, onMic;
+  final String? next; // what the coach wants after this rest
+  final VoidCallback onTell;
   @override
   Widget build(BuildContext context) {
-    final r = timer.remaining;
-    final frac = timer.total == 0 ? 0.0 : (r / timer.total).clamp(0.0, 1.0);
+    final r = timer.remaining, go = !timer.running;
+    final frac = go || timer.total == 0 ? 0.0 : (r / timer.total).clamp(0.0, 1.0);
     Widget btn(String t, VoidCallback f) => PressFx(child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: f,
-          child: Container(height: 48, padding: EdgeInsets.symmetric(horizontal: 11), alignment: Alignment.center, child: Text(t, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: txt))),
+          child: Container(height: 48, padding: EdgeInsets.symmetric(horizontal: 10), alignment: Alignment.center, child: Text(t, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600, color: txt))),
         ));
     return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: Pal.light ? [Color(0xFFFFFFFF), Color(0xFFF4EBD6)] : [Color(0xFF3C4552), Color(0xFF2D343F)]),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(Pal.light ? .08 : .34), blurRadius: 14, offset: Offset(0, -6))],
-      ),
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        FractionallySizedBox(widthFactor: frac, child: Container(height: 4, color: gold)),
-        Padding(
-          padding: EdgeInsets.fromLTRB(20, 2, 10, 4),
-          child: Row(children: [
-            Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => showRestPopover(context, timer),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-                    Text('Rest', style: TextStyle(fontSize: 14.5, color: dim)),
-                    SizedBox(width: 10),
-                    Text(fmtMMSS(r), style: disp(next == null ? 29 : 25, h: 1.25).copyWith(fontFeatures: [FontFeature.tabularFigures()])),
-                  ]),
-                  if (next != null)
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: onTell,
-                      child: Padding(padding: EdgeInsets.only(bottom: 4), child: Text(next!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: dim))),
-                    ),
-                ]),
-              ),
-            ),
-            btn('+15 s', () => timer.add(15)),
-            btn('Skip', timer.stop),
-            PressFx(child: GestureDetector(
+      color: panel,
+      padding: EdgeInsets.fromLTRB(16, 4, 16, 0),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(
+            child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: onMic,
-              child: SizedBox(width: 44, height: 48, child: Icon(Icons.mic_none_rounded, size: 24, color: Pal.light ? Color(0xFF9A6700) : gold, semanticLabel: 'Tell me a set')),
-            )),
-          ]),
+              onTap: go ? null : () => showRestPopover(context, timer),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(go ? 'Go!' : 'Rest ${fmtMMSS(r)}', style: disp(25, h: 1.25, color: go ? okTxt : txt).copyWith(fontFeatures: [FontFeature.tabularFigures()])),
+                if (next != null)
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: onTell,
+                    child: Text(next!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: dim)),
+                  ),
+              ]),
+            ),
+          ),
+          if (!go) ...[btn('+15 s', () => timer.add(15)), btn('Skip', timer.stop)] else SizedBox(height: 48),
+        ]),
+        SizedBox(height: 2),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(3),
+          child: Container(height: 6, color: panel2, alignment: Alignment.centerLeft, child: FractionallySizedBox(widthFactor: frac, heightFactor: 1, child: ColoredBox(color: gold))),
         ),
+        SizedBox(height: 4),
       ]),
     );
   }

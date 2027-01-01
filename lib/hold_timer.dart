@@ -124,8 +124,8 @@ class _HoldClockState extends State<HoldClock> {
       return Padding(
         padding: EdgeInsets.only(top: 14),
         child: Column(children: [
-          Text('GET IN POSITION', style: TextStyle(fontFamily: 'JBMono', fontSize: 11, letterSpacing: 1.4, fontWeight: FontWeight.w700, color: dim)),
-          Text('${(-_last / 1000).ceil()}', style: TextStyle(fontFamily: 'Oswald', fontSize: 72, fontWeight: FontWeight.w700, color: gold, height: 1.35)),
+          Text('Get in position', style: TextStyle(fontFamily: 'Figtree', fontSize: 12.5, fontWeight: FontWeight.w700, color: dim)),
+          Text('${(-_last / 1000).ceil()}', style: TextStyle(fontFamily: 'Figtree', fontSize: 72, fontWeight: FontWeight.w700, color: goldTxt, height: 1.35)),
           cancel,
         ]),
       );
@@ -145,8 +145,8 @@ class _HoldClockState extends State<HoldClock> {
             child: CircularProgressIndicator(value: ring.toDouble(), strokeWidth: 9, strokeCap: StrokeCap.round, backgroundColor: panel3, color: past ? ok : gold),
           ),
           Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Text(fmtMMSS(sec), style: TextStyle(fontFamily: 'Oswald', fontSize: 44, fontWeight: FontWeight.w700, color: txt, height: 1.2)),
-            if (t > 0) Text(past ? '${widget.after} +${sec - t} sec' : '${widget.before} ${holdTxt(t)}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: past ? ok : dim)),
+            Text(fmtMMSS(sec), style: TextStyle(fontFamily: 'Figtree', fontSize: 44, fontWeight: FontWeight.w700, color: txt, height: 1.2)),
+            if (t > 0) Text(past ? '${widget.after} +${sec - t} sec' : '${widget.before} ${holdTxt(t)}', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: past ? ok : dim)),
           ]),
         ]),
       ),

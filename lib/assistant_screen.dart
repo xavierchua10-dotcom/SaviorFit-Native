@@ -123,16 +123,16 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
     }
     bool ok = false;
     try {
-      ok = await _stt.initialize(
-        onStatus: (st) {
-          if ((st == 'done' || st == 'notListening') && mounted) setState(() => _listening = false);
-        },
-        onError: (e) {
-          if (!mounted) return;
-          setState(() => _listening = false);
-          if (e.errorMsg != 'error_no_match' && e.errorMsg != 'error_speech_timeout') _snack('Mic problem: ${e.errorMsg}');
-        },
-      );
+      ok = await _stt.initialize();
+      // one listener for the whole app: take it over each time (the workout page's mic uses it too)
+      _stt.statusListener = (st) {
+        if ((st == 'done' || st == 'notListening') && mounted) setState(() => _listening = false);
+      };
+      _stt.errorListener = (e) {
+        if (!mounted) return;
+        setState(() => _listening = false);
+        if (e.errorMsg != 'error_no_match' && e.errorMsg != 'error_speech_timeout') _snack('Mic problem: ${e.errorMsg}');
+      };
     } catch (_) {}
     if (!ok) {
       _snack('Could not use the microphone. Allow the microphone for SaviorFit in your phone settings.');
@@ -173,12 +173,12 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
     final src = await showModalBottomSheet<ImageSource>(
       context: context,
       backgroundColor: panel,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (ctx) => SafeArea(
         child: Padding(
           padding: EdgeInsets.fromLTRB(18, 16, 18, 18),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('PICTURE OF YOUR WORKOUT NOTES', style: TextStyle(fontFamily: 'Oswald', fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: .8)),
+            Text('Picture of your workout notes', style: TextStyle(fontFamily: 'Figtree', fontSize: 17, fontWeight: FontWeight.w600)),
             SizedBox(height: 4),
             Text('I read the sets from it and you choose what to log. Pro, 5 a day.', style: TextStyle(color: dim, fontSize: 13)),
             SizedBox(height: 10),
@@ -421,19 +421,19 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
       final s = _data.active!;
       final cur = _curEx(s);
       return [
-        if (cur != null && (cur.sets.isNotEmpty || _data.prevSetsFor(cur.name).isNotEmpty)) const _Chip('Same as my last set', '__same__', tag: 'LOG'),
-        if (!_coached && s.exercises.any((e) => !e.cardio)) const _Chip('Guide me through this workout', 'guide me through this workout', tag: 'GUIDE'),
-        if (_coached) const _Chip('What is my next move?', '__next_move__', tag: 'GUIDE'),
-        if (cur != null) _Chip('What did I do on ${cur.name} last time?', '__last_ex__', tag: 'ASK'),
+        if (cur != null && (cur.sets.isNotEmpty || _data.prevSetsFor(cur.name).isNotEmpty)) const _Chip('Same as my last set', '__same__', tag: 'Log'),
+        if (!_coached && s.exercises.any((e) => !e.cardio)) const _Chip('Guide me through this workout', 'guide me through this workout', tag: 'Guide'),
+        if (_coached) const _Chip('What is my next move?', '__next_move__', tag: 'Guide'),
+        if (cur != null) _Chip('What did I do on ${cur.name} last time?', '__last_ex__', tag: 'Ask'),
       ];
     }
     final n = LogHomeCtl.nextTitle;
     return [
       if (n.isNotEmpty) _Chip('Start $n', 'start ${n.toLowerCase()}', tag: 'DO'),
-      const _Chip('What did I do last workout?', 'what did i do last workout', tag: 'ASK'),
-      const _Chip('I feel tired, plan me a short workout', 'I feel tired, plan me a short workout', tag: 'PLAN'),
-      const _Chip('What should I do at this gym?', 'what should i do at this gym', tag: 'GYM'),
-      const _Chip('Find a gym near me', 'find a gym near me', tag: 'GYM'),
+      const _Chip('What did I do last workout?', 'what did i do last workout', tag: 'Ask'),
+      const _Chip('I feel tired, plan me a short workout', 'I feel tired, plan me a short workout', tag: 'Plan'),
+      const _Chip('What should I do at this gym?', 'what should i do at this gym', tag: 'Gym'),
+      const _Chip('Find a gym near me', 'find a gym near me', tag: 'Gym'),
     ];
   }
 
@@ -1306,10 +1306,10 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
                 margin: EdgeInsets.only(top: 6),
                 padding: EdgeInsets.symmetric(horizontal: 14, vertical: 9),
                 decoration: BoxDecoration(color: gold.withOpacity(.10), borderRadius: BorderRadius.circular(18), border: Border.all(color: gold.withOpacity(.4))),
-                child: Text('Undo', style: TextStyle(color: gold, fontWeight: FontWeight.w700, fontSize: 13)),
+                child: Text('Undo', style: TextStyle(color: goldTxt, fontWeight: FontWeight.w700, fontSize: 13)),
               ),
             )),
-          if (m.findGym) Padding(padding: EdgeInsets.only(top: 8), child: _goldBtn('FIND GYM', () => GymBrain.openFind(context))),
+          if (m.findGym) Padding(padding: EdgeInsets.only(top: 8), child: _goldBtn('Find gym', () => GymBrain.openFind(context))),
         ]),
       ),
     );
@@ -1322,7 +1322,7 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
         child: child,
       );
 
-  Widget _cardHead(String t, bool hot) => Text(t, style: TextStyle(fontFamily: 'JBMono', fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 1.3, color: hot ? gold : dim));
+  Widget _cardHead(String t, bool hot) => Text(t, style: TextStyle(fontFamily: 'Figtree', fontSize: 12, fontWeight: FontWeight.w700, color: hot ? gold : dim));
 
   Widget _goldBtn(String t, VoidCallback? onTap) => PressFx(child: GestureDetector(
         onTap: onTap,
@@ -1330,7 +1330,7 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
           padding: EdgeInsets.symmetric(vertical: 12),
           alignment: Alignment.center,
           decoration: BoxDecoration(color: onTap == null ? panel3 : gold, borderRadius: BorderRadius.circular(14)),
-          child: Text(t, style: TextStyle(fontFamily: 'Oswald', fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 1, color: ink)),
+          child: Text(t, style: TextStyle(fontFamily: 'Figtree', fontSize: 14, fontWeight: FontWeight.w700, color: ink)),
         ),
       ));
 
@@ -1341,8 +1341,8 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
     final sets = '$n SET${n == 1 ? '' : 'S'}';
     final head = switch (m.status) {
       'done' => 'LOGGED \u00b7 $sets',
-      'undone' => 'UNDONE',
-      'cancelled' => 'CANCELLED',
+      'undone' => 'Undone',
+      'cancelled' => 'Cancelled',
       _ => 'READY TO LOG \u00b7 $sets',
     };
     return _cardShell(
@@ -1351,12 +1351,12 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
         _cardHead(head, ready),
         for (final x in g) ...[
           SizedBox(height: 10),
-          Text(x.ex, style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w700, color: txt)),
+          Text(x.ex, style: TextStyle(fontFamily: 'Figtree', fontSize: 18, fontWeight: FontWeight.w700, color: txt)),
           for (int i = 0; i < x.sets.length; i++)
             Padding(
               padding: EdgeInsets.only(top: 4),
               child: Row(children: [
-                SizedBox(width: 24, child: Text('${i + 1}', style: TextStyle(fontFamily: 'JBMono', fontSize: 12, color: dim))),
+                SizedBox(width: 24, child: Text('${i + 1}', style: TextStyle(fontFamily: 'Figtree', fontSize: 13, color: dim))),
                 Text(_fmtRec(x.ex, x.sets[i]), style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: ready || m.status == 'done' ? txt : dim)),
               ]),
             ),
@@ -1376,7 +1376,7 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
             )),
           ]),
           SizedBox(height: 8),
-          Text('Wrong? Just tell me what to change.', style: TextStyle(color: dim, fontSize: 12)),
+          Text('Wrong? Just tell me what to change.', style: TextStyle(color: dim, fontSize: 13)),
         ],
       ]),
     );
@@ -1388,9 +1388,9 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
     return _cardShell(
       hot: ready,
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _cardHead(ready ? 'YOUR PLAN \u00b7 ABOUT ${p.est} MIN' : 'PLAN STARTED', ready),
+        _cardHead(ready ? 'YOUR PLAN \u00b7 ABOUT ${p.est} MIN' : 'Plan started', ready),
         SizedBox(height: 6),
-        Text(p.title, style: TextStyle(fontFamily: 'Oswald', fontSize: 20, fontWeight: FontWeight.w700, color: txt)),
+        Text(p.title, style: TextStyle(fontFamily: 'Figtree', fontSize: 20, fontWeight: FontWeight.w700, color: txt)),
         SizedBox(height: 6),
         for (final it in p.items)
           Padding(
@@ -1398,12 +1398,12 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
             child: Row(children: [
               Expanded(child: Text(it.name, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: txt))),
               SizedBox(width: 8),
-              Text('${it.sets} \u00d7 ${(it.t['reps'] as num?)?.toInt() ?? 8}${it.t['hold'] == true ? 's' : ''}', style: TextStyle(fontFamily: 'JBMono', fontSize: 12.5, fontWeight: FontWeight.w700, color: dim)),
+              Text('${it.sets} \u00d7 ${(it.t['reps'] as num?)?.toInt() ?? 8}${it.t['hold'] == true ? 's' : ''}', style: TextStyle(fontFamily: 'Figtree', fontSize: 13, fontWeight: FontWeight.w700, color: dim)),
             ]),
           ),
         if (ready) ...[
           SizedBox(height: 12),
-          _goldBtn('START THIS PLAN', _starting ? null : () => _startPlan(m)),
+          _goldBtn('Start this plan', _starting ? null : () => _startPlan(m)),
         ],
       ]),
     );
@@ -1414,12 +1414,12 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
     return _cardShell(
       hot: ready,
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _cardHead(ready ? 'UP NEXT' : 'STARTED', ready),
+        _cardHead(ready ? 'Up next' : 'Started', ready),
         SizedBox(height: 6),
-        Text(m.startTitle!, style: TextStyle(fontFamily: 'Oswald', fontSize: 22, fontWeight: FontWeight.w700, color: txt)),
+        Text(m.startTitle!, style: TextStyle(fontFamily: 'Figtree', fontSize: 22, fontWeight: FontWeight.w700, color: txt)),
         if (ready) ...[
           SizedBox(height: 12),
-          _goldBtn('START WORKOUT', () => _startNext(m)),
+          _goldBtn('Start workout', () => _startNext(m)),
         ],
       ]),
     );
@@ -1430,7 +1430,7 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
         child: Container(
           constraints: BoxConstraints(minHeight: 40),
           padding: EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-          decoration: BoxDecoration(color: _botBg, borderRadius: BorderRadius.circular(20), border: Border.all(color: line.withOpacity(.8))),
+          decoration: BoxDecoration(color: _botBg, borderRadius: BorderRadius.circular(20)),
           child: Text(c.label, style: TextStyle(fontSize: 14, height: 1.25, color: txt)),
         ),
       ));
@@ -1440,7 +1440,7 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
         children: [
           Align(alignment: Alignment.centerLeft, child: Icon(Icons.auto_awesome, size: 28, color: gold)),
           SizedBox(height: 12),
-          Text(_greetTitle, style: TextStyle(fontFamily: 'Oswald', fontSize: 28, fontWeight: FontWeight.w700, height: 1.15, color: txt)),
+          Text(_greetTitle, style: TextStyle(fontFamily: 'Figtree', fontSize: 28, fontWeight: FontWeight.w700, height: 1.15, color: txt)),
           SizedBox(height: 6),
           Text(_greetSub, style: TextStyle(fontSize: 14.5, height: 1.4, color: dim)),
           SizedBox(height: 18),
@@ -1461,7 +1461,7 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
               margin: EdgeInsets.only(right: 10),
               padding: EdgeInsets.symmetric(horizontal: 16),
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: _botBg, borderRadius: BorderRadius.circular(20), border: Border.all(color: line.withOpacity(.8))),
+              decoration: BoxDecoration(color: _botBg, borderRadius: BorderRadius.circular(20)),
               child: Text(c.label, style: TextStyle(color: txt, fontSize: 13.5)),
             ),
           )),
@@ -1567,7 +1567,7 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
             borderRadius: BorderRadius.circular(15),
             border: Border.all(color: warn ? gold.withOpacity(.5) : line.withOpacity(.8)),
           ),
-          child: Text('$_left left', style: TextStyle(fontFamily: 'JBMono', fontSize: 12.5, fontWeight: FontWeight.w700, color: warn ? gold : dim)),
+          child: Text('$_left left', style: TextStyle(fontFamily: 'Figtree', fontSize: 13, fontWeight: FontWeight.w700, color: warn ? gold : dim)),
         ),
       ),
     );
@@ -1577,7 +1577,7 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
     return Container(
       margin: EdgeInsets.fromLTRB(14, 6, 14, 16),
       padding: EdgeInsets.fromLTRB(18, 16, 18, 16),
-      decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(24), border: Border.all(color: line.withOpacity(.8))),
+      decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(24)),
       child: SafeArea(
         top: false,
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1591,7 +1591,7 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
             SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('You used all $_dailyLimit chats today', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w700)),
+                Text('You used all $_dailyLimit chats today', style: TextStyle(fontFamily: 'Figtree', fontSize: 18, fontWeight: FontWeight.w700)),
                 SizedBox(height: 2),
                 Text('Coach is back at $_resetAt', style: TextStyle(fontSize: 13, color: dim)),
               ]),
@@ -1606,7 +1606,7 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
               height: 48,
               alignment: Alignment.center,
               decoration: goldDeco(16),
-              child: Text('BACK TO MY WORKOUT', style: TextStyle(fontFamily: 'Oswald', fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: 1.4, color: ink)),
+              child: Text('Back to my workout', style: TextStyle(fontFamily: 'Figtree', fontSize: 15, fontWeight: FontWeight.w700, color: ink)),
             ),
           )),
         ]),
@@ -1617,53 +1617,35 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
   /// Free and guest users: the chat is a Pro feature, so show this instead of a chat that would only fail.
   Widget _lockedPage() {
     final guest = _data.isGuest;
-    Widget tick(String s) => Padding(
-          padding: EdgeInsets.symmetric(vertical: 3),
-          child: Row(children: [
-            Icon(Icons.check_rounded, size: 18, color: gold),
-            SizedBox(width: 10),
-            Expanded(child: Text(s, style: TextStyle(fontSize: 13.5, color: dim))),
+    Widget tick(String t, String s) => Padding(
+          padding: EdgeInsets.symmetric(vertical: 9),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(Icons.check_rounded, size: 24, color: okTxt),
+            SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(t, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: txt)),
+                Text(s, style: TextStyle(fontSize: 15, height: 1.35, color: dim)),
+              ]),
+            ),
           ]),
         );
-    return ListView(
-      padding: EdgeInsets.fromLTRB(20, 30, 20, 24),
-      children: [
-        Align(alignment: Alignment.centerLeft, child: Icon(Icons.auto_awesome, size: 28, color: gold)),
-        SizedBox(height: 10),
-        Text('Talk to your coach', style: TextStyle(fontFamily: 'Oswald', fontSize: 32, fontWeight: FontWeight.w700, height: 1.1, color: txt)),
-        SizedBox(height: 10),
-        Text(
-          guest
-              ? 'Say \u201cbench 60 \u00d7 10\u201d and it logs the set. Make a free account first, then Coach is part of Pro.'
-              : 'Say \u201cbench 60 \u00d7 10\u201d and it logs the set. Ask about your training any time. Coach is part of Pro.',
-          style: TextStyle(fontSize: 14, color: dim, height: 1.5),
-        ),
-        SizedBox(height: 22),
-        Container(
-          padding: EdgeInsets.fromLTRB(18, 14, 18, 14),
-          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(24), border: Border.all(color: line.withOpacity(.8))),
-          child: Column(children: [
-            tick('Log sets by talking or by photo'),
-            tick('Plan a workout when you feel tired'),
-            tick('Up to $_dailyLimit chats a day'),
+    return SafeArea(
+      top: false,
+      child: Column(children: [
+        Expanded(
+          child: ListView(padding: EdgeInsets.fromLTRB(16, 12, 16, 20), children: [
+            Text('Talk to your coach', style: TextStyle(fontSize: 32, height: 1.1, letterSpacing: -.3, fontWeight: FontWeight.w700, color: txt)),
+            SizedBox(height: 8),
+            Text(guest ? 'Make a free account first. The coach is part of Pro.' : (_data.trialAvailable ? 'The coach is part of Pro. Your first 30 days are free.' : 'The coach is part of Pro.'), style: TextStyle(fontSize: 16, height: 1.45, color: dim)),
+            SizedBox(height: 14),
+            tick('Log by talking or by photo', 'Say \u201cbench 60 for 10\u201d'),
+            tick('Get a plan for today', 'Even when you feel tired'),
+            tick('Ask about your training', 'Up to $_dailyLimit chats a day'),
           ]),
         ),
-        SizedBox(height: 20),
-        PressFx(child: GestureDetector(
-          onTap: () => _go(4),
-          child: Container(
-            height: 54,
-            alignment: Alignment.center,
-            decoration: goldDeco(18),
-            child: Text(guest ? 'SIGN UP' : 'SEE PRO', style: TextStyle(fontFamily: 'Oswald', fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: 1.6, color: ink)),
-          ),
-        )),
-        SizedBox(height: 4),
-        PressFx(child: GestureDetector(
-          onTap: () => Navigator.of(context).maybePop(),
-          child: Container(height: 44, alignment: Alignment.center, child: Text('Not now', style: TextStyle(fontSize: 14, color: dim))),
-        )),
-      ],
+        Padding(padding: EdgeInsets.fromLTRB(16, 8, 16, 14), child: SizedBox(width: double.infinity, child: TileBtn(guest ? 'Create account' : 'See Pro', onTap: () => _go(4)))),
+      ]),
     );
   }
 
@@ -1704,12 +1686,10 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
                     hintText: msgs.isEmpty ? 'Tell me, or ask me\u2026' : 'Fix it, or ask me anything\u2026',
                     hintStyle: TextStyle(color: faint),
                     filled: true,
-                    fillColor: Pal.light ? panel2 : Color(0xFF1B1E26),
+                    fillColor: panel2,
                     isDense: true,
                     contentPadding: EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide(color: line)),
-                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide(color: line)),
-                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide(color: gold.withOpacity(.7))),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
                   ),
                 ),
               ),
@@ -1719,8 +1699,8 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
                 child: Container(
                   width: 46,
                   height: 46,
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: hasText ? (busy ? panel3 : gold) : gold.withOpacity(.16)),
-                  child: Icon(hasText ? Icons.arrow_upward_rounded : Icons.mic_none_rounded, size: 24, color: hasText ? ink : gold),
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: hasText ? (busy ? panel3 : gold) : gold),
+                  child: Icon(hasText ? Icons.arrow_upward_rounded : Icons.mic_none_rounded, size: 24, color: ink),
                 ),
               )),
             ]),
@@ -1739,7 +1719,7 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
         backgroundColor: _pageBg,
         elevation: 0,
         scrolledUnderElevation: 0,
-        title: Text('Tell Coach', style: TextStyle(fontFamily: 'Oswald', fontSize: 21, fontWeight: FontWeight.w600)),
+        title: Text('Ask your coach'),
         actions: [
           if (_data.isPro && _left > 0) _leftPill(),
           if (msgs.isNotEmpty && !busy)
@@ -1751,11 +1731,11 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
                   child: Container(
                     height: 38,
                     padding: EdgeInsets.symmetric(horizontal: 14),
-                    decoration: BoxDecoration(color: _botBg, borderRadius: BorderRadius.circular(19), border: Border.all(color: line.withOpacity(.8))),
+                    decoration: BoxDecoration(color: _botBg, borderRadius: BorderRadius.circular(19)),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       Icon(Icons.refresh_rounded, size: 16, color: gold),
                       SizedBox(width: 6),
-                      Text('New chat', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: gold)),
+                      Text('New chat', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: goldTxt)),
                     ]),
                   ),
                 )),

@@ -19,6 +19,9 @@ import 'login_screen.dart';
 import 'push.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'ex_pic.dart';
+import 'hero_tile.dart';
+import 'body_stage.dart';
 
 void _snack(BuildContext c, String m) {
   if (!c.mounted) return;
@@ -259,7 +262,7 @@ class _BackupScreenState extends State<BackupScreen> {
           selected: range == v,
           selectedColor: gold,
           backgroundColor: panel2,
-          labelStyle: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: range == v ? Color(0xFF1A1300) : dim),
+          labelStyle: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: range == v ? Color(0xFF1A1300) : dim),
           side: BorderSide(color: line),
           onSelected: (_) => _setRange(v),
         ),
@@ -280,7 +283,7 @@ class _BackupScreenState extends State<BackupScreen> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(c == null ? 'Checking your safety copies…' : (good ? 'Your workouts are protected' : 'No safety copy yet'), style: TextStyle(fontWeight: FontWeight.w700, color: txt)),
             SizedBox(height: 2),
-            Text(c == null ? ' ' : (good ? '$n workout${n == 1 ? '' : 's'} · Last safety copy ${_when(c.first.ts).toLowerCase()}' : 'Make one now. It takes a second.'), style: TextStyle(fontSize: 12, color: dim, height: 1.35)),
+            Text(c == null ? ' ' : (good ? '$n workout${n == 1 ? '' : 's'} · Last safety copy ${_when(c.first.ts).toLowerCase()}' : 'Make one now. It takes a second.'), style: TextStyle(fontSize: 13, color: dim, height: 1.35)),
           ]),
         ),
         if (c != null && c.isEmpty) SrAction('Make one', onTap: busy ? null : _now),
@@ -298,7 +301,7 @@ class _BackupScreenState extends State<BackupScreen> {
           SettingsRow(
             label: 'Auto safety copy',
             sub: 'Once a day, and before a restore or erase that changes your history',
-            trailing: Seg(options: ['ON', 'OFF'], selected: auto ? 0 : 1, onChanged: (i) async {
+            trailing: Seg(options: ['ON', 'Off'], selected: auto ? 0 : 1, onChanged: (i) async {
               setState(() => auto = i == 0);
               try {
                 await Repo(widget.uid).setSetting('autoSafetyCopy', i == 0);
@@ -318,7 +321,7 @@ class _BackupScreenState extends State<BackupScreen> {
         child: Text.rich(TextSpan(children: [
           TextSpan(text: 'Restoring never deletes. ', style: TextStyle(fontWeight: FontWeight.w700, color: txt)),
           TextSpan(text: 'It only adds back workouts this phone is missing. Anything newer stays.'),
-        ]), style: TextStyle(fontSize: 12.5, color: dim, height: 1.4)),
+        ]), style: TextStyle(fontSize: 13, color: dim, height: 1.4)),
       ),
       SizedBox(height: 12),
       SizedBox(
@@ -326,7 +329,7 @@ class _BackupScreenState extends State<BackupScreen> {
         child: PressFx(child: OutlinedButton(
           onPressed: busy ? null : _now,
           style: OutlinedButton.styleFrom(minimumSize: Size.fromHeight(46), side: BorderSide(color: gold.withOpacity(.6)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-          child: Text(busy ? '…' : 'Make a safety copy now', style: TextStyle(color: gold, fontWeight: FontWeight.w700)),
+          child: Text(busy ? '…' : 'Make a safety copy now', style: TextStyle(color: goldTxt, fontWeight: FontWeight.w700)),
         )),
       ),
       SizedBox(height: 12),
@@ -340,11 +343,11 @@ class _BackupScreenState extends State<BackupScreen> {
               return SettingsRow(
                 label: _when(c[i].ts),
                 sub: '${c[i].count} workout${c[i].count == 1 ? '' : 's'} · ${c[i].kindLabel}${i == 0 ? ' · latest' : ''}${missing > 0 ? ' · $missing not on this phone' : ''}',
-                trailing: missing > 0 ? SrAction('Restore', onTap: busy ? null : () => _restoreCopy(c[i])) : Text('Up to date', style: TextStyle(fontSize: 12, color: faint)),
+                trailing: missing > 0 ? SrAction('Restore', onTap: busy ? null : () => _restoreCopy(c[i])) : Text('Up to date', style: TextStyle(fontSize: 13, color: faint)),
               );
             }(),
         ]),
-        Padding(padding: EdgeInsets.only(top: 10), child: Center(child: Text('Kept for your ${Safety.keep} most recent copies, on this phone only.', style: TextStyle(fontSize: 11.5, color: faint)))),
+        Padding(padding: EdgeInsets.only(top: 10), child: Center(child: Text('Kept for your ${Safety.keep} most recent copies, on this phone only.', style: TextStyle(fontSize: 12.5, color: faint)))),
       ],
     ];
   }
@@ -362,7 +365,7 @@ class _BackupScreenState extends State<BackupScreen> {
                   padding: EdgeInsets.fromLTRB(12, 9, 12, 9),
                   decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(12)),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(isFrom ? 'FROM' : 'TO', style: TextStyle(fontFamily: 'JBMono', fontSize: 9.5, letterSpacing: 1.2, color: faint, fontWeight: FontWeight.w700)),
+                    Text(isFrom ? 'From' : 'TO', style: TextStyle(fontFamily: 'Figtree', fontSize: 12, color: faint, fontWeight: FontWeight.w700)),
                     SizedBox(height: 3),
                     Text(_ymd(isFrom ? from : to), style: TextStyle(fontWeight: FontWeight.w600)),
                   ]),
@@ -382,7 +385,7 @@ class _BackupScreenState extends State<BackupScreen> {
               child: Row(children: [
                 Container(width: 18, height: 18, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: fmt == o.$1 ? gold : faint, width: 2)), child: fmt == o.$1 ? Center(child: Container(width: 8, height: 8, decoration: BoxDecoration(shape: BoxShape.circle, color: gold))) : null),
                 SizedBox(width: 12),
-                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(o.$2, style: TextStyle(fontWeight: FontWeight.w700)), Text(o.$3, style: TextStyle(fontSize: 12, color: faint))])),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(o.$2, style: TextStyle(fontWeight: FontWeight.w700)), Text(o.$3, style: TextStyle(fontSize: 13, color: faint))])),
               ]),
             ),
           )),
@@ -417,16 +420,16 @@ class _BackupScreenState extends State<BackupScreen> {
                   final okk = await exportCsv(widget.data);
                   if (!okk) _snack(context, 'No finished workouts to export.');
                 },
-                child: Text('Export as CSV', style: TextStyle(fontSize: 11.5, color: gold, fontWeight: FontWeight.w700)),
+                child: Text('Export as CSV', style: TextStyle(fontSize: 12.5, color: goldTxt, fontWeight: FontWeight.w700)),
               )),
             ),
-          ]), textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: faint)),
+          ]), textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: faint)),
         ),
       ];
 
   @override
   Widget build(BuildContext context) {
-    final title = view == 'copies' ? 'SAFETY COPIES' : (view == 'export' ? 'EXPORT WORKOUTS' : 'BACKUP & RESTORE');
+    final title = view == 'copies' ? 'SAFETY COPIES' : (view == 'export' ? 'EXPORT WORKOUTS' : 'Backup & restore');
     return PopScope(
       canPop: view == 'hub',
       onPopInvokedWithResult: (didPop, _) {
@@ -438,7 +441,7 @@ class _BackupScreenState extends State<BackupScreen> {
           backgroundColor: bg,
           elevation: 0,
           leading: view == 'hub' ? null : PressFx(child: IconButton(icon: Icon(Icons.arrow_back), onPressed: () => setState(() => view = 'hub'))),
-          title: Text(title, style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600)),
+          title: Text(title, style: TextStyle(fontFamily: 'Figtree', fontSize: 18, fontWeight: FontWeight.w600)),
         ),
         body: ListView(padding: EdgeInsets.fromLTRB(16, 6, 16, 30), children: view == 'copies' ? _copies() : (view == 'export' ? _exportPage() : _hub())),
       ),
@@ -572,13 +575,13 @@ Future<void> showRatingSheet(BuildContext context, UserData data, String uid, vo
     context: context,
     isScrollControlled: true,
     backgroundColor: panel,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, set) => Padding(
         padding: EdgeInsets.fromLTRB(20, 16, 20, 16 + MediaQuery.of(ctx).viewInsets.bottom),
         child: SafeArea(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('RATE SAVIORFIT LOGGER', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600, color: txt)),
+            Text('Rate SaviorFit Logger', style: TextStyle(fontFamily: 'Figtree', fontSize: 18, fontWeight: FontWeight.w600, color: txt)),
             SizedBox(height: 12),
             Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               for (int i = 1; i <= 5; i++) PressFx(child: IconButton(iconSize: 38, onPressed: () => set(() => stars = i), icon: Icon(i <= stars ? Icons.star_rounded : Icons.star_outline_rounded, color: i <= stars ? gold : faint))),
@@ -690,114 +693,123 @@ class _SetupWizardState extends State<SetupWizard> {
     }
   }
 
-  Widget _card(String label, String desc, bool sel, VoidCallback tap, {String? chip}) => PressFx(child: GestureDetector(
+  Widget _card(String label, String desc, bool sel, VoidCallback tap) => PressFx(child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: tap,
         child: Container(
           margin: EdgeInsets.only(bottom: 12),
-          padding: EdgeInsets.all(16),
-          decoration: BoxDecoration(color: sel ? gold.withOpacity(.12) : panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: sel ? gold : line, width: sel ? 1.6 : 1)),
+          padding: EdgeInsets.fromLTRB(18, 16, 18, 16),
+          decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(26), border: Border.all(color: sel ? gold : panel, width: 2)),
           child: Row(children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(label, style: TextStyle(fontFamily: 'Oswald', fontSize: 17, fontWeight: FontWeight.w600, color: txt)),
-                SizedBox(height: 2),
-                Text(desc, style: TextStyle(fontSize: 12.5, color: dim)),
+                Text(label, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: txt)),
+                Text(desc, style: TextStyle(fontSize: 15, height: 1.4, color: dim)),
               ]),
             ),
-            if (chip != null) Text(chip, style: TextStyle(fontFamily: 'JBMono', fontSize: 11, color: gold)),
-            SizedBox(width: 8),
-            Icon(sel ? Icons.check_circle : Icons.circle_outlined, color: sel ? gold : faint),
+            Container(width: 30, height: 30, decoration: BoxDecoration(color: sel ? gold : panel2, shape: BoxShape.circle), child: sel ? Icon(Icons.check_rounded, size: 19, color: inkOnGold) : null),
           ]),
         ),
       ));
 
+  Widget _page(String q, String sub, List<Widget> body) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(q, style: TextStyle(fontSize: 33, height: 1.1, letterSpacing: -.3, fontWeight: FontWeight.w700, color: txt)),
+        SizedBox(height: 8),
+        Text(sub, style: TextStyle(fontSize: 16, height: 1.4, color: dim)),
+        SizedBox(height: 24),
+        ...body,
+      ]);
+
   Widget _body() {
     switch (step) {
       case 0:
-        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('What’s your bodyweight?', style: _h),
-          SizedBox(height: 6),
-          Text('Used for accurate load calculations on bodyweight exercises. Change it anytime in Settings.', style: _s),
-          SizedBox(height: 28),
-          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            IconButton.outlined(onPressed: () => _bwStep(-1), icon: Icon(Icons.remove)),
-            SizedBox(width: 16),
-            SizedBox(
-              width: 120,
-              child: TextField(
-                controller: bw,
-                textAlign: TextAlign.center,
-                keyboardType: TextInputType.numberWithOptions(decimal: true),
-                style: TextStyle(fontFamily: 'Oswald', fontSize: 38, fontWeight: FontWeight.w600, color: txt),
-                decoration: InputDecoration(hintText: '0', suffixText: widget.data.unit),
+        Widget b(IconData i, String say, int d) => PressFx(child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => _bwStep(d), child: SizedBox(width: 74, height: 84, child: Icon(i, size: 27, color: txt, semanticLabel: say))));
+        final st = TextStyle(fontSize: 40, height: 1.2, fontWeight: FontWeight.w700, color: txt);
+        return _page('What\u2019s your bodyweight?', 'Used for bodyweight exercises, like pull-ups.', [
+          Container(
+            height: 84,
+            decoration: cardDeco(),
+            child: Row(children: [
+              b(Icons.remove_rounded, 'Less', -1),
+              Expanded(
+                child: Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                  ConstrainedBox(
+                    constraints: BoxConstraints(minWidth: 46, maxWidth: 130),
+                    child: IntrinsicWidth(
+                      child: TextField(
+                        controller: bw,
+                        keyboardType: TextInputType.numberWithOptions(decimal: true),
+                        textAlign: TextAlign.center,
+                        style: st,
+                        decoration: InputDecoration(hintText: widget.data.unit == 'lb' ? '155' : '70', hintStyle: st.copyWith(color: dim.withOpacity(.45)), isCollapsed: true, border: InputBorder.none),
+                      ),
+                    ),
+                  ),
+                  SizedBox(width: 6),
+                  Text(widget.data.unit, style: TextStyle(fontSize: 18, color: dim)),
+                ]),
               ),
-            ),
-            SizedBox(width: 16),
-            IconButton.outlined(onPressed: () => _bwStep(1), icon: Icon(Icons.add)),
-          ]),
+              b(Icons.add_rounded, 'More', 1),
+            ]),
+          ),
         ]);
       case 1:
-        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('What’s your main goal?', style: _h),
-          SizedBox(height: 6),
-          Text('Tunes rep-range suggestions across the app.', style: _s),
-          SizedBox(height: 20),
-          _card('Strength', 'Max power', goal == 'strength', () => setState(() => goal = 'strength'), chip: '1–5 reps'),
-          _card('Hypertrophy', 'Muscle size', goal == 'hypertrophy', () => setState(() => goal = 'hypertrophy'), chip: '8–12 reps'),
-          _card('Endurance', 'Stamina', goal == 'endurance', () => setState(() => goal = 'endurance'), chip: '15–20 reps'),
+        return _page('What\u2019s your main goal?', 'We suggest reps that fit it.', [
+          _card('Strength', 'Max power', goal == 'strength', () => setState(() => goal = 'strength')),
+          _card('Muscle size', 'Grow bigger', goal == 'hypertrophy', () => setState(() => goal = 'hypertrophy')),
+          _card('Endurance', 'Stamina', goal == 'endurance', () => setState(() => goal = 'endurance')),
         ]);
       case 2:
-        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Your training experience?', style: _h),
-          SizedBox(height: 6),
-          Text('Helps us suggest a starting routine that actually fits.', style: _s),
-          SizedBox(height: 20),
-          _card('Beginner', 'New to structured training', level == 'beginner', () => setState(() => level = 'beginner')),
+        return _page('How long have you trained?', 'So your first plan fits you.', [
+          _card('Beginner', 'New to the gym', level == 'beginner', () => setState(() => level = 'beginner')),
           _card('Intermediate', 'Been at it a while', level == 'intermediate', () => setState(() => level = 'intermediate')),
-          _card('Advanced', 'Years of consistent training', level == 'advanced', () => setState(() => level = 'advanced')),
+          _card('Advanced', 'Years of steady training', level == 'advanced', () => setState(() => level = 'advanced')),
         ]);
       case 3:
-        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('How many days a week can you train?', style: _h),
-          SizedBox(height: 6),
-          Text(level == 'intermediate' || level == 'advanced' ? 'Decides whether Coach suggests full-body, upper/lower, or a push/pull/legs split.' : 'Beginners start with a full-body routine. Days a week tells us how often you train.', style: _s),
-          SizedBox(height: 28),
-          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            for (final n in [2, 3, 4, 5, 6])
-              PressFx(child: GestureDetector(
-                onTap: () => setState(() => days = n),
-                child: Container(
-                  width: 54,
-                  height: 54,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: days == n ? gold : panel, border: Border.all(color: days == n ? gold : line)),
-                  child: Text('$n', style: TextStyle(fontFamily: 'Oswald', fontSize: 22, fontWeight: FontWeight.w700, color: days == n ? Color(0xFF1A1300) : txt)),
-                ),
-              )),
+        return _page('How many days a week?', level == 'intermediate' || level == 'advanced' ? 'This decides how we split your muscles.' : 'Beginners start with a full-body plan.', [
+          Row(children: [
+            for (final n in [2, 3, 4, 5, 6]) ...[
+              if (n > 2) SizedBox(width: 8),
+              Expanded(
+                child: PressFx(child: GestureDetector(
+                  onTap: () => setState(() => days = n),
+                  child: Container(
+                    height: 72,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: days == n ? gold : panel, borderRadius: BorderRadius.circular(20)),
+                    child: Text('$n', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: days == n ? inkOnGold : txt)),
+                  ),
+                )),
+              ),
+            ],
           ]),
-          SizedBox(height: 10),
-          Center(child: Text('Days per week', style: TextStyle(fontSize: 12, color: faint))),
         ]);
       default:
         final t = _tpl();
-        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Your starting plan', style: _h),
-          SizedBox(height: 6),
-          Text(_canLoad ? 'Picked from your answers. It loads into today\u2019s workout, ready to log.' : 'You already have sets logged today, so your plan is saved but nothing is loaded over it.', style: _s),
-          SizedBox(height: 18),
+        return _page('Your starting plan', _canLoad ? 'Picked from your answers, ready to log.' : 'You already have sets logged today, so nothing is loaded over them.', [
           if (t != null)
             Container(
-              padding: EdgeInsets.all(16),
-              decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: gold.withOpacity(.5))),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(t.label.toUpperCase(), style: TextStyle(fontFamily: 'Oswald', fontSize: 19, fontWeight: FontWeight.w700, letterSpacing: .6, color: gold)),
-                SizedBox(height: 10),
+              padding: EdgeInsets.fromLTRB(18, 0, 18, 6),
+              decoration: cardDeco(),
+              child: Column(children: [
+                Row(children: [
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(t.label, style: disp(27)),
+                      SizedBox(height: 4),
+                      Text(muscleWords([for (final e in t.exercises) e.muscle]), style: TextStyle(fontSize: 15, height: 1.4, color: dim)),
+                    ]),
+                  ),
+                  SizedBox(width: 118, height: 190, child: BodyStage(id: t.key, look: lookOf([for (final e in t.exercises) (e.muscle, e.sets ?? 3)]), fill: .9)),
+                ]),
                 for (final e in t.exercises)
-                  Padding(
-                    padding: EdgeInsets.symmetric(vertical: 4),
+                  Container(
+                    constraints: BoxConstraints(minHeight: 58),
+                    decoration: BoxDecoration(border: Border(top: BorderSide(color: line))),
                     child: Row(children: [
-                      Expanded(child: Text(e.name, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14))),
-                      if (e.sets != null) Text('${e.sets} sets', style: TextStyle(fontFamily: 'JBMono', fontSize: 11, color: faint)),
+                      if (ExPic.has(e.name)) ...[ExPic(name: e.name, size: 42), SizedBox(width: 14)],
+                      Expanded(child: Text(e.name, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: txt))),
+                      if (e.sets != null) Text('${e.sets} sets', style: TextStyle(fontSize: 15, color: dim)),
                     ]),
                   ),
               ]),
@@ -827,41 +839,33 @@ class _SetupWizardState extends State<SetupWizard> {
     return _tpl() != null && (a == null || (a.exercises.isEmpty));
   }
 
-  TextStyle get _h => TextStyle(fontFamily: 'Oswald', fontSize: 26, fontWeight: FontWeight.w600, color: txt, height: 1.15);
-  TextStyle get _s => TextStyle(fontSize: 13.5, color: dim, height: 1.4);
-
   @override
   Widget build(BuildContext context) {
     final last = step == 4;
     return Scaffold(
-      backgroundColor: bg,
       body: SafeArea(
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(22, 14, 22, 18),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Expanded(child: Row(children: [for (int i = 0; i < 5; i++) Expanded(child: Container(height: 4, margin: EdgeInsets.only(right: 6), decoration: BoxDecoration(color: i <= step ? gold : line, borderRadius: BorderRadius.circular(4))))])),
-              SizedBox(width: 10),
-              PressFx(child: TextButton(onPressed: busy ? null : () => Navigator.pop(context, false), child: Text('Skip', style: TextStyle(color: dim)))),
-            ]),
-            SizedBox(height: 6),
-            Text('Step ${step + 1} of 5', style: TextStyle(fontSize: 12, color: faint)),
-            SizedBox(height: 22),
-            Expanded(child: SingleChildScrollView(child: _body())),
-            Row(children: [
-              if (step > 0) Expanded(child: PressFx(child: OutlinedButton(onPressed: busy ? null : () => setState(() => step--), child: Text('Back')))),
-              if (step > 0) SizedBox(width: 12),
+        child: Column(children: [
+          Padding(
+            padding: EdgeInsets.fromLTRB(20, 12, 8, 0),
+            child: Row(children: [
               Expanded(
-                flex: 2,
-                child: PressFx(child: FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Color(0xFF1A1300), padding: EdgeInsets.symmetric(vertical: 15)),
-                  onPressed: busy ? null : (last ? _finish : () => setState(() => step++)),
-                  child: Text(last ? (_canLoad ? 'Load this plan' : 'Save') : 'Next', style: TextStyle(fontFamily: 'Oswald', fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: 1)),
-                )),
+                child: Semantics(
+                  label: 'Step ${step + 1} of 5',
+                  child: Row(children: [for (int i = 0; i < 5; i++) Expanded(child: AnimatedContainer(duration: Duration(milliseconds: 180), height: 6, margin: EdgeInsets.only(right: 6), decoration: BoxDecoration(color: i <= step ? gold : panel2, borderRadius: BorderRadius.circular(3))))]),
+                ),
               ),
+              TextButton(onPressed: busy ? null : () => Navigator.pop(context, false), child: Text('Skip', style: TextStyle(color: dim))),
             ]),
-          ]),
-        ),
+          ),
+          Expanded(child: SingleChildScrollView(key: ValueKey(step), padding: EdgeInsets.fromLTRB(16, 20, 16, 20), child: _body())),
+          Padding(
+            padding: EdgeInsets.fromLTRB(16, 10, 16, 14),
+            child: Row(children: [
+              if (step > 0) ...[TileBtn('Back', card: true, onTap: busy ? null : () => setState(() => step--)), SizedBox(width: 10)],
+              Expanded(child: TileBtn(busy ? 'One moment\u2026' : (last ? (_canLoad ? 'Load this plan' : 'Save') : 'Next'), onTap: busy ? null : (last ? _finish : () => setState(() => step++)))),
+            ]),
+          ),
+        ]),
       ),
     );
   }

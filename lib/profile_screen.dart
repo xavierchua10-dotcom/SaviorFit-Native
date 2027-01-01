@@ -102,7 +102,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return v is bool ? v : def;
   }
 
-  Widget _onOff(String key, {bool def = true}) => Seg(options: ['ON', 'OFF'], selected: _on(key, def: def) ? 0 : 1, onChanged: (i) => _save(key, i == 0, data.copyWith(settingsPatch: {key: i == 0})));
+  Widget _onOff(String key, {bool def = true}) => Seg(options: ['ON', 'Off'], selected: _on(key, def: def) ? 0 : 1, onChanged: (i) => _save(key, i == 0, data.copyWith(settingsPatch: {key: i == 0})));
 
   Future<void> _pickReminder() async {
     final auto = await showDialog<bool>(
@@ -151,19 +151,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final v = await showModalBottomSheet<int>(
       context: context,
       backgroundColor: panel,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (ctx) => SafeArea(
         child: Padding(
           padding: EdgeInsets.all(18),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('REST TIMER DURATION', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600)),
+            Text('Rest timer duration', style: TextStyle(fontFamily: 'Figtree', fontSize: 18, fontWeight: FontWeight.w600)),
             SizedBox(height: 12),
             Wrap(spacing: 8, runSpacing: 8, children: [
               for (final s in [30, 45, 60, 75, 90, 120, 150, 180, 240, 300])
                 ActionChip(
                   backgroundColor: panel2,
                   side: BorderSide(color: s == data.restSeconds ? gold : line),
-                  label: Text(fmtMMSS(s), style: TextStyle(fontFamily: 'JBMono', fontWeight: FontWeight.w700)),
+                  label: Text(fmtMMSS(s), style: TextStyle(fontFamily: 'Figtree', fontWeight: FontWeight.w700)),
                   onPressed: () => Navigator.pop(ctx, s),
                 ),
             ]),
@@ -179,14 +179,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final v = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: panel,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (ctx) => SafeArea(
         child: Padding(
           padding: EdgeInsets.all(18),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('CARD COLOUR', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600)),
+            Text('Card colour', style: TextStyle(fontFamily: 'Figtree', fontSize: 18, fontWeight: FontWeight.w600)),
             SizedBox(height: 4),
-            Text('The colour at the top of each exercise card', style: TextStyle(color: dim, fontSize: 12.5)),
+            Text('The colour at the top of each exercise card', style: TextStyle(color: dim, fontSize: 13)),
             SizedBox(height: 14),
             Wrap(spacing: 10, runSpacing: 10, children: [
               for (final e in cardColorOptions.entries)
@@ -256,12 +256,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
   static const _pages = <String, List<String>>{
     'account': ['Account', 'Email, profile icon, password'],
     'plan': ['Plan', ''],
-    'work': ['Workout', 'Units, bodyweight & goal, rest timer'],
-    'feel': ['Feedback & alerts', 'Haptics, set flash, notifications'],
-    'look': ['Appearance', 'Dark / light, card colour, style'],
-    'rout': ['Routines & Brief', 'Saved routines and change history'],
-    'data': ['Your data', 'Backup & restore, export, danger zone'],
-    'help': ['Help & about', 'Tour, rate, share, terms, privacy'],
+    'work': ['Workout', 'Units, goal, rest timer, logging'],
+    'feel': ['Feedback and alerts', 'Haptics, notifications, reminders'],
+    'look': ['Appearance', 'Dark or light, card colour'],
+    'rout': ['Routines and brief', 'Saved routines, change history'],
+    'data': ['Your data', 'Backup, export, danger zone'],
+    'help': ['Help and about', 'Tour, rate, share, terms'],
   };
   static const _pageIcons = <String, IconData>{
     'account': Icons.person_outline,
@@ -273,32 +273,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     'data': Icons.storage_rounded,
     'help': Icons.help_outline_rounded,
   };
-
-  Widget _navCard(IconData icon, String title, String sub, VoidCallback onTap, {Color? iconColor, bool plan = false, double top = 12}) {
-    return PressFx(child: GestureDetector(
-      onTap: onTap,
-      child: Container(
-        margin: EdgeInsets.only(top: top),
-        padding: EdgeInsets.all(plan ? 14 : 16),
-        decoration: cardDeco(20),
-        child: Row(children: [
-          Container(
-            width: 46,
-            height: 46,
-            child: Icon(icon, color: dim, size: 26),
-          ),
-          SizedBox(width: 14),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: txt)),
-              if (sub.isNotEmpty) Padding(padding: EdgeInsets.only(top: 2), child: Text(sub, style: TextStyle(fontSize: 13.5, color: dim))),
-            ]),
-          ),
-          Icon(Icons.chevron_right_rounded, color: dim, size: 24),
-        ]),
-      ),
-    ));
-  }
 
   Widget _trainMix() {
     final m = trainMix(data);
@@ -319,7 +293,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Container(
       margin: EdgeInsets.only(top: 26),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('How you train', style: disp(22)),
+        Text('How you train', style: disp(21)),
         SizedBox(height: 6),
         Text.rich(TextSpan(children: span), style: TextStyle(fontSize: 16, color: txt, height: 1.35)),
         Text('Last 4 weeks', style: TextStyle(fontSize: 14, color: dim)),
@@ -347,7 +321,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           onTap: onTap,
           child: Container(
             padding: EdgeInsets.symmetric(vertical: 13),
-            decoration: BoxDecoration(border: first ? null : Border(top: BorderSide(color: line.withOpacity(.55)))),
+            decoration: BoxDecoration(border: first ? null : Border(top: BorderSide(color: line))),
             child: Row(children: [
               Icon(icon, color: dim, size: 24),
               SizedBox(width: 16),
@@ -365,13 +339,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Widget _hub() {
     final ach = achSummary(data);
-    return ListView(padding: EdgeInsets.fromLTRB(20, 14, 20, 112), children: rising([
+    return ListView(padding: EdgeInsets.fromLTRB(16, 8, 16, 100), children: rising([
+      if (data.isGuest)
+        Container(
+          margin: EdgeInsets.only(bottom: 18),
+          padding: EdgeInsets.fromLTRB(18, 16, 18, 18),
+          decoration: cardDeco(),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('Keep your workouts safe', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: txt)),
+            SizedBox(height: 3),
+            Text('Make a free account. Everything you logged comes with you.', style: TextStyle(fontSize: 15, height: 1.4, color: dim)),
+            SizedBox(height: 14),
+            TileBtn('Create account', onTap: _linkGuest),
+          ]),
+        ),
       ProfileHero(data: data, uid: widget.uid, onData: widget.onData),
       _trainMix(),
       Container(
         margin: EdgeInsets.only(top: 24),
         padding: EdgeInsets.symmetric(horizontal: 18, vertical: 4),
-        decoration: cardDeco(24),
+        decoration: cardDeco(),
         child: Column(children: [
           _hubRow(Icons.workspace_premium_outlined, 'Achievements', '${ach.$1} of ${ach.$2} medals', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AchievementsScreen(data: data))), key: TourCtl.key('achCard'), first: true),
           _hubRow(Icons.nightlight_round, 'Rest Day Mode', '10 mini games, recovery, stretches', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => RestDayScreen(data: data, uid: widget.uid, onData: widget.onData))), key: TourCtl.key('restDayCard')),
@@ -387,37 +374,39 @@ class _ProfileScreenState extends State<ProfileScreen> {
     ]));
   }
 
-  Widget _headBtn(IconData icon, VoidCallback onTap) => PressFx(child: GestureDetector(
-        onTap: onTap,
-        child: Container(width: 42, height: 42, decoration: raisedDeco(21), child: Icon(icon, size: 18, color: txt)),
-      ));
-
   Widget _settingsView() {
     final sub = _sub;
     final title = sub == null ? 'Settings' : _pages[sub]![0];
     return Column(children: [
-      Container(
-        padding: EdgeInsets.fromLTRB(16, 12, 16, 12),
-        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: line))),
+      Padding(
+        padding: EdgeInsets.fromLTRB(6, 8, 16, 4),
         child: Row(children: [
-          if (sub != null) ...[_headBtn(Icons.arrow_back_ios_new_rounded, () => setState(() => _sub = null)), SizedBox(width: 12)] else ...[_headBtn(Icons.close, () => setState(() => _settingsOpen = false)), SizedBox(width: 12)],
-          Expanded(child: Text(title, style: disp(27))),
-          if (sub != null) _headBtn(Icons.close, () => setState(() {
-                _settingsOpen = false;
-                _sub = null;
-              })),
+          IconButton(
+            tooltip: 'Back',
+            icon: Icon(Icons.arrow_back_rounded, color: txt),
+            onPressed: () => setState(() {
+              if (sub == null) _settingsOpen = false;
+              _sub = null;
+            }),
+          ),
+          Expanded(child: Text(title, style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700, color: txt))),
         ]),
       ),
       Expanded(
-        child: ListView(padding: EdgeInsets.fromLTRB(16, 6, 16, 40 + MediaQuery.of(context).padding.bottom), children: sub == null ? _settingsHub() : _settingsPage(sub)),
+        child: ListView(key: ValueKey(sub), padding: EdgeInsets.fromLTRB(16, 4, 16, 40 + MediaQuery.of(context).padding.bottom), children: sub == null ? _settingsHub() : _settingsPage(sub)),
       ),
     ]);
   }
 
   List<Widget> _settingsHub() => [
-        SizedBox(height: 4),
-        for (final k in ['account', 'plan', 'work', 'feel', 'look', 'rout', 'data', 'help'])
-          _navCard(_pageIcons[k]!, _pages[k]![0], k == 'plan' ? (data.planLabel == 'Basic' ? 'Basic \u00b7 upgrade for Pro' : data.planLabel) : _pages[k]![1], () => setState(() => _sub = k), plan: k == 'plan', top: k == 'account' ? 0 : 10),
+        Container(
+          padding: EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+          decoration: cardDeco(),
+          child: Column(children: [
+            for (final k in _pages.keys)
+              _hubRow(_pageIcons[k]!, _pages[k]![0], k == 'plan' ? (data.planLabel == 'Basic' ? 'Free trial and plans' : data.planLabel) : _pages[k]![1], () => setState(() => _sub = k), first: k == 'account'),
+          ]),
+        ),
       ];
 
   List<Widget> _settingsPage(String k) {
@@ -481,12 +470,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
         SettingsRow(
           label: 'Rest timer sound',
           sub: 'Chime when rest ends',
-          trailing: Seg(options: ['ON', 'OFF'], selected: data.restSound ? 0 : 1, onChanged: (i) => _save('restTimerSound', i == 0, data.copyWith(restSound: i == 0))),
+          trailing: Seg(options: ['ON', 'Off'], selected: data.restSound ? 0 : 1, onChanged: (i) => _save('restTimerSound', i == 0, data.copyWith(restSound: i == 0))),
         ),
         SettingsRow(
           label: 'Rest timer vibrate',
           sub: 'Vibration pulse when rest ends',
-          trailing: Seg(options: ['ON', 'OFF'], selected: data.restVibrate ? 0 : 1, onChanged: (i) => _save('restTimerVibrate', i == 0, data.copyWith(restVibrate: i == 0))),
+          trailing: Seg(options: ['ON', 'Off'], selected: data.restVibrate ? 0 : 1, onChanged: (i) => _save('restTimerVibrate', i == 0, data.copyWith(restVibrate: i == 0))),
         ),
           ]),
           SectionTitle('Logging', top: 4),
@@ -495,7 +484,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         SettingsRow(
           label: 'Assistant tone',
           sub: 'Roast: the Log Assistant teases you (never your body). Friendly: plain and polite.',
-          trailing: Seg(options: ['ROAST', 'FRIENDLY'], selected: data.rawSettings['assistantTone'] == 'friendly' ? 1 : 0, onChanged: (i) => _save('assistantTone', i == 1 ? 'friendly' : 'roast', data.copyWith(settingsPatch: {'assistantTone': i == 1 ? 'friendly' : 'roast'}))),
+          trailing: Seg(options: ['Roast', 'Friendly'], selected: data.rawSettings['assistantTone'] == 'friendly' ? 1 : 0, onChanged: (i) => _save('assistantTone', i == 1 ? 'friendly' : 'roast', data.copyWith(settingsPatch: {'assistantTone': i == 1 ? 'friendly' : 'roast'}))),
         ),
         SettingsRow(label: 'Pre-fill sets', sub: 'Weight and reps boxes start with last time’s numbers. Tap to change.', trailing: _onOff('prefillSets')),
         SettingsRow(label: 'Session summary', sub: 'When you finish a session, see how each exercise did compared with last time.', trailing: _onOff('sessionSummary')),
@@ -508,7 +497,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         SettingsRow(
           label: 'Haptic feedback',
           sub: 'Short vibration when you log a set, hit a PR, finish a session',
-          trailing: Seg(options: ['ON', 'OFF'], selected: data.haptic ? 0 : 1, onChanged: (i) => _save('hapticFeedback', i == 0, data.copyWith(haptic: i == 0))),
+          trailing: Seg(options: ['ON', 'Off'], selected: data.haptic ? 0 : 1, onChanged: (i) => _save('hapticFeedback', i == 0, data.copyWith(haptic: i == 0))),
         ),
         SettingsRow(label: 'Set flash effect', sub: 'Pulses the sets counter when you log a set', trailing: _onOff('setFlashEffect')),
           ]),
@@ -517,9 +506,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
         SettingsRow(
           label: 'Notifications',
           sub: data.isGuest ? 'Create an account to turn this on' : 'A ping when your rest timer ends, even with the app closed',
-          trailing: Seg(options: ['ON', 'OFF'], selected: (data.rawDoc['fcmToken'] is String && '${data.rawDoc['fcmToken']}'.isNotEmpty) ? 0 : 1, onChanged: (i) => _togglePush(i == 0)),
+          trailing: Seg(options: ['ON', 'Off'], selected: (data.rawDoc['fcmToken'] is String && '${data.rawDoc['fcmToken']}'.isNotEmpty) ? 0 : 1, onChanged: (i) => _togglePush(i == 0)),
         ),
-        SettingsRow(label: 'Workout reminder', sub: 'On days you usually train (every other day until we know them). Skipped if you already worked out.', trailing: Seg(options: ['ON', 'OFF'], selected: _on('workoutReminder', def: true) ? 0 : 1, onChanged: (i) async {
+        SettingsRow(label: 'Workout reminder', sub: 'On days you usually train (every other day until we know them). Skipped if you already worked out.', trailing: Seg(options: ['ON', 'Off'], selected: _on('workoutReminder', def: true) ? 0 : 1, onChanged: (i) async {
           if (i == 0) await LocalNotif.ask();
           await _save('workoutReminder', i == 0, data.copyWith(settingsPatch: {'workoutReminder': i == 0}));
         })),
@@ -583,7 +572,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: Padding(
           padding: EdgeInsets.only(top: 4, bottom: 10),
           child: Row(children: [
-            Text('DANGER ZONE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.4, color: Color(0xFFC1443C))),
+            Text('Danger zone', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFFC1443C))),
             SizedBox(width: 6),
             Icon(_dangerOpen ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down, size: 18, color: Color(0xFFC1443C)),
           ]),
@@ -606,7 +595,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         SettingsRow(label: 'Terms of Service', trailing: SrAction('View', onTap: () => launchUrl(Uri.parse('https://saviorfitlogger.com/terms.html'), mode: LaunchMode.externalApplication))),
         SettingsRow(label: 'Privacy Policy', trailing: SrAction('View', onTap: () => launchUrl(Uri.parse('https://saviorfitlogger.com/privacy.html'), mode: LaunchMode.externalApplication))),
       ]),
-      Padding(padding: EdgeInsets.only(top: 18), child: Center(child: Text('SaviorFit Logger\nMade by Savior · beatboxer & indie developer from Malaysia', textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: faint, height: 1.5)))),
+      Padding(padding: EdgeInsets.only(top: 18), child: Center(child: Text('SaviorFit Logger\nMade by Savior · beatboxer & indie developer from Malaysia', textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: faint, height: 1.5)))),
         ];
     }
   }

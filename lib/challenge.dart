@@ -123,19 +123,19 @@ class _ChallengeCardState extends State<ChallengeCard> {
       decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: done ? ok.withOpacity(.6) : line)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Text('DAILY CHALLENGE', style: TextStyle(color: dim, fontSize: 11, letterSpacing: 1.2, fontWeight: FontWeight.w700)),
+          Text('Daily challenge', style: TextStyle(color: dim, fontSize: 12.5, fontWeight: FontWeight.w700)),
           Spacer(),
           Icon(Icons.local_fire_department, color: gold, size: 16),
           SizedBox(width: 3),
-          Text(streak > 0 ? '$streak-day streak' : 'Start a streak', style: TextStyle(color: gold, fontSize: 12, fontWeight: FontWeight.w700)),
+          Text(streak > 0 ? '$streak-day streak' : 'Start a streak', style: TextStyle(color: goldTxt, fontSize: 13, fontWeight: FontWeight.w700)),
         ]),
         SizedBox(height: 8),
         Row(children: [
-          if (done) ...[Icon(Icons.check_circle, color: ok), SizedBox(width: 8)],
-          Expanded(child: Text(ch.name.toUpperCase(), style: TextStyle(fontFamily: 'Oswald', fontSize: 20, fontWeight: FontWeight.w700))),
+          if (done) ...[Icon(Icons.check_circle, color: okTxt), SizedBox(width: 8)],
+          Expanded(child: Text(calm(ch.name), style: TextStyle(fontFamily: 'Figtree', fontSize: 20, fontWeight: FontWeight.w700))),
         ]),
         SizedBox(height: 4),
-        Text(done ? 'Done for today. Best streak $best.' : (ch.reps ? 'Chip away at it any time today.' : 'Do it in rounds. Tap when you have hit the time.'), style: TextStyle(color: dim, fontSize: 12)),
+        Text(done ? 'Done for today. Best streak $best.' : (ch.reps ? 'Chip away at it any time today.' : 'Do it in rounds. Tap when you have hit the time.'), style: TextStyle(color: dim, fontSize: 13)),
         SizedBox(height: 12),
         if (done)
           PressFx(child: TextButton(
@@ -146,7 +146,7 @@ class _ChallengeCardState extends State<ChallengeCard> {
           if (ch.reps) ...[
             ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: (n / ch.target).clamp(0, 1).toDouble(), minHeight: 10, backgroundColor: panel2, color: gold)),
             SizedBox(height: 6),
-            Text('$n / ${ch.target}', style: TextStyle(fontFamily: 'JBMono', fontWeight: FontWeight.w700)),
+            Text('$n / ${ch.target}', style: TextStyle(fontFamily: 'Figtree', fontWeight: FontWeight.w700)),
             SizedBox(height: 10),
           ],
           if (ch.reps) ...[

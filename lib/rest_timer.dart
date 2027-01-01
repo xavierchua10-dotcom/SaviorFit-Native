@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'local_notif.dart';
 import 'push.dart';
 import 'theme.dart';
+import 'widgets.dart';
 
 class RestTimer extends ChangeNotifier {
   DateTime? _endsAt;
@@ -140,22 +141,14 @@ Future<void> showRestPicker(BuildContext context, int defaultSecs, RestTimer tim
   final secs = await showModalBottomSheet<int>(
     context: context,
     backgroundColor: panel,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
     builder: (ctx) => SafeArea(
       child: Padding(
-        padding: EdgeInsets.all(18),
+        padding: EdgeInsets.fromLTRB(20, 24, 20, 20),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('REST TIMER', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600)),
+          Text('Rest timer', style: disp(25)),
           SizedBox(height: 12),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final v in [30, 45, 60, 90, 120, 150, 180, 240])
-              ActionChip(
-                backgroundColor: panel2,
-                side: BorderSide(color: v == defaultSecs ? gold : line),
-                label: Text(fmtMMSS(v), style: TextStyle(fontFamily: 'JBMono', fontWeight: FontWeight.w700)),
-                onPressed: () => Navigator.pop(ctx, v),
-              ),
-          ]),
+          PickGrid(items: [30, 45, 60, 90, 120, 150, 180, 240], selected: defaultSecs, label: fmtMMSS, columns: 4, onPick: (v) => Navigator.pop(ctx, v)),
         ]),
       ),
     ),

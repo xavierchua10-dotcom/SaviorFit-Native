@@ -59,12 +59,12 @@ Future<void> showBell(BuildContext context, UserData d, VoidCallback onUpgrade) 
   return showModalBottomSheet<void>(
     context: context,
     backgroundColor: panel,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
     builder: (ctx) => SafeArea(
       child: Padding(
         padding: EdgeInsets.fromLTRB(18, 18, 18, 22),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('NOTIFICATIONS', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600, letterSpacing: .8, color: txt)),
+          Text('Notifications', style: TextStyle(fontFamily: 'Figtree', fontSize: 18, fontWeight: FontWeight.w600, color: txt)),
           SizedBox(height: 12),
           if (list.isEmpty) Padding(padding: EdgeInsets.symmetric(vertical: 24), child: Center(child: Text('You are all caught up.', style: TextStyle(color: dim)))),
           for (final n in list)
@@ -80,7 +80,7 @@ Future<void> showBell(BuildContext context, UserData d, VoidCallback onUpgrade) 
                 if (n.action != null) Padding(padding: EdgeInsets.only(top: 10), child: PressFx(child: GestureDetector(onTap: () {
                   Navigator.pop(ctx);
                   onUpgrade();
-                }, child: Text(n.action!.toUpperCase(), style: TextStyle(fontFamily: 'Oswald', fontSize: 13, letterSpacing: 1, color: gold, fontWeight: FontWeight.w700))))),
+                }, child: Text(n.action!, style: TextStyle(fontFamily: 'Figtree', fontSize: 13, color: goldTxt, fontWeight: FontWeight.w700))))),
               ]),
             ),
         ]),
@@ -170,7 +170,7 @@ List<Badge3> computeBadges(UserData d) {
 }
 
 const _tierCol = [Color(0xFF555B66), Color(0xFFC98A52), Color(0xFFC4CAD3), Color(0xFFF2B134)];
-const _tierName = ['LOCKED', 'BRONZE', 'SILVER', 'GOLD'];
+const _tierName = ['Locked', 'Bronze', 'Silver', 'Gold'];
 const _icon = {'workouts': Icons.fitness_center, 'streak': Icons.local_fire_department, 'prs': Icons.emoji_events, 'volume': Icons.scale, 'heavy': Icons.bolt, 'cardio': Icons.directions_run, 'variety': Icons.explore, 'reps': Icons.repeat, 'gamer': Icons.sports_esports};
 
 class AchievementsScreen extends StatelessWidget {
@@ -182,9 +182,9 @@ class AchievementsScreen extends StatelessWidget {
     final got = list.where((b) => b.tier > 0).length;
     return Scaffold(
       backgroundColor: bg,
-      appBar: AppBar(backgroundColor: bg, elevation: 0, iconTheme: IconThemeData(color: txt), title: Text('Achievements', style: TextStyle(fontFamily: 'Oswald', fontWeight: FontWeight.w600, color: txt))),
+      appBar: AppBar(backgroundColor: bg, elevation: 0, iconTheme: IconThemeData(color: txt), title: Text('Achievements', style: TextStyle(fontFamily: 'Figtree', fontWeight: FontWeight.w600, color: txt))),
       body: ListView(padding: EdgeInsets.fromLTRB(16, 4, 16, 40), children: [
-        Text('$got of ${list.length} unlocked', style: TextStyle(color: dim, fontFamily: 'JBMono', fontSize: 12)),
+        Text('$got of ${list.length} unlocked', style: TextStyle(color: dim, fontFamily: 'Figtree', fontSize: 13)),
         SizedBox(height: 12),
         for (final b in list)
           Container(
@@ -202,17 +202,17 @@ class AchievementsScreen extends StatelessWidget {
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
                   Expanded(child: Text(b.name, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: txt))),
-                  Text(_tierName[b.tier], style: TextStyle(fontFamily: 'JBMono', fontSize: 10, letterSpacing: 1, fontWeight: FontWeight.w700, color: _tierCol[b.tier])),
+                  Text(_tierName[b.tier], style: TextStyle(fontFamily: 'Figtree', fontSize: 12, fontWeight: FontWeight.w700, color: _tierCol[b.tier])),
                 ]),
                 SizedBox(height: 2),
-                Text(b.desc.replaceAll('{n}', b.fmt(b.next ?? b.lv[2])), style: TextStyle(fontSize: 12.5, color: dim)),
+                Text(b.desc.replaceAll('{n}', b.fmt(b.next ?? b.lv[2])), style: TextStyle(fontSize: 13, color: dim)),
                 SizedBox(height: 8),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(4),
                   child: LinearProgressIndicator(value: b.next == null ? 1 : (b.value / b.next!).clamp(0, 1).toDouble(), minHeight: 5, backgroundColor: line, valueColor: AlwaysStoppedAnimation(_tierCol[math.min(3, b.tier + 1)])),
                 ),
                 SizedBox(height: 3),
-                Text(b.next == null ? 'Max level' : '${b.fmt(b.value)} / ${b.fmt(b.next!)}', style: TextStyle(fontFamily: 'JBMono', fontSize: 10.5, color: faint)),
+                Text(b.next == null ? 'Max level' : '${b.fmt(b.value)} / ${b.fmt(b.next!)}', style: TextStyle(fontFamily: 'Figtree', fontSize: 12, color: faint)),
               ])),
             ]),
           ),

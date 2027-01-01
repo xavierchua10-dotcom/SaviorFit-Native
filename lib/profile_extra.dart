@@ -40,14 +40,14 @@ Future<void> pickAvatar(BuildContext context, UserData data, String uid, void Fu
   final res = await showModalBottomSheet<String>(
     context: context,
     backgroundColor: panel,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
     builder: (ctx) => SafeArea(
       child: Padding(
         padding: EdgeInsets.fromLTRB(20, 16, 20, 20),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('PROFILE ICON', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600, color: txt)),
+          Text('Profile icon', style: TextStyle(fontFamily: 'Figtree', fontSize: 18, fontWeight: FontWeight.w600, color: txt)),
           SizedBox(height: 4),
-          Text('Choose how your account appears', style: TextStyle(fontSize: 12.5, color: dim)),
+          Text('Choose how your account appears', style: TextStyle(fontSize: 13, color: dim)),
           SizedBox(height: 16),
           Wrap(spacing: 16, runSpacing: 16, children: [
             for (final k in avatarOrder)
@@ -83,28 +83,28 @@ Future<void> editProfileSheet(BuildContext context, UserData data, String uid, v
     context: context,
     isScrollControlled: true,
     backgroundColor: panel,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, set) => Padding(
         padding: EdgeInsets.fromLTRB(20, 16, 20, 16 + MediaQuery.of(ctx).viewInsets.bottom),
         child: SafeArea(
           child: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('EDIT PROFILE', style: TextStyle(fontFamily: 'Oswald', fontSize: 18, fontWeight: FontWeight.w600, color: txt)),
+              Text('Edit profile', style: TextStyle(fontFamily: 'Figtree', fontSize: 18, fontWeight: FontWeight.w600, color: txt)),
               SizedBox(height: 4),
-              Text('Powers real load tracking for bodyweight exercises and shapes how Pro Tips suggests your next set.', style: TextStyle(fontSize: 12.5, color: dim, height: 1.4)),
+              Text('Powers real load tracking for bodyweight exercises and shapes how Pro Tips suggests your next set.', style: TextStyle(fontSize: 13, color: dim, height: 1.4)),
               SizedBox(height: 16),
-              Text('YOUR BODYWEIGHT', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.2, color: faint)),
-              TextField(controller: c, keyboardType: TextInputType.numberWithOptions(decimal: true), style: TextStyle(fontFamily: 'Oswald', fontSize: 30, fontWeight: FontWeight.w600, color: txt), decoration: InputDecoration(hintText: '—', suffixText: data.unit.toUpperCase())),
+              Text('Your bodyweight', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: faint)),
+              TextField(controller: c, keyboardType: TextInputType.numberWithOptions(decimal: true), style: TextStyle(fontFamily: 'Figtree', fontSize: 30, fontWeight: FontWeight.w600, color: txt), decoration: InputDecoration(hintText: '—', suffixText: data.unit)),
               SizedBox(height: 16),
-              Text('EXPERIENCE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.2, color: faint)),
+              Text('Experience', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: faint)),
               SizedBox(height: 8),
               Wrap(spacing: 8, children: [
                 for (final l in levels)
                   ChoiceChip(label: Text(l.$2), selected: exp == l.$1, selectedColor: gold, backgroundColor: panel2, labelStyle: TextStyle(fontWeight: FontWeight.w700, color: exp == l.$1 ? Color(0xFF1A1300) : dim), onSelected: (_) => set(() => exp = l.$1)),
               ]),
               SizedBox(height: 16),
-              Text('TRAINING GOAL', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.2, color: faint)),
+              Text('Training goal', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: faint)),
               SizedBox(height: 8),
               for (final g in goals)
                 PressFx(child: GestureDetector(
@@ -114,8 +114,8 @@ Future<void> editProfileSheet(BuildContext context, UserData data, String uid, v
                     padding: EdgeInsets.all(14),
                     decoration: BoxDecoration(color: goal == g.$1 ? gold.withOpacity(.12) : panel2, borderRadius: BorderRadius.circular(14), border: Border.all(color: goal == g.$1 ? gold : line)),
                     child: Row(children: [
-                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(g.$2, style: TextStyle(fontFamily: 'Oswald', fontSize: 16, fontWeight: FontWeight.w600, color: txt)), Text(g.$3, style: TextStyle(fontSize: 12, color: dim))])),
-                      Text(g.$4, style: TextStyle(fontFamily: 'JBMono', fontSize: 11, color: gold)),
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(g.$2, style: TextStyle(fontFamily: 'Figtree', fontSize: 16, fontWeight: FontWeight.w600, color: txt)), Text(g.$3, style: TextStyle(fontSize: 13, color: dim))])),
+                      Text(g.$4, style: TextStyle(fontFamily: 'Figtree', fontSize: 12.5, color: goldTxt)),
                     ]),
                   ),
                 )),

@@ -31,7 +31,7 @@ class TellBar extends StatelessWidget {
               width: h - 10,
               height: h - 10,
               color: Colors.transparent,
-              child: Icon(Icons.mic_none_rounded, size: slim ? 23 : 25, color: Pal.light ? Color(0xFF9A6700) : gold),
+              child: Icon(Icons.mic_none_rounded, size: slim ? 23 : 25, color: goldTxt),
             ),
           )),
         ]),

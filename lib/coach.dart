@@ -61,9 +61,9 @@ const _focusWhy = {
   'endurance': 'Lighter weights, 15 reps, short rests, then steady cardio.',
 };
 const _focusFull = {
-  'general': ('FULL BODY', 'Full body', ['Quads', 'Chest', 'Back', 'Hamstrings', 'Shoulders', 'Core', 'Glutes']),
-  'endurance': ('ENDURANCE', 'Endurance', ['Quads', 'Chest', 'Back', 'Hamstrings', 'Shoulders', 'Core', 'Glutes']),
-  'calisthenics': ('BODYWEIGHT', 'Bodyweight', ['Chest', 'Back', 'Quads', 'Triceps', 'Core', 'Shoulders', 'Glutes']),
+  'general': ('Full body', 'Full body', ['Quads', 'Chest', 'Back', 'Hamstrings', 'Shoulders', 'Core', 'Glutes']),
+  'endurance': ('Endurance', 'Endurance', ['Quads', 'Chest', 'Back', 'Hamstrings', 'Shoulders', 'Core', 'Glutes']),
+  'calisthenics': ('Bodyweight', 'Bodyweight', ['Chest', 'Back', 'Quads', 'Triceps', 'Core', 'Shoulders', 'Glutes']),
 };
 final _aches = {
   'Shoulder': (['Shoulders'], RegExp(r'overhead|shoulder press|military|upright row|\bdips?\b|lateral raise|front raise|arnold|handstand', caseSensitive: false), 'Skipped overhead pressing and dips for your shoulder.'),
