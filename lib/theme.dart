@@ -23,6 +23,9 @@ Color get okTxt => Pal.light ? const Color(0xFF237A43) : const Color(0xFF5FC47C)
 const good = Color(0xFF3DC273);
 const blue = Color(0xFF57C7E0);
 
+/// Blue for words and numbers: darker on the light theme so it stays easy to read.
+Color get blueTxt => Pal.light ? const Color(0xFF1B7F98) : blue;
+
 // ---------------------------------------------------------------- Tiles: flat rounded blocks, one gold button, big plain words.
 const inkOnGold = Color(0xFF1A1405);
 

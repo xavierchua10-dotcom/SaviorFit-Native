@@ -277,44 +277,62 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _trainMix() {
     final m = trainMix(data);
     if (m == null) return SizedBox.shrink();
-    const names = {'s': 'strength', 'm': 'size', 'e': 'endurance'};
-    final keys = ['s', 'm', 'e']..sort((a, b) => m.c[b]!.compareTo(m.c[a]!));
-    final top = keys.first;
-    final share = m.c[top]! / m.total;
-    final span = share >= .5
-        ? [TextSpan(text: 'Most of your sets are for '), TextSpan(text: names[top], style: TextStyle(fontWeight: FontWeight.w700))]
-        : [TextSpan(text: 'A mix of '), TextSpan(text: names[keys[0]], style: TextStyle(fontWeight: FontWeight.w700)), TextSpan(text: ' and '), TextSpan(text: names[keys[1]], style: TextStyle(fontWeight: FontWeight.w700))];
-    final shade = {for (int i = 0; i < 3; i++) keys[i]: [gold, gold.withOpacity(.5), panel3][i]};
-    Widget leg(String k, String t) => Row(mainAxisSize: MainAxisSize.min, children: [
-          Container(width: 8, height: 8, decoration: BoxDecoration(color: shade[k], shape: BoxShape.circle)),
-          SizedBox(width: 6),
-          Text(t, style: TextStyle(fontSize: 14, color: k == top ? txt : dim, fontWeight: k == top ? FontWeight.w600 : FontWeight.w400)),
-        ]);
+    const names = {'s': 'Strength', 'm': 'Size', 'e': 'Endurance'};
+    final keys = ['s', 'm', 'e'].where((k) => m.c[k]! > 0).toList()..sort((a, b) => m.c[b]!.compareTo(m.c[a]!));
+    final cols = [gold, blue, dim];
     return Container(
-      margin: EdgeInsets.only(top: 26),
+      margin: EdgeInsets.only(top: 10),
+      padding: EdgeInsets.all(16),
+      decoration: cardDeco(),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('How you train', style: disp(21)),
-        SizedBox(height: 6),
-        Text.rich(TextSpan(children: span), style: TextStyle(fontSize: 16, color: txt, height: 1.35)),
-        Text('Last 4 weeks', style: TextStyle(fontSize: 14, color: dim)),
-        SizedBox(height: 14),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(7),
-          child: SizedBox(
-            height: 14,
-            child: Row(children: [
-              for (final k in ['s', 'm', 'e'])
-                if (m.c[k]! > 0) Expanded(flex: m.c[k]!, child: Container(margin: EdgeInsets.only(right: k == 'e' ? 0 : 3), decoration: BoxDecoration(color: shade[k], borderRadius: BorderRadius.circular(2)))),
-            ]),
-          ),
+        Row(children: [
+          Expanded(child: Text('How you train', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: txt))),
+          Text('Last 4 weeks', style: TextStyle(fontSize: 13.5, color: dim)),
+        ]),
+        SizedBox(height: 13),
+        SizedBox(
+          height: 10,
+          child: Row(children: [
+            for (int i = 0; i < keys.length; i++) ...[
+              if (i > 0) SizedBox(width: 3),
+              Expanded(flex: m.c[keys[i]]!, child: Container(decoration: BoxDecoration(color: cols[i], borderRadius: BorderRadius.circular(5)))),
+            ],
+          ]),
         ),
-        SizedBox(height: 10),
-        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [leg('s', 'Strength'), leg('m', 'Size'), leg('e', 'Endurance')]),
+        SizedBox(height: 11),
+        Wrap(spacing: 16, runSpacing: 4, children: [
+          for (int i = 0; i < keys.length; i++)
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              Container(width: 9, height: 9, decoration: BoxDecoration(color: cols[i], shape: BoxShape.circle)),
+              SizedBox(width: 7),
+              Text('${names[keys[i]]} ${(100 * m.c[keys[i]]! / m.total).round()}%', style: TextStyle(fontSize: 14, color: txt)),
+            ]),
+        ]),
       ]),
     );
   }
 
-  Widget _hubRow(IconData icon, String title, String sub, VoidCallback onTap, {Key? key, bool first = false}) => KeyedSubtree(
+  /// A small square tile that opens a page.
+  Widget _box(IconData icon, String title, String sub, VoidCallback onTap, {Key? key}) => Expanded(
+        child: KeyedSubtree(
+          key: key,
+          child: PressFx(child: GestureDetector(
+            onTap: onTap,
+            child: Container(
+              padding: EdgeInsets.all(16),
+              decoration: cardDeco(),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Icon(icon, size: 24, color: goldTxt),
+                SizedBox(height: 8),
+                FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(title, maxLines: 1, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: txt))),
+                FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(sub, maxLines: 1, style: TextStyle(fontSize: 13.5, color: dim))),
+              ]),
+            ),
+          )),
+        ),
+      );
+
+  Widget _hubRow(IconData icon, String title, String sub, VoidCallback onTap, {Key? key, bool first = false, Color? color}) => KeyedSubtree(
         key: key,
         child: PressFx(child: GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -323,7 +341,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             padding: EdgeInsets.symmetric(vertical: 13),
             decoration: BoxDecoration(border: first ? null : Border(top: BorderSide(color: line))),
             child: Row(children: [
-              Icon(icon, color: dim, size: 24),
+              Icon(icon, color: color ?? dim, size: 24),
               SizedBox(width: 16),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -342,7 +360,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return ListView(padding: EdgeInsets.fromLTRB(16, 8, 16, 100), children: rising([
       if (data.isGuest)
         Container(
-          margin: EdgeInsets.only(bottom: 18),
+          margin: EdgeInsets.only(bottom: 10),
           padding: EdgeInsets.fromLTRB(18, 16, 18, 18),
           decoration: cardDeco(),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -354,23 +372,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ]),
         ),
       ProfileHero(data: data, uid: widget.uid, onData: widget.onData),
+      SizedBox(height: 10),
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _box(Icons.emoji_events_outlined, 'Achievements', '${ach.$1} of ${ach.$2} medals', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AchievementsScreen(data: data))), key: TourCtl.key('achCard')),
+        SizedBox(width: 10),
+        _box(Icons.nightlight_outlined, 'Rest day', '10 mini games', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => RestDayScreen(data: data, uid: widget.uid, onData: widget.onData))), key: TourCtl.key('restDayCard')),
+      ]),
+      SizedBox(height: 10),
+      BestLifts(data: data),
       _trainMix(),
-      Container(
-        margin: EdgeInsets.only(top: 24),
-        padding: EdgeInsets.symmetric(horizontal: 18, vertical: 4),
-        decoration: cardDeco(),
-        child: Column(children: [
-          _hubRow(Icons.workspace_premium_outlined, 'Achievements', '${ach.$1} of ${ach.$2} medals', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AchievementsScreen(data: data))), key: TourCtl.key('achCard'), first: true),
-          _hubRow(Icons.nightlight_round, 'Rest Day Mode', '10 mini games, recovery, stretches', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => RestDayScreen(data: data, uid: widget.uid, onData: widget.onData))), key: TourCtl.key('restDayCard')),
-          if (data.isDev) _hubRow(Icons.groups_outlined, 'Trainer', 'Your clients and invites', () => _toast('Trainer mode is not in the native app yet.')),
-          if (widget.onPro != null) _hubRow(Icons.star_outline_rounded, 'SaviorFit Pro', data.isPro ? data.planLabel : 'Free trial and plans', widget.onPro!),
-          if (widget.onBell != null) _hubRow(Icons.notifications_none_rounded, 'Notifications', 'Trial, reminders and updates', widget.onBell!, key: TourCtl.key('bellRow')),
-          _hubRow(Icons.settings_outlined, 'Settings', 'Account, units, rest timer, data', () => setState(() {
-                _settingsOpen = true;
-                _sub = null;
-              })),
-        ]),
-      ),
+      if (widget.onPro != null || data.isDev)
+        Container(
+          margin: EdgeInsets.only(top: 10),
+          padding: EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+          decoration: cardDeco(),
+          child: Column(children: [
+            if (widget.onPro != null) _hubRow(Icons.star_outline_rounded, 'SaviorFit Pro', data.isPro ? data.planLabel : 'Free trial and plans', widget.onPro!, first: true, color: goldTxt),
+            if (data.isDev) _hubRow(Icons.groups_outlined, 'Trainer', 'Your clients and invites', () => _toast('Trainer mode is not in the native app yet.'), first: widget.onPro == null),
+          ]),
+        ),
     ]));
   }
 

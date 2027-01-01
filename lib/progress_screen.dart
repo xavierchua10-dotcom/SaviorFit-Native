@@ -8,6 +8,7 @@ import 'celebrate.dart';
 import 'models.dart';
 import 'pro.dart';
 import 'steps.dart';
+import 'tap_chart.dart';
 import 'steps_ui.dart';
 import 'progress_share.dart';
 import 'tips.dart';
@@ -59,16 +60,12 @@ class _ProgressScreenState extends State<ProgressScreen> {
   bool stepsMode = false;
   String? cardioAct;
   int view = 0;
-  int page = 0;
-  final pc = PageController();
+  bool topSet = false; // the chart shows the top set instead of the 1 rep max
+  bool asBars = false;
+  bool whyOpen = false; // the whole tip
+  int? sel; // the point you tapped (null = the newest)
 
   UserData get data => widget.data;
-
-  @override
-  void dispose() {
-    pc.dispose();
-    super.dispose();
-  }
 
   /// Exercise names with finished strength sets, most recently done first.
   List<String> _names() {
@@ -169,7 +166,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
 
   Future<void> _choose(List<String> names) async {
     final cn = cardioActivityNames(data);
-    final all = [...names, for (final c in cn) 'cardio:$c'];
+    final all = [...names, if (cn.length > 1) 'cardio:__all', for (final c in cn) 'cardio:$c'];
     final v = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
@@ -185,6 +182,8 @@ class _ProgressScreenState extends State<ProgressScreen> {
       } else {
         cardioMode = false;
         picked = v;
+        sel = null;
+        whyOpen = false;
       }
     });
     widget.onKind?.call(v.startsWith('cardio:') ? 'Cardio' : 'Strength');
@@ -250,7 +249,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
           data: data,
           act: cardioAct,
           onAdd: InsightsCtl.addCardio,
-          onPick: () => _choose(names),
+          onPick: () => _choose(widget.kind != null ? const [] : names),
           onPro: widget.onPro ?? () {},
           uid: widget.uid,
           onData: widget.onData,
@@ -263,8 +262,8 @@ class _ProgressScreenState extends State<ProgressScreen> {
     final all = _points(name);
     final vw = _pro ? view : 0;
     final pts = _bucket(_applyWin(all), vw);
-    final showWeight = _pro && !hold && pts.length >= 2 && all.any((p) => p.top > 0);
-    final trendCol = all.length >= 2 && all.last.e1rm < all.first.e1rm ? Color(0xFFE0645C) : gold; // red only when it went down
+    final canTop = !hold && all.any((p) => p.top > 0);
+    final showTop = topSet && canTop && _pro;
     final fac = hold ? 1.0 : data.factor;
     final last = all.isNotEmpty ? all.last : null;
     final prev = all.length > 1 ? all[all.length - 2] : null;
@@ -280,185 +279,191 @@ class _ProgressScreenState extends State<ProgressScreen> {
     }();
     String d(double kg) => hold ? kg.round().toString() : data.w(kg);
 
-    Widget delta(double now, double before) {
-      final diff = now - before;
-      if (diff.abs() < 0.05) return SizedBox.shrink();
-      final up = diff > 0;
-      return Container(
-        margin: EdgeInsets.only(left: 8),
-        padding: EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-        decoration: BoxDecoration(color: (up ? ok : Color(0xFFC1443C)).withValues(alpha: .15), borderRadius: BorderRadius.circular(8)),
-        child: Text('${up ? '▲' : '▼'} ${d(diff.abs())}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: up ? ok : Color(0xFFE0645C))),
-      );
+    final unit = hold ? 'sec' : data.unit;
+    final at = pts.isEmpty ? 0 : (sel ?? pts.length - 1).clamp(0, pts.length - 1);
+    double val(_Pt p) => showTop ? p.top : p.e1rm;
+    final now = pts.isEmpty ? 0.0 : val(pts[at]);
+    final diff = at > 0 ? now - val(pts[at - 1]) : 0.0;
+    final bestV = all.isEmpty ? 0.0 : all.map(val).reduce((a, b) => a > b ? a : b);
+    String when(int i) => vw == 0 ? _fmtShort(pts[i].when) : (vw == 1 ? 'Week of ${pts[i].label}' : pts[i].label);
+    void share() {
+      if (last == null) return;
+      if (!hold && all.length >= 2 && all.any((p) => p.top > 0)) {
+        shareProgressCard(context, name: name, muscle: muscle, pts: [for (final p in all) SharePt(p.when, p.e1rm, p.top)], prCount: prs.length, fmt: d, unit: unit);
+        return;
+      }
+      final dtxt = prev == null ? '' : ' (${last.e1rm >= prev.e1rm ? '+' : '-'}${d((last.e1rm - prev.e1rm).abs())} $unit vs last time)';
+      Share.share(hold
+          ? 'My $name progress: latest hold ${d(last.top)} s, best ${d(bestE)} s$dtxt. Tracked with SaviorFit Logger.'
+          : 'My $name progress: top set ${d(last.top)} $unit, est. 1RM ${d(bestE)} $unit$dtxt. Tracked with SaviorFit Logger.');
     }
 
-    final unit = hold ? 'sec' : data.unit;
-    final up = last != null && prev != null ? last.e1rm - prev.e1rm : 0.0;
-    return ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, 100), children: [
+    final red = Pal.light ? Color(0xFFB23A32) : Color(0xFFE87C74);
+    return ListView(padding: EdgeInsets.fromLTRB(16, 14, 16, 100), children: [
       kindSwitch(),
-      PressFx(child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => _choose(names),
-        child: Row(children: [
-          ExPic(name: name, size: 56),
-          SizedBox(width: 14),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: disp(23, h: 1.18)),
-              if (muscle.isNotEmpty) Text(muscle, style: TextStyle(fontSize: 14, color: dim)),
-            ]),
-          ),
-          Icon(Icons.keyboard_arrow_down_rounded, size: 28, color: dim),
-        ]),
-      )),
-      SizedBox(height: 16),
-      Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-        Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.bottomLeft, child: Text(d(bestE), style: disp(66, h: 1.1)))),
-        SizedBox(width: 12),
-        Padding(
-          padding: EdgeInsets.only(bottom: 11),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (up.abs() >= .05) Text('${up > 0 ? 'up' : 'down'} ${d(up.abs())} $unit', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: up > 0 ? (okTxt) : (Pal.light ? Color(0xFFB23A32) : Color(0xFFE87C74)))),
-            Row(children: [
-              Text(hold ? 'seconds, best hold' : '$unit, likely best for 1 rep', style: TextStyle(fontSize: 14, color: dim)),
-              if (!hold) InfoDot(data: data, term: '1rm'),
-            ]),
+      Container(
+        padding: EdgeInsets.fromLTRB(16, 14, 16, 12),
+        decoration: cardDeco(),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Expanded(
+              child: PressFx(child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => _choose(names),
+                child: Row(children: [
+                  if (ExPic.has(name)) ...[ExPic(name: name, size: 46), SizedBox(width: 12)],
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 18.5, height: 1.15, fontWeight: FontWeight.w700, color: txt)),
+                      if (muscle.isNotEmpty) Text(muscle, style: TextStyle(fontSize: 14, color: dim)),
+                    ]),
+                  ),
+                  SizedBox(width: 6),
+                  Icon(Icons.keyboard_arrow_down_rounded, size: 25, color: dim),
+                ]),
+              )),
+            ),
+            ChartMenuBtn(onTap: () => _chartMenu(hold: hold, onShare: last == null ? null : share)),
           ]),
-        ),
-      ]),
-      SizedBox(height: 14),
-      if (all.length >= 2) _rangeRow(),
-      Row(children: [
-        Expanded(child: Text(page == 0 ? (hold ? 'Hold time' : 'Likely 1 rep max') : 'Weight and 1 rep max', style: TextStyle(fontSize: 14, color: dim))),
-        if (last != null)
-          PressFx(child: GestureDetector(
-            onTap: () {
-              if (!hold && all.length >= 2 && all.any((p) => p.top > 0)) {
-                shareProgressCard(context,
-                    name: name,
-                    muscle: muscle,
-                    pts: [for (final p in all) SharePt(p.when, p.e1rm, p.top)],
-                    prCount: prs.length,
-                    fmt: d,
-                    unit: unit);
+          if (canTop) ...[
+            SizedBox(height: 13),
+            ChartTabs(options: const ['1 rep max', 'Top set'], locked: _pro ? const {} : const {1}, selected: showTop ? 1 : 0, onChanged: (i) {
+              if (i == 1 && !_pro) {
+                widget.onPro?.call();
                 return;
               }
-              final dtxt = prev == null ? '' : ' (${last.e1rm >= prev.e1rm ? '+' : '-'}${d((last.e1rm - prev.e1rm).abs())} $unit vs last time)';
-              Share.share(hold
-                  ? 'My $name progress: latest hold ${d(last.top)} s, best ${d(bestE)} s$dtxt. Tracked with SaviorFit Logger.'
-                  : 'My $name progress: top set ${d(last.top)} $unit, est. 1RM ${d(bestE)} $unit$dtxt. Tracked with SaviorFit Logger.');
-            },
-            child: Container(
-              margin: EdgeInsets.only(right: 10),
-              width: 40,
-              height: 40,
-              decoration: raisedDeco(20),
-              child: Icon(Icons.ios_share, size: 17, color: txt),
-            ),
-          )),
-        PressFx(child: GestureDetector(
-          onTap: () {
-            if (!_pro) {
-              widget.onPro?.call();
-              return;
-            }
-            setState(() => view = (view + 1) % 3);
-          },
-          child: Container(
-            height: 40,
-            padding: EdgeInsets.symmetric(horizontal: 14),
-            decoration: raisedDeco(20),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Svg(svgCalendar, size: 14, color: txt),
-              SizedBox(width: 7),
-              Text(_views[vw], style: TextStyle(fontSize: 14, color: txt, fontWeight: FontWeight.w600)),
-            ]),
-          ),
-        )),
-      ]),
-      SizedBox(height: 8),
-      Container(
-        height: 220,
-        padding: EdgeInsets.fromLTRB(0, 8, 0, 4),
-        child: pts.length < 2
-            ? Center(child: Text(view == 0 ? 'Log this exercise once more to see a chart' : 'Not enough history for a ${view == 1 ? 'weekly' : 'monthly'} view yet', textAlign: TextAlign.center, style: TextStyle(color: faint, fontSize: 13)))
-            : PageView(
-                controller: pc,
-                onPageChanged: (i) => setState(() => page = i),
-                children: [
-                  CustomPaint(size: Size.infinite, painter: _ChartPainter(pts, fac, bars: false, col: trendCol, weight: showWeight)),
-                  CustomPaint(size: Size.infinite, painter: _ChartPainter(pts, fac, bars: true, col: trendCol, weight: showWeight, hold: hold)),
-                ],
+              setState(() => topSet = i == 1);
+            }),
+          ],
+          SizedBox(height: 14),
+          Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text.rich(TextSpan(children: [TextSpan(text: d(now), style: disp(49, h: 1.1)), TextSpan(text: ' $unit', style: disp(25))]), maxLines: 1),
               ),
-      ),
-      SizedBox(height: 8),
-      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        for (int i = 0; i < 2; i++)
-          AnimatedContainer(
-            duration: Duration(milliseconds: 200),
-            margin: EdgeInsets.symmetric(horizontal: 3),
-            width: i == page ? 16 : 6,
-            height: 6,
-            decoration: BoxDecoration(color: i == page ? gold : line, borderRadius: BorderRadius.circular(3)),
-          ),
-      ]),
-      if (!_pro && _freeCut(_points(name)) )
-        Padding(padding: EdgeInsets.only(top: 8), child: Center(child: Text('Showing your last 3 months · Pro shows your full history', style: TextStyle(fontSize: 12.5, color: faint)))),
-      SizedBox(height: 14),
-      if (last != null)
-        Container(
-          padding: EdgeInsets.symmetric(vertical: 14),
-          decoration: BoxDecoration(border: Border(top: BorderSide(color: line.withOpacity(.65)))),
-          child: Row(children: [
-            Text(hold ? 'Latest best hold' : 'Latest top set', style: TextStyle(fontSize: 15, color: txt)),
-            if (!hold) InfoDot(data: data, term: 'topset'),
-            Spacer(),
-            Text('${d(last.top)} $unit', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: txt)),
-            if (prev != null) delta(last.top, prev.top),
+            ),
+            if (diff.abs() >= .05) ...[
+              SizedBox(width: 10),
+              Text('${diff > 0 ? '▲' : '▼'} ${d(diff.abs())}', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600, color: diff > 0 ? okTxt : red)),
+            ],
+            SizedBox(width: 10),
+            Text(pts.isEmpty ? '' : when(at), style: TextStyle(fontSize: 14, color: dim)),
           ]),
-        ),
+          if (now < bestV - .05) Text('Best so far ${d(bestV)} $unit', style: TextStyle(fontSize: 14, color: dim)),
+          SizedBox(height: 6),
+          if (pts.length < 2)
+            SizedBox(height: 110, child: Center(child: Text(vw == 0 ? 'Log this exercise once more to see a chart' : 'Not enough history for a ${vw == 1 ? 'weekly' : 'monthly'} view yet', textAlign: TextAlign.center, style: TextStyle(color: dim, fontSize: 14))))
+          else
+            TapChart(
+              values: [for (final p in pts) val(p) * fac],
+              labels: [for (int i = 0; i < pts.length; i++) vw == 0 ? _fmtShort(pts[i].when) : pts[i].label],
+              color: gold,
+              bars: asBars,
+              selected: at,
+              picked: sel != null,
+              semantics: '$name over time',
+              onSelect: (i) => setState(() => sel = sel == i ? null : i),
+            ),
+          if (all.length >= 2) ...[SizedBox(height: 8), _rangeRow()],
+          if (!_pro && _freeCut(all))
+            Padding(padding: EdgeInsets.only(top: 8), child: Center(child: Text('Showing your last 3 months. Pro shows your full history.', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: dim)))),
+          if (!_pro && canTop && last != null)
+            Container(
+              margin: EdgeInsets.only(top: 10),
+              padding: EdgeInsets.only(top: 11, bottom: 3),
+              decoration: BoxDecoration(border: Border(top: BorderSide(color: line))),
+              child: Row(children: [
+                Text('Latest top set', style: TextStyle(fontSize: 14.5, color: dim)),
+                Spacer(),
+                Text('${d(last.top)} $unit', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600, color: txt)),
+                if (prev != null && (last.top - prev.top).abs() >= .05) Text('  ${last.top > prev.top ? '▲' : '▼'} ${d((last.top - prev.top).abs())}', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: last.top > prev.top ? okTxt : red)),
+              ]),
+            ),
+        ]),
+      ),
       ..._tipBlock(name),
       ..._prSection(name, prs, hold),
     ]);
   }
 
+  /// Everything that used to sit around the chart: how points are grouped, line or bars, share, and what the words mean.
+  void _chartMenu({required bool hold, VoidCallback? onShare}) {
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(20, 22, 20, 12),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('Chart', style: disp(25)),
+            SizedBox(height: 12),
+            Text('One point for each', style: TextStyle(fontSize: 14.5, color: dim)),
+            SizedBox(height: 8),
+            ChartTabs(options: _views, locked: _pro ? const {} : const {1, 2}, selected: _pro ? view : 0, onChanged: (i) {
+              Navigator.pop(ctx);
+              if (i > 0 && !_pro) {
+                widget.onPro?.call();
+                return;
+              }
+              setState(() {
+                view = i;
+                sel = null;
+              });
+            }),
+            SizedBox(height: 6),
+            SheetRow(icon: asBars ? Icons.show_chart_rounded : Icons.bar_chart_rounded, title: asBars ? 'Show as a line' : 'Show as bars', onTap: () {
+              Navigator.pop(ctx);
+              setState(() => asBars = !asBars);
+            }),
+            if (onShare != null)
+              SheetRow(icon: Icons.ios_share, title: 'Share this progress', last: hold, onTap: () {
+                Navigator.pop(ctx);
+                onShare();
+              }),
+            if (!hold) ...[
+              SheetRow(icon: Icons.info_outline_rounded, title: 'What is 1 rep max?', onTap: () {
+                Navigator.pop(ctx);
+                Celebrate.showInfo(context, data, '1rm');
+              }),
+              SheetRow(icon: Icons.info_outline_rounded, title: 'What is a top set?', last: true, onTap: () {
+                Navigator.pop(ctx);
+                Celebrate.showInfo(context, data, 'topset');
+              }),
+            ],
+          ]),
+        ),
+      ),
+    );
+  }
+
   bool _freeCut(List<_Pt> all) => all.length > 2 && _applyWin(all).length < all.length;
 
   Widget _rangeRow() {
-    final cur = _winKey;
-    Widget b(String k, String t) {
-      final locked = !_pro && (k == '6m' || k == 'all');
-      final on = cur == k;
-      return Expanded(
-        child: PressFx(child: GestureDetector(
-          onTap: () {
-            if (locked) {
-              widget.onPro?.call();
-              return;
-            }
-            setState(() => win = k);
-          },
-          child: Container(
-            height: 38,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: on ? panel : Colors.transparent, borderRadius: BorderRadius.circular(11)),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              if (locked) Padding(padding: EdgeInsets.only(right: 4), child: Icon(Icons.lock_outline, size: 13, color: dim)),
-              Text(t, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: on ? txt : dim)),
-            ]),
-          ),
-        )),
-      );
-    }
-
-    return Container(margin: EdgeInsets.only(bottom: 14), padding: EdgeInsets.all(3), decoration: BoxDecoration(color: panel2, borderRadius: BorderRadius.circular(14)), child: Row(children: [b('1m', '1M'), b('3m', '3M'), b('6m', '6M'), b('all', 'All')]));
+    const keys = ['1m', '3m', '6m', 'all'];
+    return ChartTabs(
+      plain: true,
+      options: const ['1M', '3M', '6M', 'All'],
+      locked: _pro ? const {} : const {2, 3},
+      selected: keys.indexOf(_winKey),
+      onChanged: (i) {
+        if (!_pro && i > 1) {
+          widget.onPro?.call();
+          return;
+        }
+        setState(() {
+          win = keys[i];
+          sel = null;
+        });
+      },
+    );
   }
 
   List<Widget> _tipBlock(String name) {
     if (!_pro) {
       return [
         Container(
-          margin: EdgeInsets.only(bottom: 6),
+          margin: EdgeInsets.only(top: 10),
           padding: EdgeInsets.all(16),
           decoration: cardDeco(),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -494,38 +499,54 @@ class _ProgressScreenState extends State<ProgressScreen> {
     final entry = mostRecentEntry(data, name);
     final tip = entry == null ? null : overloadTip(data, entry);
     if (tip == null) return [];
-    var detail = tip.detail;
-    if (tip.target.isNotEmpty) {
-      final m = RegExp(r'\.\s+[A-Z]').firstMatch(detail);
-      if (m != null) detail = detail.substring(0, m.start + 1);
-    }
+    // the first sentence says why; a tap shows the rest
+    final cutAt = RegExp(r'\.\s+[A-Z]').firstMatch(tip.detail);
+    final short = cutAt == null ? tip.detail : tip.detail.substring(0, cutAt.start + 1);
+    var target = tip.target.replaceFirst(RegExp(r'^(Target:|Maintain)\s*'), '').replaceFirst(' next session', '');
+    final exact = RegExp(r'^([\d.]+ (?:kg|lb)), aim for (\d+) reps$').firstMatch(target);
+    if (exact != null) target = '${exact.group(1)} \u00d7 ${exact.group(2)}';
     return [
-      Container(
-        margin: EdgeInsets.only(bottom: 6),
-        padding: EdgeInsets.fromLTRB(16, 14, 16, 14),
-        decoration: cardDeco(22),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Next time', style: disp(19)),
-          SizedBox(height: 8),
-          Text.rich(TextSpan(children: [
-            TextSpan(text: '${tip.headline}: ', style: TextStyle(fontWeight: FontWeight.w700)),
-            TextSpan(text: detail, style: TextStyle(color: dim)),
-          ]), style: TextStyle(fontSize: 13.5, height: 1.45)),
-          if (tip.target.isNotEmpty)
-            Container(
-              margin: EdgeInsets.only(top: 10),
-              padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: raisedDeco(14),
-              child: Text(tip.target, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Pal.light ? Color(0xFF8A5C00) : gold)),
-            ),
-        ]),
-      ),
+      PressFx(child: GestureDetector(
+        onTap: cutAt == null ? null : () => setState(() => whyOpen = !whyOpen),
+        child: Container(
+          margin: EdgeInsets.only(top: 10),
+          padding: EdgeInsets.fromLTRB(16, 14, 16, 16),
+          decoration: cardDeco(),
+          child: AnimatedSize(
+            duration: Duration(milliseconds: 200),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                Icon(Icons.lightbulb_outline_rounded, size: 21, color: goldTxt),
+                SizedBox(width: 8),
+                Expanded(child: Text('Tip for next time', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: goldTxt))),
+                if (cutAt != null) Icon(whyOpen ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded, size: 23, color: dim),
+              ]),
+              SizedBox(height: 9),
+              Text(tip.headline, style: TextStyle(fontSize: 20, height: 1.2, fontWeight: FontWeight.w700, color: txt)),
+              if (target.isNotEmpty)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Container(
+                    margin: EdgeInsets.only(top: 10),
+                    padding: EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+                    decoration: raisedDeco(13),
+                    child: Text(target, style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w700, color: txt)),
+                  ),
+                ),
+              SizedBox(height: 10),
+              Text(whyOpen ? tip.detail : short, style: TextStyle(fontSize: 14.5, height: 1.45, color: dim)),
+            ]),
+          ),
+        ),
+      )),
     ];
   }
 
   List<Widget> _prSection(String name, List<_Pr> newestFirst, bool hold) {
     final asc = newestFirst.reversed.toList();
-    final can = asc.length > 1;
+    final can = asc.length > 3;
     final open = can && prOpen;
     final u = hold ? 's' : data.unit;
     final rows = <({_Pr p, String chip})>[];
@@ -546,55 +567,40 @@ class _ProgressScreenState extends State<ProgressScreen> {
     }
     var shown = rows.reversed.toList();
     final total = shown.length;
-    if (can && !open) shown = shown.take(1).toList();
+    if (can && !open) shown = shown.take(3).toList();
     return [
-      PressFx(child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: can ? () => setState(() => prOpen = !prOpen) : null,
-        child: Padding(
-          padding: EdgeInsets.only(top: 14, bottom: 8),
-          child: Row(children: [
-            Text('Personal records', style: disp(19)),
-            InfoDot(data: data, term: 'records'),
-            Spacer(),
-            if (can) ...[
-              Text('$total in total', style: TextStyle(fontSize: 14, color: dim)),
-              Icon(open ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded, color: gold, size: 20),
-            ],
-          ]),
-        ),
-      )),
-      if (asc.isEmpty)
-        Text('No PRs yet. Your next heavier or stronger set will be your first.', style: TextStyle(color: faint, fontSize: 13))
-      else
-        Container(
-          padding: EdgeInsets.fromLTRB(16, 6, 16, 6),
-          decoration: cardDeco(22),
-          child: Column(children: [
-            for (int i = 0; i < shown.length; i++)
-              Container(
-                padding: EdgeInsets.symmetric(vertical: 11),
-                decoration: BoxDecoration(border: i == 0 ? null : Border(top: BorderSide(color: line))),
-                child: Row(children: [
-                  Container(width: 8, height: 8, decoration: BoxDecoration(shape: BoxShape.circle, color: i == 0 ? gold : faint)),
-                  SizedBox(width: 12),
-                  SizedBox(width: 70, child: Text(_fmtShort(shown[i].p.when), style: TextStyle(fontSize: 13, color: faint))),
-                  Expanded(
-                    child: Text.rich(TextSpan(children: [
-                      TextSpan(text: '${hold ? shown[i].p.reps.toString() : data.w(shown[i].p.kg)}${hold ? ' s' : ' ${data.unit} × ${shown[i].p.reps}'}', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-                      if (i == 0 && asc.length > 1) TextSpan(text: '  Latest', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: goldTxt)),
-                    ])),
-                  ),
-                  if (shown[i].chip.isNotEmpty) Text(shown[i].chip, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: okTxt)),
-                ]),
-              ),
-          ]),
-        ),
-      if (can && !open)
-        PressFx(child: GestureDetector(
-          onTap: () => setState(() => prOpen = true),
-          child: Padding(padding: EdgeInsets.only(top: 10), child: Center(child: Text('Show all $total ⌄', style: TextStyle(fontSize: 13, color: goldTxt, fontWeight: FontWeight.w700)))),
-        )),
+      Container(
+        margin: EdgeInsets.only(top: 10),
+        padding: EdgeInsets.fromLTRB(16, 8, 16, asc.isEmpty ? 16 : 6),
+        decoration: cardDeco(),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SizedBox(
+            height: 38,
+            child: Row(children: [
+              Text('Records', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: txt)),
+              InfoDot(data: data, term: 'records'),
+              Spacer(),
+              if (can)
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => setState(() => prOpen = !prOpen),
+                  child: Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text(open ? 'Show less' : 'See all $total', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: goldTxt))),
+                ),
+            ]),
+          ),
+          if (asc.isEmpty) Text('No records yet. Your next heavier or stronger set will be your first.', style: TextStyle(color: dim, fontSize: 14.5, height: 1.4)),
+          for (int i = 0; i < shown.length; i++)
+            Container(
+              constraints: BoxConstraints(minHeight: 46),
+              decoration: BoxDecoration(border: i == 0 ? null : Border(top: BorderSide(color: line))),
+              child: Row(children: [
+                SizedBox(width: 62, child: Text(_fmtShort(shown[i].p.when), style: TextStyle(fontSize: 14, color: dim))),
+                Expanded(child: Text('${hold ? shown[i].p.reps.toString() : data.w(shown[i].p.kg)}${hold ? ' s' : ' ${data.unit} \u00d7 ${shown[i].p.reps}'}', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5, color: txt))),
+                if (shown[i].chip.isNotEmpty) Text(shown[i].chip, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: okTxt)),
+              ]),
+            ),
+        ]),
+      ),
     ];
   }
 
@@ -663,7 +669,7 @@ class _NamePickerState extends State<_NamePicker> {
               itemCount: l.length,
               itemBuilder: (ctx, i) => ListTile(
                 leading: l[i].startsWith('cardio:') ? Icon(Icons.favorite, color: Color(0xFF4FC3D9), size: 22) : ExPic(name: l[i], size: 38),
-                title: Text(l[i].startsWith('cardio:') ? l[i].substring(7) : l[i]),
+                title: Text(l[i] == 'cardio:__all' ? 'All cardio' : (l[i].startsWith('cardio:') ? l[i].substring(7) : l[i])),
                 subtitle: l[i].startsWith('cardio:') ? Text('Cardio', style: TextStyle(fontSize: 12.5, color: faint)) : null,
                 onTap: () => Navigator.pop(ctx, l[i]),
               ),
@@ -673,118 +679,4 @@ class _NamePickerState extends State<_NamePicker> {
       ),
     );
   }
-}
-
-/// The gap between two chart lines: 1, 2, 5, 10, 20, 50... with at most 5 gaps.
-double chartStep(double range) {
-  var s = 1.0;
-  for (var i = 0; s * 5 < range; i++) {
-    s *= i % 3 == 1 ? 2.5 : 2;
-  }
-  return s;
-}
-
-class _ChartPainter extends CustomPainter {
-  _ChartPainter(this.pts, this.f, {required this.bars, this.col = const Color(0xFFF2B134), this.weight = false, this.hold = false});
-  final bool hold; // one bar: the seconds
-  final List<_Pt> pts;
-  final double f;
-  final bool bars;
-  final Color col;
-  final bool weight;
-
-  void _text(Canvas c, String t, Offset o, {Color? col, double sz = 12, bool center = false, bool right = false, bool bold = false}) {
-    final tp = TextPainter(text: TextSpan(text: t, style: TextStyle(fontFamily: 'Figtree', color: col ?? dim, fontSize: sz, fontWeight: bold ? FontWeight.w600 : FontWeight.w400)), textDirection: TextDirection.ltr)..layout();
-    var dx = o.dx;
-    if (center) dx -= tp.width / 2;
-    if (right) dx -= tp.width;
-    tp.paint(c, Offset(dx, o.dy - tp.height / 2));
-  }
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const left = 34.0, bottom = 22.0, top = 8.0;
-    final ends = !bars; // the line says its own name at the end
-    final w = size.width - left - (ends ? 50 : 0);
-    final h = size.height - bottom - top;
-    double maxV = 0;
-    for (final p in pts) {
-      final a = ((bars || weight) && !hold ? p.top : p.e1rm) * f;
-      final b = p.e1rm * f;
-      if (a > maxV) maxV = a;
-      if (b > maxV) maxV = b;
-    }
-    double minV = 0;
-    if (!bars) {
-      minV = pts.map((p) => (weight && p.top > 0 ? (p.top < p.e1rm ? p.top : p.e1rm) : p.e1rm) * f).reduce((a, b) => a < b ? a : b);
-      final pad = (maxV - minV) * .15 + 1;
-      minV = (minV - pad).clamp(0, maxV);
-      maxV += pad;
-    } else {
-      maxV *= 1.1;
-    }
-    if (maxV - minV < 1) maxV = minV + 1;
-    double y(double v) => top + h - (v - minV) / (maxV - minV) * h;
-
-    // lines on whole numbers (60, 62, 64), so a point always sits where its number says
-    final grid = Paint()..color = line.withValues(alpha: .6)..strokeWidth = 1;
-    final st = chartStep(maxV - minV);
-    for (var v = (minV / st).ceil() * st; v <= maxV + .001; v += st) {
-      canvas.drawLine(Offset(left, y(v)), Offset(left + w, y(v)), grid);
-      _text(canvas, v.round().toString(), Offset(left - 6, y(v)), right: true);
-    }
-    final n = pts.length;
-    double x(int i) => ends && n > 1 ? left + 6 + (w - 12) * i / (n - 1) : left + (n == 1 ? w / 2 : w * (i + .5) / n);
-
-    if (bars) {
-      final bw = (w / n * .32).clamp(3.0, 14.0);
-      for (int i = 0; i < n; i++) {
-        final cx = x(i);
-        final r1 = Rect.fromLTRB(cx - bw - 1, y(pts[i].top * f), cx - 1, y(minV));
-        final r2 = Rect.fromLTRB(hold ? cx - bw / 2 : cx + 1, y(pts[i].e1rm * f), hold ? cx + bw / 2 : cx + bw + 1, y(minV));
-        if (!hold) canvas.drawRRect(RRect.fromRectAndCorners(r1, topLeft: Radius.circular(3), topRight: Radius.circular(3)), Paint()..color = txt.withValues(alpha: .85));
-        canvas.drawRRect(RRect.fromRectAndCorners(r2, topLeft: Radius.circular(3), topRight: Radius.circular(3)), Paint()..color = gold);
-      }
-    } else {
-      if (weight) {
-        final wp = Path();
-        for (int i = 0; i < n; i++) {
-          final o = Offset(x(i), y(pts[i].top * f));
-          i == 0 ? wp.moveTo(o.dx, o.dy) : wp.lineTo(o.dx, o.dy);
-        }
-        canvas.drawPath(wp, Paint()..color = dim..style = PaintingStyle.stroke..strokeWidth = 2.2..strokeJoin = StrokeJoin.round);
-        for (int i = 0; i < n; i++) {
-          canvas.drawCircle(Offset(x(i), y(pts[i].top * f)), i == n - 1 ? 4.5 : 2.6, Paint()..color = dim);
-        }
-      }
-      final path = Path();
-      for (int i = 0; i < n; i++) {
-        final o = Offset(x(i), y(pts[i].e1rm * f));
-        i == 0 ? path.moveTo(o.dx, o.dy) : path.lineTo(o.dx, o.dy);
-      }
-      final fill = Path.from(path)..lineTo(x(n - 1), top + h)..lineTo(x(0), top + h)..close();
-      canvas.drawPath(
-        fill,
-        Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [col.withValues(alpha: .28), col.withValues(alpha: 0)]).createShader(Rect.fromLTWH(left, top, w, h)),
-      );
-      canvas.drawPath(path, Paint()..color = col..style = PaintingStyle.stroke..strokeWidth = 3.2..strokeCap = StrokeCap.round..strokeJoin = StrokeJoin.round);
-      for (int i = 0; i < n; i++) {
-        final o = Offset(x(i), y(pts[i].e1rm * f));
-        canvas.drawCircle(o, i == n - 1 ? 5.5 : 2.8, Paint()..color = col);
-      }
-      final a = y(pts[n - 1].e1rm * f);
-      var b = weight ? y(pts[n - 1].top * f) : a;
-      if (weight && (b - a).abs() < 16) b = a + 16;
-      _text(canvas, hold ? 'Time' : 'Max', Offset(left + w + 4, a), col: Pal.light ? txt : col, sz: 13, bold: true);
-      if (weight) _text(canvas, 'Top set', Offset(left + w + 4, b), col: dim, sz: 13, bold: true);
-    }
-    // x labels: first, middle, last (never crowded)
-    final idx = <int>{0, n ~/ 2, n - 1};
-    for (final i in idx) {
-      _text(canvas, pts[i].label, Offset(x(i).clamp(left + 14, size.width - 16), size.height - 8), center: true);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _ChartPainter old) => old.pts != pts || old.bars != bars || old.f != f || old.col != col || old.weight != weight;
 }

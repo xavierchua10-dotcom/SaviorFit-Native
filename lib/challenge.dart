@@ -32,6 +32,20 @@ _Ch _today() {
   return _list[((idx % _list.length) + _list.length) % _list.length];
 }
 
+/// Today's challenge in short, for Home and the workout tools.
+class ChallengeToday {
+  ChallengeToday(this.n, this.target, this.reps, this.done);
+  final int n, target;
+  final bool reps, done;
+  String get short => done ? 'Done' : (reps ? '$n of $target' : '${target ~/ 60} min');
+}
+
+ChallengeToday challengeToday(UserData d) {
+  final ch = _today(), days = d.challenge['days'];
+  final e = days is Map && days[_key(DateTime.now())] is Map ? days[_key(DateTime.now())] as Map : const {};
+  return ChallengeToday(e['n'] is num ? (e['n'] as num).toInt() : 0, ch.target, ch.reps, e['done'] == true);
+}
+
 /// Daily challenge. Same data as the web app (settings.challenge), so streaks match.
 class ChallengeCard extends StatefulWidget {
   ChallengeCard({super.key, required this.data, required this.uid, required this.onData});
@@ -109,60 +123,55 @@ class _ChallengeCardState extends State<ChallengeCard> {
     final streak = _streak;
     final best = [(widget.data.challenge['best'] is num) ? (widget.data.challenge['best'] as num).toInt() : 0, streak].reduce((a, b) => a > b ? a : b);
 
-    Widget btn(String t, VoidCallback? f, {bool go = false}) => Expanded(
-          child: Padding(
-            padding: EdgeInsets.only(right: 6),
-            child: go
-                ? PressFx(child: FilledButton(onPressed: f, style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: Colors.black), child: Text(t, maxLines: 1, softWrap: false, style: TextStyle(fontWeight: FontWeight.w800))))
-                : PressFx(child: OutlinedButton(onPressed: f, style: OutlinedButton.styleFrom(foregroundColor: txt, backgroundColor: panel3), child: Text(t))),
-          ),
+    final what = ch.name.replaceFirst(RegExp(r'^\d+ (min )?'), '');
+    Widget btn(String t, VoidCallback? f) => Expanded(
+          child: PressFx(child: GestureDetector(
+            onTap: f,
+            child: Container(
+              height: 46,
+              alignment: Alignment.center,
+              decoration: raisedDeco(15),
+              child: Text(t, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: f == null ? dim.withValues(alpha: .5) : txt)),
+            ),
+          )),
         );
-
-    return Container(
-      padding: EdgeInsets.all(16),
-      decoration: raisedDeco(22),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Text('Daily challenge', style: TextStyle(color: dim, fontSize: 12.5, fontWeight: FontWeight.w700)),
-          Spacer(),
-          Icon(Icons.local_fire_department, color: gold, size: 16),
-          SizedBox(width: 3),
-          Text(streak > 0 ? '$streak-day streak' : 'Start a streak', style: TextStyle(color: goldTxt, fontSize: 13, fontWeight: FontWeight.w700)),
-        ]),
-        SizedBox(height: 8),
-        Row(children: [
-          if (done) ...[Icon(Icons.check_circle, color: okTxt), SizedBox(width: 8)],
-          Expanded(child: Text(calm(ch.name), style: TextStyle(fontFamily: 'Figtree', fontSize: 20, fontWeight: FontWeight.w700))),
-        ]),
-        SizedBox(height: 4),
-        Text(done ? 'Done for today. Best streak $best.' : (ch.reps ? 'Chip away at it any time today.' : 'Do it in rounds. Tap when you have hit the time.'), style: TextStyle(color: dim, fontSize: 13)),
-        SizedBox(height: 12),
-        if (done)
-          PressFx(child: TextButton(
-            onPressed: busy ? null : () => _write({'n': (e['prev'] is num && (e['prev'] as num) > 0) ? e['prev'] : 0, 'done': false}),
-            child: Text('Undo', style: TextStyle(color: dim)),
-          ))
-        else ...[
-          if (ch.reps) ...[
-            ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: (n / ch.target).clamp(0, 1).toDouble(), minHeight: 10, backgroundColor: panel3, color: gold)),
-            SizedBox(height: 6),
-            Text('$n / ${ch.target}', style: TextStyle(fontFamily: 'Figtree', fontWeight: FontWeight.w700)),
-            SizedBox(height: 10),
-          ],
-          if (ch.reps) ...[
-            Row(children: [
-              btn('−10', (busy || n <= 0) ? null : () => _write({'n': (n - 10).clamp(0, ch.target), 'done': false})),
-              btn('+10', busy ? null : () => _add(ch, n, 10)),
-              btn('+20', busy ? null : () => _add(ch, n, 20)),
-            ]),
-            SizedBox(height: 8),
-          ],
+    final num big = done ? ch.target : n;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Center(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text.rich(TextSpan(children: ch.reps
+              ? [TextSpan(text: '$big', style: disp(60, color: done ? okTxt : txt)), TextSpan(text: ' of ${ch.target}', style: TextStyle(fontSize: 22, color: dim))]
+              : [TextSpan(text: '${ch.target ~/ 60}', style: disp(60, color: done ? okTxt : txt)), TextSpan(text: ' min', style: TextStyle(fontSize: 22, color: dim))])),
+        ),
+      ),
+      Text(done ? '$what done for today' : what, textAlign: TextAlign.center, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: txt)),
+      if (done || !ch.reps)
+        Padding(
+          padding: EdgeInsets.only(top: 3),
+          child: Text(done ? 'Best streak: $best day${best == 1 ? '' : 's'}' : 'Do it in rounds. Tap when you have hit the time.', textAlign: TextAlign.center, style: TextStyle(fontSize: 14.5, color: dim)),
+        ),
+      SizedBox(height: 14),
+      if (ch.reps || done) ...[
+        ClipRRect(borderRadius: BorderRadius.circular(5), child: LinearProgressIndicator(value: done ? 1 : (n / ch.target).clamp(0, 1).toDouble(), minHeight: 10, backgroundColor: panel2, color: done ? ok : gold)),
+        SizedBox(height: 14),
+      ],
+      if (done)
+        TileBtn('Undo', soft: true, height: 48, onTap: busy ? null : () => _write({'n': (e['prev'] is num && (e['prev'] as num) > 0) ? e['prev'] : 0, 'done': false}))
+      else ...[
+        if (ch.reps) ...[
           Row(children: [
-            btn('Mark done', busy ? null : () => _write({'n': ch.reps ? ch.target : 1, 'done': true, 'prev': n}, finished: true), go: true),
+            btn('\u2212 10', (busy || n <= 0) ? null : () => _write({'n': (n - 10).clamp(0, ch.target), 'done': false})),
+            SizedBox(width: 8),
+            btn('+ 10', busy ? null : () => _add(ch, n, 10)),
+            SizedBox(width: 8),
+            btn('+ 20', busy ? null : () => _add(ch, n, 20)),
           ]),
+          SizedBox(height: 8),
         ],
-      ]),
-    );
+        TileBtn('Mark done', height: 50, onTap: busy ? null : () => _write({'n': ch.reps ? ch.target : 1, 'done': true, 'prev': n}, finished: true)),
+      ],
+    ]);
   }
 
   void _add(_Ch ch, int n, int by) {

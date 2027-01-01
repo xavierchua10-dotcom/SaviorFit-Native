@@ -81,65 +81,6 @@ int _chStreak(UserData d) {
   return (r: rs[last < 0 ? 0 : (last + 1) % rs.length], state: 'todo');
 }
 
-/// Trophy button with the 3-part ring and the n/3 tag, like the web app.
-class TodayFab extends StatelessWidget {
-  TodayFab({super.key, required this.data, required this.onTap});
-  final UserData data;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) {
-    final st = todayStatus(data);
-    return PressFx(child: GestureDetector(
-      onTap: onTap,
-      child: SizedBox(
-        width: 46,
-        height: 46,
-        child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
-          CustomPaint(size: Size(44, 44), painter: _RingPainter(st.n)),
-          Icon(Icons.emoji_events_outlined, color: gold, size: 21),
-          Positioned(
-            right: -4,
-            bottom: -3,
-            child: Container(
-              padding: EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-              decoration: BoxDecoration(color: st.n == 3 ? ok : panel3, borderRadius: BorderRadius.circular(99), border: Border.all(color: bg, width: 1.5)),
-              child: Text(st.n == 3 ? '✓' : '${st.n}/3', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: st.n == 3 ? Color(0xFF06210F) : txt, height: 1)),
-            ),
-          ),
-        ]),
-      ),
-    ));
-  }
-}
-
-class _RingPainter extends CustomPainter {
-  _RingPainter(this.n);
-  final int n;
-  @override
-  void paint(Canvas c, Size s) {
-    final r = Rect.fromCircle(center: s.center(Offset.zero), radius: 19);
-    final base = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3
-      ..strokeCap = StrokeCap.round
-      ..color = txt.withOpacity(.14);
-    final fill = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3
-      ..strokeCap = StrokeCap.round
-      ..color = gold;
-    const full = 3.14159265 * 2;
-    const seg = full / 3 - .42;
-    for (int i = 0; i < 3; i++) {
-      final a = -3.14159265 / 2 + i * full / 3 + .21;
-      c.drawArc(r, a, seg, false, i < n ? fill : base);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _RingPainter old) => old.n != n;
-}
-
 Future<void> showToday(
   BuildContext context, {
   required UserData data,
@@ -215,18 +156,18 @@ class _TodaySheetState extends State<_TodaySheet> {
         onTap: onTap,
         behavior: HitTestBehavior.opaque,
         child: Container(
-          constraints: BoxConstraints(minHeight: 62),
+          constraints: BoxConstraints(minHeight: 50),
           child: Row(children: [
             Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(borderRadius: BorderRadius.circular(13), color: done ? gold : panel2),
-              child: Icon(done ? Icons.emoji_events_outlined : Icons.check_rounded, size: 23, color: done ? inkOnGold : dim),
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), color: done ? ok : panel2),
+              child: Icon(Icons.check_rounded, size: 20, color: done ? Color(0xFF0D1A11) : dim),
             ),
             SizedBox(width: 12),
             Expanded(
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16, color: txt)),
+                Text(title, style: TextStyle(fontWeight: FontWeight.w500, fontSize: 16, color: txt)),
                 if (bar != null) Padding(padding: EdgeInsets.only(top: 7, right: 8), child: bar),
               ]),
             ),
@@ -239,9 +180,6 @@ class _TodaySheetState extends State<_TodaySheet> {
   @override
   Widget build(BuildContext context) {
     final st = todayStatus(d);
-    final now = DateTime.now();
-    const wd = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    const mo = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     final streak = _chStreak(d);
     final plan = todayPlan(d);
     final pct = (st.sets / todaySetsGoal).clamp(0.0, 1.0);
@@ -251,14 +189,26 @@ class _TodaySheetState extends State<_TodaySheet> {
       minChildSize: .5,
       maxChildSize: .95,
       builder: (ctx, sc) => ListView(controller: sc, padding: EdgeInsets.fromLTRB(20, 24, 20, 30), children: [
-        Text('Today\u2019s trophies', style: disp(25)),
+        Row(children: [
+          Expanded(child: Text('Daily challenge', style: disp(25))),
+          if (streak > 0) ...[
+            Icon(Icons.local_fire_department, size: 20, color: gold),
+            SizedBox(width: 4),
+            Text('$streak-day streak', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: goldTxt)),
+          ],
+        ]),
+        SizedBox(height: 14),
+        ChallengeCard(data: d, uid: widget.uid, onData: (nd) {
+          setState(() => d = nd);
+          widget.onData(nd);
+        }),
+        SizedBox(height: 24),
+        Text('Also today', style: disp(19)),
         SizedBox(height: 4),
-        Text('${wd[now.weekday - 1]} ${now.day} ${mo[now.month - 1]}. Get all 3 for a perfect day.', style: TextStyle(fontSize: 15, color: dim)),
-        SizedBox(height: 8),
         _row(st.workout, 'Finish a workout', 'Not yet'),
         _row(
           st.sets >= todaySetsGoal,
-          'Log $todaySetsGoal sets today',
+          'Log $todaySetsGoal sets',
           '${st.sets > todaySetsGoal ? todaySetsGoal : st.sets} of $todaySetsGoal',
           bar: st.sets >= todaySetsGoal ? null : ClipRRect(borderRadius: BorderRadius.circular(3), child: LinearProgressIndicator(value: pct.toDouble(), minHeight: 6, color: gold, backgroundColor: panel2)),
         ),
@@ -296,16 +246,8 @@ class _TodaySheetState extends State<_TodaySheet> {
               Text('Done', style: TextStyle(color: okTxt, fontWeight: FontWeight.w800, fontSize: 13)),
           ]),
         ),
-        SizedBox(height: 12),
-        ChallengeCard(data: d, uid: widget.uid, onData: (nd) {
-          setState(() => d = nd);
-          widget.onData(nd);
-        }),
         SizedBox(height: 14),
-        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          Text('Perfect days: ${_perfectCount(d) < (st.n == 3 ? 1 : 0) ? 1 : _perfectCount(d)}', style: TextStyle(fontSize: 15, color: dim)),
-          if (streak > 0) Text('$streak day streak', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: goldTxt)),
-        ]),
+        Text('Perfect days, with all 3 done: ${_perfectCount(d) < (st.n == 3 ? 1 : 0) ? 1 : _perfectCount(d)}', style: TextStyle(fontSize: 14.5, color: dim)),
       ]),
     );
   }
