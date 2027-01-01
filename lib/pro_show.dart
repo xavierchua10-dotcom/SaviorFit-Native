@@ -291,7 +291,7 @@ class _SceneState extends State<_Scene> with SingleTickerProviderStateMixin {
 
   Widget _photo() {
     final lb = widget.unit == 'lb', a = lb ? '180' : '80', b = lb ? '155' : '70', p = _p(0, .5), scan = _p(.45, .95, Curves.easeInOut);
-    const ink = TextStyle(fontFamily: 'casual', fontSize: 16, height: 1.65, fontWeight: FontWeight.w600, color: Color(0xFF3A3A3A));
+    const ink = TextStyle(fontFamily: 'casual', fontFamilyFallback: ['Figtree'], fontSize: 16, height: 1.65, fontWeight: FontWeight.w600, color: Color(0xFF3A3A3A));
     return Row(children: [
       Expanded(
         child: Opacity(
