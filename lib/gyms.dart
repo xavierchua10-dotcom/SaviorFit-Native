@@ -11,6 +11,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'ex_lib.dart';
 import 'models.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -920,7 +921,7 @@ List<String> _bestLifts(UserData data, Iterable<String> ids) {
     }
   }
   final l = best.entries.toList()..sort((a, b) => b.value.kg.compareTo(a.value.kg));
-  return [for (final b in l.take(3)) '${b.key}: ${data.w(b.value.kg)} ${data.unit} × ${b.value.reps}'];
+  return [for (final b in l.take(3)) '${b.key}: ${Eff.isHold(b.key) ? holdSet(b.value.kg, b.value.reps, data.unit) : '${data.w(b.value.kg)} ${data.unit} × ${b.value.reps}'}'];
 }
 
 /// What to do next at this gym: the workout not done here for the longest, leaving out

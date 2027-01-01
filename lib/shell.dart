@@ -26,6 +26,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'local_notif.dart';
 import 'guest_carry.dart';
+import 'hold_timer.dart';
 import 'push.dart';
 import 'repo.dart';
 import 'settings_extra.dart';
@@ -356,6 +357,8 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin, Wi
           final cur = this.data!;
           timer.sound = cur.restSound;
           timer.vibrate = cur.restVibrate;
+          HoldStore.sound = cur.restSound;
+          HoldStore.vibrate = cur.restVibrate;
           timer.alerts = cur.rawDoc['fcmTokenUpdatedAt'] != 0; // 0 = switched off on purpose in Settings
           return Column(children: [
             ValueListenableBuilder<bool>(valueListenable: fullPage, builder: (c, full, _) => full ? SizedBox(height: MediaQuery.of(c).padding.top) : _topBar(c, cur)),

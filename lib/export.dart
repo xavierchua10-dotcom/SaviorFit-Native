@@ -70,7 +70,7 @@ Future<void> shareWorkout(UserData data, WorkoutSession s) async {
     if (e.sets.isEmpty) continue;
     b.writeln(e.name);
     for (final x in e.sets) {
-      b.writeln('  ${data.w(x.kg)} ${data.unit} × ${x.reps}${x.isPR ? '  PR' : ''}');
+      b.writeln('  ${Eff.isHold(e.name) ? holdSet(x.kg, x.reps, data.unit) : '${data.w(x.kg)} ${data.unit} × ${x.reps}'}${x.isPR ? '  PR' : ''}');
     }
   }
   b.write('\nLogged with SaviorFit');

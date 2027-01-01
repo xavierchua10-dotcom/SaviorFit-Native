@@ -15,6 +15,7 @@ import 'pro.dart';
 import 'home.dart';
 import 'login_screen.dart';
 import 'ex_lib.dart';
+import 'hold_timer.dart';
 import 'ex_pic.dart';
 import 'extras.dart';
 import 'gyms.dart';
@@ -318,7 +319,7 @@ class LogScreenState extends State<LogScreen> {
     if (pr != null) {
       Celebrate.markFresh(id);
       if (widget.data.haptic) HapticFeedback.mediumImpact();
-      final joke = Celebrate.susJoke(widget.data, ex.name, kg, prevBest);
+      final joke = Eff.isHold(ex.name) ? null : Celebrate.susJoke(widget.data, ex.name, kg, prevBest);
       _toast(joke ?? Celebrate.prWording(pr, ex.name));
       if (joke == null && prevBest > 0 && kg > 0 && !Eff.isHold(ex.name) && widget.data.rawSettings['setFlashEffect'] != false) {
         final key = '${s.id}:${ex.name}';
@@ -351,7 +352,7 @@ class LogScreenState extends State<LogScreen> {
       if (partner.isNotEmpty && partner.first.supersetWith == ex.id) restNow = ex.sets.length + 1 == partner.first.sets.length;
     }
     if (restNow) widget.timer.start(widget.data.restSeconds);
-    Brief.log('Added ${warm ? 'warm-up ' : 'set '}${widget.data.w(kg)} ${widget.data.unit} \u00d7 $reps to "${ex.name}"${pr != null ? ' \u2014 new PR' : ''}');
+    Brief.log('Added ${warm ? 'warm-up ' : 'set '}${Eff.isHold(ex.name) ? holdSet(kg, reps, widget.data.unit) : '${widget.data.w(kg)} ${widget.data.unit} \u00d7 $reps'} to "${ex.name}"${pr != null ? ' \u2014 new PR' : ''}');
     _bg(() => repo.addSet(s.id, ex.id, id, kg, reps, prType: pr, warm: warm));
     return true;
   }
@@ -802,7 +803,7 @@ class LogScreenState extends State<LogScreen> {
           firstTime: ex.sets.isEmpty && data.rawSettings['experienceLevel'] != 'intermediate' && data.rawSettings['experienceLevel'] != 'advanced' && data.prevSetsFor(ex.name).isEmpty,
           onToggleWarm: (set) async {
             final ok = await run(() => repo.toggleWarm(s.id, ex.id, set.id));
-            if (ok) Brief.log('Moved set ${data.w(set.kg)} \u00d7 ${set.reps} on "${ex.name}" between warm-up and working');
+            if (ok) Brief.log('Moved set ${Eff.isHold(ex.name) ? holdSet(set.kg, set.reps, data.unit) : '${data.w(set.kg)} \u00d7 ${set.reps}'} on "${ex.name}" between warm-up and working');
             return ok;
           },
           // Pro: set 1 starts at your last best, like the web app. Later sets repeat the one you just logged.
@@ -810,6 +811,7 @@ class LogScreenState extends State<LogScreen> {
           prevSets: data.prevSetsFor(ex.name),
           lastBest: data.lastBestFor(ex.name),
           here: data.isFromHere(ex.name),
+          holdBest: Eff.isHold(ex.name) ? (kg) => data.holdBest(ex.name, kg) : null,
           range: data.repRange,
           onToggle: () => _toggleCard(s, ex),
           distUnit: data.unit == 'lb' ? 'mi' : 'km',
@@ -823,11 +825,11 @@ class LogScreenState extends State<LogScreen> {
             return run(() => repo.deleteCardio(s.id, ex.id, c.id));
           },
           onEditSet: (set, kg, reps, note) {
-            Brief.log('Edited set on "${ex.name}": ${data.w(set.kg)} \u00d7 ${set.reps} \u2192 ${data.w(kg)} \u00d7 $reps');
+            Brief.log('Edited set on "${ex.name}": ${Eff.isHold(ex.name) ? '${holdSet(set.kg, set.reps, data.unit)} \u2192 ${holdSet(kg, reps, data.unit)}' : '${data.w(set.kg)} \u00d7 ${set.reps} \u2192 ${data.w(kg)} \u00d7 $reps'}');
             return run(() => repo.editSet(s.id, ex.id, set.id, kg, reps, note: note));
           },
           onDeleteSet: (set) {
-            Brief.log('Deleted set ${data.w(set.kg)} \u00d7 ${set.reps} from "${ex.name}"');
+            Brief.log('Deleted set ${Eff.isHold(ex.name) ? holdSet(set.kg, set.reps, data.unit) : '${data.w(set.kg)} \u00d7 ${set.reps}'} from "${ex.name}"');
             return run(() => repo.deleteSet(s.id, ex.id, set.id));
           },
           onDeleteExercise: () async {
@@ -930,7 +932,9 @@ class ExerciseCard extends StatefulWidget {
     this.tryText,
     this.lastCardio,
     this.firstTime = false,
+    this.holdBest,
   });
+  final int Function(double kg)? holdBest; // the longest hold so far at a weight (planks and other holds)
   final String? tryText;
   final CardioEntry? lastCardio;
   final bool firstTime;
@@ -964,6 +968,8 @@ class _ExerciseCardState extends State<ExerciseCard> {
   late final TextEditingController wCtl = TextEditingController(text: widget.prefill == null ? '' : _fmt(widget.prefill!.kg));
   late final TextEditingController rCtl = TextEditingController(text: widget.prefill == null ? '' : '${widget.prefill!.reps}');
   bool warm = false;
+  bool get _hold => !widget.ex.cardio && Eff.isHold(widget.ex.name);
+  late bool _holdKg = (widget.prefill?.kg ?? 0) > 0; // the weight box of a hold: only when it is used
   // "set added" feedback: green check, a +1 SET that floats up, and a flash on the new row
   int _pop = 0;
   int _freshN = 0;
@@ -993,6 +999,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
     if (widget.prefill != null && untouched) {
       wCtl.text = _fmt(widget.prefill!.kg);
       rCtl.text = '${widget.prefill!.reps}';
+      if (widget.prefill!.kg > 0) _holdKg = true; // never a weight that is not on screen
     }
   }
 
@@ -1001,6 +1008,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
     _popTimer?.cancel();
     _tick?.cancel();
     PlateBus.pick.removeListener(_plate);
+    HoldStore.rev.removeListener(_holdChanged);
     wCtl.dispose();
     rCtl.dispose();
     cMin.dispose();
@@ -1015,13 +1023,17 @@ class _ExerciseCardState extends State<ExerciseCard> {
   /// Returns kg and reps, or null (with a message) when the numbers are not sensible.
   /// [was] is the weight the box was filled with: if its text was not changed, that exact weight is kept.
   (double, int)? _parse(String w, String r, {double? was}) {
-    final wv = double.tryParse(w.trim().replaceAll(',', '.'));
+    final wv = _hold && w.trim().isEmpty ? 0.0 : double.tryParse(w.trim().replaceAll(',', '.'));
     final rv = int.tryParse(r.trim());
     if (wv == null || wv < 0) {
       _msg('Enter a weight.');
       return null;
     }
-    if (rv == null || rv < 1 || rv > 500) {
+    if (_hold && (rv == null || rv < 1 || rv > 3600)) {
+      _msg('Enter seconds between 1 and 3600.');
+      return null;
+    }
+    if (rv == null || rv < 1 || (!_hold && rv > 500)) {
       _msg('Enter reps between 1 and 500.');
       return null;
     }
@@ -1057,7 +1069,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
           Row(children: [
             Expanded(child: TextField(controller: w, keyboardType: TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: widget.unit))),
             SizedBox(width: 12),
-            Expanded(child: TextField(controller: r, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: 'reps'))),
+            Expanded(child: TextField(controller: r, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: _hold ? 'seconds' : 'reps'))),
           ]),
           SizedBox(height: 10),
           TextField(controller: n, maxLength: 240, decoration: InputDecoration(labelText: 'Note (optional)')),
@@ -1341,6 +1353,8 @@ class _ExerciseCardState extends State<ExerciseCard> {
   void initState() {
     super.initState();
     PlateBus.pick.addListener(_plate);
+    HoldStore.rev.addListener(_holdChanged);
+    if (_hold) HoldStore.load();
     if (widget.ex.cardio) {
       CardioTimerStore.load().then((_) {
         if (mounted) setState(() {});
@@ -1351,12 +1365,17 @@ class _ExerciseCardState extends State<ExerciseCard> {
     }
   }
 
+  void _holdChanged() {
+    if (mounted && _hold) setState(() {});
+  }
+
   void _plate() {
     final v = PlateBus.pick.value;
     if (v == null || !widget.open || widget.ex.cardio) return;
     PlateBus.pick.value = null;
     setState(() {
       wCtl.text = v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();
+      _holdKg = true;
       adding = true;
     });
   }
@@ -1410,6 +1429,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
 
   void _prInfo(SetEntry st) {
     final t = st.prType;
+    if (_hold) return _info('Longest hold', 'Your longest hold at this weight so far.');
     if (t == 'weight') return _info('Weight PR', 'The heaviest weight you\u2019ve lifted on this exercise. Moving up in weight counts as progress even if your reps dip.');
     if (t == 'reps') return _info('Rep PR', 'More reps than you\u2019ve ever done at this weight (or a heavier one). Adding reps is how you earn the next weight jump.');
     if (t == 'e1rm') return _info('Strength PR', 'Your highest estimated 1RM yet. The weight and reps together add up to a new best, even if neither one is a record on its own.');
@@ -1418,8 +1438,10 @@ class _ExerciseCardState extends State<ExerciseCard> {
 
   void _upInfo(int idx, SetEntry cur, SetEntry prev) => _info(
         'Up from last time',
-        'Set ${idx + 1} last time: ${_fmt(prev.kg)} ${widget.unit.toUpperCase()} \u00d7 ${prev.reps}. Today: ${_fmt(cur.kg)} ${widget.unit.toUpperCase()} \u00d7 ${cur.reps}. A green arrow means you did more than the same set last time \u2014 more reps, more weight, or both. It isn\u2019t an all-time record; that\u2019s the PR badge.',
-        how: 'Total work: ${_fmt(prev.kg * prev.reps)} \u2192 ${_fmt(cur.kg * cur.reps)} ${widget.unit.toUpperCase()}',
+        _hold
+            ? 'Set ${idx + 1} last time: ${holdSet(prev.kg, prev.reps, widget.unit)}. Today: ${holdSet(cur.kg, cur.reps, widget.unit)}. A green arrow means you held longer, or held more weight for as long.'
+            : 'Set ${idx + 1} last time: ${_fmt(prev.kg)} ${widget.unit.toUpperCase()} \u00d7 ${prev.reps}. Today: ${_fmt(cur.kg)} ${widget.unit.toUpperCase()} \u00d7 ${cur.reps}. A green arrow means you did more than the same set last time \u2014 more reps, more weight, or both. It isn\u2019t an all-time record; that\u2019s the PR badge.',
+        how: _hold ? null : 'Total work: ${_fmt(prev.kg * prev.reps)} \u2192 ${_fmt(cur.kg * cur.reps)} ${widget.unit.toUpperCase()}',
       );
 
   Future<void> _lastTime() async {
@@ -1446,7 +1468,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
                 child: Row(children: [
                   CircleAvatar(radius: 11, backgroundColor: panel3, child: Text('${i + 1}', style: TextStyle(fontSize: 10.5, color: dim, fontWeight: FontWeight.w700))),
                   SizedBox(width: 12),
-                  Text(sets[i].kg > 0 ? '${_fmt(sets[i].kg)} ${widget.unit.toUpperCase()}  \u00d7  ${sets[i].reps}' : '${sets[i].reps} reps', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+                  Text(_hold ? holdSet(sets[i].kg, sets[i].reps, widget.unit) : sets[i].kg > 0 ? '${_fmt(sets[i].kg)} ${widget.unit.toUpperCase()}  \u00d7  ${sets[i].reps}' : '${sets[i].reps} reps', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
                   if (sets[i].isPR) ...[
                     SizedBox(width: 8),
                     Container(padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2), decoration: BoxDecoration(color: gold, borderRadius: BorderRadius.circular(6)), child: Text('PR', style: TextStyle(color: Color(0xFF1A1300), fontSize: 10, fontWeight: FontWeight.w800))),
@@ -1496,11 +1518,11 @@ class _ExerciseCardState extends State<ExerciseCard> {
         ));
     final items = <Widget>[];
     if (ex.target != null) {
-      items.add(stat('Suggested', Text('${ex.target} \u00d7 ${widget.range.$1}\u2013${widget.range.$2}', style: mono)));
+      items.add(stat('Suggested', Text(_hold ? '${ex.target} sets' : '${ex.target} \u00d7 ${widget.range.$1}\u2013${widget.range.$2}', style: mono)));
     }
     if (lb != null) {
       items.add(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        stat(widget.here ? 'Best here' : 'Last best', Text(Eff.isHold(ex.name) ? '${lb.reps}s' : (lb.kg > 0 ? '${_fmt(lb.kg)} ${widget.unit} \u00d7 ${lb.reps}' : '${lb.reps}'), style: mono), onTap: _lastTime),
+        stat(widget.here ? 'Best here' : 'Last best', Text(_hold ? holdSet(lb.kg, lb.reps, widget.unit) : (lb.kg > 0 ? '${_fmt(lb.kg)} ${widget.unit} \u00d7 ${lb.reps}' : '${lb.reps}'), style: mono), onTap: _lastTime),
         if (widget.tryText != null)
           Padding(
             padding: EdgeInsets.only(top: 6),
@@ -1533,13 +1555,14 @@ class _ExerciseCardState extends State<ExerciseCard> {
         for (final w in ex.warmups) _setRow(w, 'W', true, null),
         for (int i = 0; i < ex.sets.length; i++) FreshFlash(fresh: _popOn && i + 1 == _freshN, child: _setRow(ex.sets[i], '${i + 1}', false, i < widget.prevSets.length ? widget.prevSets[i] : null)),
         SizedBox(height: 10),
+        if (_hold && HoldStore.exId == ex.id) _holdClock() else ...[
         if (!adding)
           Row(children: [
             Flexible(
               flex: 0,
               fit: FlexFit.loose,
               child: PressFx(child: GestureDetector(
-                onTap: widget.busy ? null : () => setState(() {
+                onTap: widget.busy ? null : () => _hold ? _startHold(true) : setState(() {
                   adding = true;
                   warm = true;
                 }),
@@ -1553,7 +1576,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
             SizedBox(width: 6),
             Expanded(
               child: PressFx(child: GestureDetector(
-                onTap: widget.busy ? null : () => setState(() {
+                onTap: widget.busy ? null : () => _hold ? _startHold(false) : setState(() {
                   adding = true;
                   warm = false;
                 }),
@@ -1561,7 +1584,10 @@ class _ExerciseCardState extends State<ExerciseCard> {
                   padding: EdgeInsets.symmetric(vertical: 13),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: gold, width: 1.5)),
-                  child: Text('+ ADD SET $nextN', style: TextStyle(fontFamily: 'Oswald', fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: .7, color: gold)),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (_hold) ...[Icon(Icons.play_arrow_rounded, size: 20, color: gold), SizedBox(width: 4)],
+                    Text(_hold ? 'START SET $nextN' : '+ ADD SET $nextN', style: TextStyle(fontFamily: 'Oswald', fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: .7, color: gold)),
+                  ]),
                 ),
               )),
             ),
@@ -1572,9 +1598,17 @@ class _ExerciseCardState extends State<ExerciseCard> {
             decoration: BoxDecoration(border: Border(top: BorderSide(color: line))),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
+                if (_hold) ...[
+                  HoldStep(ctl: rCtl, by: -1, onChanged: () => setState(() {})),
+                  SizedBox(width: 6),
+                  Expanded(child: _field(rCtl, 'sec')),
+                  SizedBox(width: 6),
+                  HoldStep(ctl: rCtl, by: 1, onChanged: () => setState(() {})),
+                ] else ...[
                 Expanded(child: _field(wCtl, widget.unit, decimal: true)),
                 SizedBox(width: 8),
                 Expanded(child: _field(rCtl, 'reps')),
+                ],
                 SizedBox(width: 6),
                 PressFx(child: GestureDetector(
                   onTap: () => setState(() => adding = false),
@@ -1587,6 +1621,28 @@ class _ExerciseCardState extends State<ExerciseCard> {
                   ),
                 )),
               ]),
+              if (_hold) ...[
+                Padding(padding: EdgeInsets.only(top: 6), child: Center(child: Text('seconds', style: TextStyle(fontSize: 11.5, color: dim)))),
+                if (_holdKg)
+                  Padding(
+                    padding: EdgeInsets.only(top: 8),
+                    child: Row(children: [
+                      Expanded(child: _field(wCtl, 'weight', decimal: true)),
+                      SizedBox(width: 10),
+                      Text(widget.unit, style: TextStyle(color: dim)),
+                    ]),
+                  )
+                else
+                  Center(
+                    child: PressFx(child: TextButton(
+                      onPressed: () => setState(() {
+                        _holdKg = true;
+                        wCtl.clear();
+                      }),
+                      child: Text('+ Add weight (vest or plate)', style: TextStyle(fontSize: 12.5, color: dim)),
+                    )),
+                  ),
+              ],
               SizedBox(height: 8),
               SizedBox(
                   width: double.infinity,
@@ -1599,7 +1655,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
                         if (p == null) return;
                         final setNo = ex.sets.length + 1;
                         final added = await widget.onAddSet(p.$1, p.$2, w);
-                        if (added && mounted && w) setState(() => adding = false);
+                        if (added && mounted && (w || _hold)) setState(() => adding = false);
                         if (added && mounted && !w) _firePop(setNo);
                       },
                       child: AnimatedContainer(
@@ -1651,7 +1707,36 @@ class _ExerciseCardState extends State<ExerciseCard> {
               if (warm) Padding(padding: EdgeInsets.only(top: 8), child: Text('Warm-up set · not counted in volume or PRs', style: TextStyle(fontSize: 11.5, color: dim))),
             ]),
           ),
+        if (_hold && !adding)
+          PressFx(child: TextButton(
+            onPressed: widget.busy ? null : () => setState(() {
+              adding = true;
+              warm = false;
+            }),
+            child: Text('Type the time instead', style: TextStyle(fontSize: 12.5, color: dim)),
+          )),
+        ],
       ]),
+    );
+  }
+
+  void _startHold(bool warmUp) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    HoldStore.start(widget.ex.id, warmUp: warmUp);
+  }
+
+  /// The running clock of a plank or other hold. STOP fills in the seconds, then you save.
+  Widget _holdClock() {
+    final kg = _holdKg ? (double.tryParse(wCtl.text.trim().replaceAll(',', '.')) ?? 0) / widget.factor : 0.0;
+    final best = HoldStore.warm ? 0 : (widget.holdBest?.call(kg) ?? 0);
+    final isWarm = HoldStore.warm;
+    return HoldClock(
+      target: best > 0 ? best : null,
+      onStop: (sec) => setState(() {
+        rCtl.text = '$sec';
+        warm = isWarm;
+        adding = true;
+      }),
     );
   }
 
@@ -1685,8 +1770,8 @@ class _ExerciseCardState extends State<ExerciseCard> {
               padding: EdgeInsets.only(left: 6),
               child: Text(
                 trained
-                    ? (ex.cardio ? '\u2713 ${ex.cardioCount} entr${ex.cardioCount == 1 ? 'y' : 'ies'}' : '\u2713 ${ex.sets.length} set${ex.sets.length == 1 ? '' : 's'} \u00b7 ${_volText(ex)} ${widget.unit.toUpperCase()}')
-                    : (ex.target != null ? '${ex.target} \u00d7 ${widget.range.$1}\u2013${widget.range.$2}' : 'No sets yet'),
+                    ? (ex.cardio ? '\u2713 ${ex.cardioCount} entr${ex.cardioCount == 1 ? 'y' : 'ies'}' : '\u2713 ${ex.sets.length} set${ex.sets.length == 1 ? '' : 's'} \u00b7 ${_hold ? holdTxt(ex.sets.map((x) => x.reps).reduce((a, b) => a > b ? a : b)) : '${_volText(ex)} ${widget.unit.toUpperCase()}'}')
+                    : (ex.target != null ? (_hold ? '${ex.target} sets' : '${ex.target} \u00d7 ${widget.range.$1}\u2013${widget.range.$2}') : 'No sets yet'),
                 style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: trained ? gold : dim),
               ),
             ),
@@ -1900,7 +1985,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
   }
 
   Widget _setRow(SetEntry st, String label, bool isWarm, SetEntry? prev) {
-    final up = !isWarm && prev != null && st.kg * st.reps > prev.kg * prev.reps + .001;
+    final up = !isWarm && prev != null && (_hold ? st.kg >= prev.kg - .001 && st.reps >= prev.reps && (st.reps > prev.reps || st.kg > prev.kg + .001) : st.kg * st.reps > prev.kg * prev.reps + .001);
     return Dismissible(
       key: ValueKey('set-${st.id}-$label'),
       direction: widget.busy ? DismissDirection.none : DismissDirection.endToStart,
@@ -1918,7 +2003,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
             Row(children: [
               CircleAvatar(radius: 12, backgroundColor: panel2, child: Text(label, style: TextStyle(fontSize: 11, color: isWarm ? gold : dim, fontWeight: FontWeight.w700))),
               SizedBox(width: 12),
-              Text('${_fmt(st.kg)} ${widget.unit.toUpperCase()}  ×  ${st.reps}', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: isWarm ? dim : txt)),
+              Text(_hold ? holdSet(st.kg, st.reps, widget.unit) : '${_fmt(st.kg)} ${widget.unit.toUpperCase()}  ×  ${st.reps}', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: isWarm ? dim : txt)),
               if (up) ...[SizedBox(width: 6), PressFx(child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => _upInfo(int.tryParse(label) == null ? 0 : int.parse(label) - 1, st, prev), child: Padding(padding: EdgeInsets.all(4), child: Icon(Icons.arrow_upward, size: 14, color: ok))))],
               if (st.isPR) ...[
                 SizedBox(width: 8),

@@ -256,7 +256,7 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
         }
       } else {
         final nSets = notes.fold<int>(0, (a, e) => a + e.sets.length);
-        final lines = [for (final e in notes) '\u2022 ${e.name}: ${e.sets.map((x) => '${x.kg > 0 ? '${_data.w(x.kg)}\u00d7' : ''}${x.reps}').join(', ')}'];
+        final lines = [for (final e in notes) '\u2022 ${e.name}: ${e.sets.map((x) => Eff.isHold(e.name) ? holdSet(x.kg, x.reps, _data.unit) : '${x.kg > 0 ? '${_data.w(x.kg)}\u00d7' : ''}${x.reps}').join(', ')}'];
         var txt = 'Here\u2019s what I found (${notes.length} exercise${notes.length == 1 ? '' : 's'}, $nSets set${nSets == 1 ? '' : 's'}, in ${_data.unit}):\n${lines.join('\n')}';
         final dt = '${res['dateText'] ?? ''}'.trim();
         if (dt.isNotEmpty) txt += '\n\nNotes say \u201c$dt\u201d. I\u2019ll log them into today\u2019s workout.';
@@ -408,7 +408,7 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
       final cur = _curEx(_data.active!);
       if (cur == null) return 'Finish when you are ready, or add another exercise. Ask me anything.';
       final b = _data.lastBestFor(cur.name);
-      final last = b == null ? '' : 'Last time: ${_fmtSet(b)}. ';
+      final last = b == null ? '' : 'Last time: ${_fmtSet(cur.name, b)}. ';
       return '${last}Tell me the set, or ask me anything.';
     }
     final n = LogHomeCtl.nextTitle;
@@ -626,7 +626,7 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
       ids.add(id);
       cur = _copy(cur, [...cur.sets, SetEntry(roundNice(st.kg), st.reps, id, pr != null, pr, null, DateTime.now())]);
       sess = WorkoutSession(id: sess.id, name: sess.name, when: sess.when, started: sess.started, active: sess.active, coach: sess.coach, exercises: [for (final e in sess.exercises) e.id == exId ? cur : e]);
-      lines.add('${_data.w(st.kg)} ${_data.unit} × ${st.reps}${pr != null ? ' — new PR!' : ''}');
+      lines.add('${Eff.isHold(exName) ? holdSet(st.kg, st.reps, _data.unit) : '${_data.w(st.kg)} ${_data.unit} × ${st.reps}'}${pr != null ? ' — new PR!' : ''}');
       final stc = st;
       final pid = id;
       final prc = pr;
@@ -658,11 +658,11 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
 
   // ---------- cards, plans, guide, local answers ----------
 
-  String _fmtSet(SetEntry x) => '${x.kg > 0 ? '${_data.w(x.kg)} ${_data.unit} \u00d7 ' : ''}${x.reps}';
-  String _fmtRec(({double kg, int reps}) x) => '${x.kg > 0 ? '${_data.w(x.kg)} ${_data.unit} \u00d7 ' : ''}${x.reps}';
+  String _fmtSet(String name, SetEntry x) => Eff.isHold(name) ? holdSet(x.kg, x.reps, _data.unit) : '${x.kg > 0 ? '${_data.w(x.kg)} ${_data.unit} \u00d7 ' : ''}${x.reps}';
+  String _fmtRec(String name, ({double kg, int reps}) x) => Eff.isHold(name) ? holdSet(x.kg, x.reps, _data.unit) : '${x.kg > 0 ? '${_data.w(x.kg)} ${_data.unit} \u00d7 ' : ''}${x.reps}';
 
   String _cardText(_Msg m) {
-    final body = m.groups!.map((g) => '${g.ex} ${g.sets.map(_fmtRec).join(', ')}').join('; ');
+    final body = m.groups!.map((g) => '${g.ex} ${g.sets.map((x) => _fmtRec(g.ex, x)).join(', ')}').join('; ');
     final head = switch (m.status) {
       'done' => 'Logged',
       'undone' => 'Undone',
@@ -755,7 +755,7 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
   String _sessLines(WorkoutSession s) {
     final lines = [
       for (final e in s.exercises)
-        if (e.sets.isNotEmpty && !e.cardio) '\u2022 ${e.name}: ${e.sets.map(_fmtSet).join(', ')}'
+        if (e.sets.isNotEmpty && !e.cardio) '\u2022 ${e.name}: ${e.sets.map((x) => _fmtSet(e.name, x)).join(', ')}'
     ];
     return lines.isEmpty ? 'No sets were logged.' : lines.join('\n');
   }
@@ -770,7 +770,7 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
   String _lastExText(String name) {
     final p = _data.prevSetsFor(name);
     if (p.isEmpty) return 'No earlier sets for $name yet.';
-    return 'Last time on $name:\n${[for (int i = 0; i < p.length; i++) '${i + 1}. ${_fmtSet(p[i])}'].join('\n')}';
+    return 'Last time on $name:\n${[for (int i = 0; i < p.length; i++) '${i + 1}. ${_fmtSet(name, p[i])}'].join('\n')}';
   }
 
   String _dayText(String low) {
@@ -814,7 +814,7 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
         final n = e.name.toLowerCase();
         if (e.cardio || e.sets.isEmpty || !(n.contains(low) || low.contains(n))) continue;
         for (final st in e.sets) {
-          final v = e1rm(Eff.load(e.name, st.kg), st.reps);
+          final v = Eff.isHold(e.name) ? st.reps.toDouble() : e1rm(Eff.load(e.name, st.kg), st.reps);
           if (v > be) {
             be = v;
             best = st;
@@ -823,7 +823,7 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
         }
       }
       if (best != null) {
-        rows.add('${fmtDay(s.when)}: ${_fmtSet(best)}');
+        rows.add('${fmtDay(s.when)}: ${_fmtSet(nm, best)}');
         shown = nm;
         first ??= be;
         lastE = be;
@@ -832,7 +832,7 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
     if (rows.isEmpty) return 'I found no logged sets for $q yet.';
     final tail = rows.length > 6 ? rows.sublist(rows.length - 6) : rows;
     final f = first, l = lastE;
-    final delta = (f != null && l != null && rows.length > 1) ? '\nEstimated 1RM: ${l >= f ? 'up' : 'down'} ${_data.w((l - f).abs())} ${_data.unit} since your first log.' : '';
+    final delta = (f != null && l != null && rows.length > 1 && !Eff.isHold(shown)) ? '\nEstimated 1RM: ${l >= f ? 'up' : 'down'} ${_data.w((l - f).abs())} ${_data.unit} since your first log.' : '';
     return 'Your best set on $shown, session by session:\n${tail.join('\n')}$delta';
   }
 
@@ -964,7 +964,7 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
     final d = _data;
     final now = DateTime.now();
     const dows = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-    String exTxt(Exercise e) => '${e.name} ${e.sets.take(6).map((x) => '${d.w(x.kg)}\u00d7${x.reps}').join('/')}';
+    String exTxt(Exercise e) => '${e.name} ${e.sets.take(6).map((x) => Eff.isHold(e.name) ? '${x.kg > 0 ? '${d.w(x.kg)}\u00d7' : ''}${x.reps}s' : '${d.w(x.kg)}\u00d7${x.reps}').join('/')}';
     String sess(WorkoutSession s) {
       final ex = [for (final e in s.exercises) if (!e.cardio && e.sets.isNotEmpty) exTxt(e)];
       return '${fmtDay(s.when)} ${s.title}: ${ex.take(6).join(', ')}';
@@ -1097,7 +1097,7 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
           ? <String>[]
           : [
               for (final e in s.exercises)
-                e.cardio ? '${e.name}: ${e.cardioCount} cardio entries' : '${e.name}${e.sets.isEmpty ? '' : ' | today: ${e.sets.asMap().entries.map((x) => 'set ${x.key + 1} ${d.w(x.value.kg)}${d.unit}×${x.value.reps}').join(', ')}'}'
+                e.cardio ? '${e.name}: ${e.cardioCount} cardio entries' : '${e.name}${e.sets.isEmpty ? '' : ' | today: ${e.sets.asMap().entries.map((x) => 'set ${x.key + 1} ${Eff.isHold(e.name) ? holdSet(x.value.kg, x.value.reps, d.unit) : '${d.w(x.value.kg)}${d.unit}×${x.value.reps}'}').join(', ')}'}'
             ],
       'sessionName': s?.name ?? '',
       'unit': d.unit,
@@ -1357,7 +1357,7 @@ class _AssistantScreenState extends State<AssistantScreen> with SingleTickerProv
               padding: EdgeInsets.only(top: 4),
               child: Row(children: [
                 SizedBox(width: 24, child: Text('${i + 1}', style: TextStyle(fontFamily: 'JBMono', fontSize: 12, color: dim))),
-                Text(_fmtRec(x.sets[i]), style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: ready || m.status == 'done' ? txt : dim)),
+                Text(_fmtRec(x.ex, x.sets[i]), style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: ready || m.status == 'done' ? txt : dim)),
               ]),
             ),
         ],

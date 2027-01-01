@@ -298,6 +298,7 @@ class _SessionEditState extends State<SessionEditScreen> {
     final kgC = TextEditingController(text: st == null ? '' : _fmt(_kg(st['weightKg'])));
     final repsC = TextEditingController(text: st == null ? '' : '${st['reps'] ?? ''}');
     String? msg;
+    final hold = Eff.isHold('${e['name'] ?? ''}');
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -305,19 +306,20 @@ class _SessionEditState extends State<SessionEditScreen> {
           backgroundColor: panel,
           title: Text(st == null ? 'Add set' : 'Edit set'),
           content: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(controller: kgC, keyboardType: TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: 'Weight (${d.unit})')),
+            TextField(controller: kgC, keyboardType: TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: hold ? 'Weight (${d.unit}), 0 if none' : 'Weight (${d.unit})')),
             SizedBox(height: 8),
-            TextField(controller: repsC, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: 'Reps')),
+            TextField(controller: repsC, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: hold ? 'Seconds' : 'Reps')),
             if (msg != null) Padding(padding: EdgeInsets.only(top: 8), child: Text(msg!, style: TextStyle(color: _red, fontSize: 12.5))),
           ]),
           actions: [
             PressFx(child: TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('Cancel'))),
             PressFx(child: TextButton(
               onPressed: () {
+                if (hold && kgC.text.trim().isEmpty) kgC.text = '0';
                 final w = double.tryParse(kgC.text.trim().replaceAll(',', '.'));
                 final r = int.tryParse(repsC.text.trim());
                 if (w == null || w < 0 || w > 2000) return set(() => msg = 'Enter a weight (0 for bodyweight).');
-                if (r == null || r < 1 || r > 999) return set(() => msg = 'Enter reps (1 or more).');
+                if (r == null || r < 1 || r > (hold ? 3600 : 999)) return set(() => msg = hold ? 'Enter seconds (1 to 3600).' : 'Enter reps (1 or more).');
                 Navigator.pop(ctx, true);
               },
               child: Text('Save'),
@@ -521,7 +523,7 @@ class _SessionEditState extends State<SessionEditScreen> {
                     dense: true,
                     contentPadding: EdgeInsets.zero,
                     leading: CircleAvatar(radius: 12, backgroundColor: panel2, child: Text('${i + 1}', style: TextStyle(fontSize: 11, color: dim, fontWeight: FontWeight.w700))),
-                    title: Text('${_fmt(_kg(sets[i]['weightKg']))} ${d.unit.toUpperCase()}  ×  ${sets[i]['reps']} reps', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                    title: Text(Eff.isHold('${e['name'] ?? ''}') ? holdSet(_kg(sets[i]['weightKg']), (sets[i]['reps'] as num?)?.toInt() ?? 0, d.unit) : '${_fmt(_kg(sets[i]['weightKg']))} ${d.unit.toUpperCase()}  ×  ${sets[i]['reps']} reps', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                     onTap: () => _editSet(e, sets[i]),
                     trailing: PressFx(child: IconButton(icon: Icon(Icons.close, color: dim, size: 19), onPressed: () => _touch(() => (e['sets'] as List).removeWhere((x) => x is Map && '${x['id']}' == '${sets[i]['id']}')))),
                   ),

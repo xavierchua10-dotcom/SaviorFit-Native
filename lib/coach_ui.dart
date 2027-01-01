@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'coach.dart';
 import 'ex_lib.dart';
 import 'ex_pic.dart';
+import 'hold_timer.dart';
 import 'gyms.dart';
 import 'models.dart';
 import 'repo.dart';
@@ -258,11 +259,18 @@ class _CoachModeState extends State<CoachModeScreen> {
     final ss = s;
     if (ss != null) stage = _autoStage(ss);
     widget.timer.addListener(_timerChanged);
+    HoldStore.rev.addListener(_holdChanged);
+    HoldStore.load();
+  }
+
+  void _holdChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
     widget.timer.removeListener(_timerChanged);
+    HoldStore.rev.removeListener(_holdChanged);
     wCtl.dispose();
     rCtl.dispose();
     manualCtl.dispose();
@@ -291,10 +299,14 @@ class _CoachModeState extends State<CoachModeScreen> {
       if (st != stage) feel = null;
       stage = st;
       if (st != 'set') prefill = null;
-      if (st == 'set') _fillFields();
+      if (st == 'set') {
+        _typeHold = prefill != null;
+        _fillFields();
+      }
     });
   }
 
+  bool _typeHold = false; // a hold: the seconds box is open (after STOP, or to type it)
   double _filledKg = 0; // the exact weight the box was filled with
 
   void _fillFields() {
@@ -366,7 +378,7 @@ class _CoachModeState extends State<CoachModeScreen> {
     final hold = c['hold'] == true;
     var reps = int.tryParse(rCtl.text.trim()) ?? ((c['reps'] as num?)?.toInt() ?? 8);
     if (reps < 1) reps = (c['reps'] as num?)?.toInt() ?? 8;
-    if (reps > 999) reps = 999;
+    if (reps > (hold ? 3600 : 999)) reps = hold ? 3600 : 999;
     var kg = (c['kg'] as num?)?.toDouble() ?? 0;
     final tw = double.tryParse(wCtl.text.trim().replaceAll(',', '.'));
     if (!hold && tw != null && tw > 0 && tw < 2000) kg = _filledKg > 0 && wCtl.text.trim() == _fmtW(_filledKg) ? _filledKg : roundNice(_toKg(tw));
@@ -627,6 +639,7 @@ class _CoachModeState extends State<CoachModeScreen> {
         final n = (c!['sets'] as num?)?.toInt() ?? 3;
         final hold = c['hold'] == true;
         final bw = (c['kg'] as num?)?.toDouble() == 0 && c['bw'] == true;
+        final running = hold && HoldStore.exId == ex.id;
         return _scroll([
           Text('SET ${ex.sets.length + 1} OF $n', style: TextStyle(fontFamily: 'JBMono', fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.5, color: gold)),
           SizedBox(height: 6),
@@ -634,14 +647,31 @@ class _CoachModeState extends State<CoachModeScreen> {
           SizedBox(height: 14),
           coachSay(_hint(ex)),
           SizedBox(height: 16),
-          Row(children: [
-            if (!hold && !bw) ...[_field(wCtl, data.unit, decimal: true), SizedBox(width: 12)],
-            _field(rCtl, hold ? 'seconds' : 'reps'),
-          ]),
+          if (running)
+            HoldClock(
+              target: (c['reps'] as num?)?.toInt(),
+              before: 'Goal',
+              after: 'Goal done',
+              onStop: (sec) => setState(() {
+                rCtl.text = '$sec';
+                _typeHold = true;
+              }),
+            )
+          else if (!hold || _typeHold)
+            Row(children: [
+              if (!hold && !bw) ...[_field(wCtl, data.unit, decimal: true), SizedBox(width: 12)],
+              if (hold) ...[HoldStep(ctl: rCtl, by: -1, onChanged: () => setState(() {})), SizedBox(width: 10)],
+              _field(rCtl, hold ? 'seconds' : 'reps'),
+              if (hold) ...[SizedBox(width: 10), HoldStep(ctl: rCtl, by: 1, onChanged: () => setState(() {}))],
+            ]),
           if (pr) Padding(padding: EdgeInsets.only(top: 12), child: Text('🏆 New personal best!', style: TextStyle(color: gold, fontWeight: FontWeight.w700))),
         ], Column(children: [
-          _primary('DONE SET', () => _logSet(ex)),
-          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          if (hold && !_typeHold && !running) ...[
+            _primary('START HOLD', () => HoldStore.start(ex.id)),
+            _ghost('Type the time instead', () => setState(() => _typeHold = true)),
+          ] else if (!running)
+            _primary('DONE SET', () => _logSet(ex)),
+          if (!running) Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             PressFx(child: TextButton(onPressed: busy ? null : () => _go('move'), child: Text('How to', style: TextStyle(color: dim)))),
             if (ex.sets.isNotEmpty) PressFx(child: TextButton(onPressed: busy ? null : () => _fix(ex), child: Text('Undo last set', style: TextStyle(color: dim)))),
             PressFx(child: TextButton(onPressed: busy ? null : () async {
@@ -668,7 +698,7 @@ class _CoachModeState extends State<CoachModeScreen> {
           SizedBox(height: 12),
           Center(child: Text('${dx.name} done', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Oswald', fontSize: 26, fontWeight: FontWeight.w700, color: txt))),
           SizedBox(height: 6),
-          Center(child: Text('${dx.sets.length} sets · ${data.vol(dx.sets.fold(0.0, (a, x) => a + x.kg * x.reps))} ${data.unit} volume', style: TextStyle(fontFamily: 'JBMono', fontSize: 12, color: dim))),
+          Center(child: Text(Eff.isHold(dx.name) && dx.sets.isNotEmpty ? '${dx.sets.length} sets · longest ${holdTxt(dx.sets.map((x) => x.reps).reduce(math.max))}' : '${dx.sets.length} sets · ${data.vol(dx.sets.fold(0.0, (a, x) => a + x.kg * x.reps))} ${data.unit} volume', style: TextStyle(fontFamily: 'JBMono', fontSize: 12, color: dim))),
           if (widget.timer.running) Padding(padding: EdgeInsets.only(top: 14), child: Center(child: Text('Rest ${fmtMMSS(widget.timer.remaining)} while you set up', style: TextStyle(color: dim)))),
           if (ex != null) Padding(padding: EdgeInsets.only(top: 18), child: coachSay('Next up: ${ex.name}.')),
         ], Column(children: [

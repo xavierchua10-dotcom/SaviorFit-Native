@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'ai.dart';
 import 'export.dart';
 import 'celebrate.dart';
+import 'ex_lib.dart';
 import 'models.dart';
 import 'pro.dart';
 import 'theme.dart';
@@ -35,7 +36,8 @@ class SumItem {
   late _M cur;
   _M? prev;
   bool first = false, hasPR = false;
-  String mode = 'load'; // load | reps
+  bool hold = false;
+  String mode = 'load'; // load | reps | hold
   double dVol = 0, dE1 = 0, dReps = 0, dTop = 0;
   String key = 'first', label = 'First time';
   String? sub;
@@ -55,6 +57,7 @@ SessionSum buildSessionSum(UserData data, WorkoutSession s) {
     if (ex.cardio || ex.sets.isEmpty) continue;
     final it = SumItem(ex.name);
     it.cur = _metrics(ex.sets);
+    it.hold = Eff.isHold(ex.name); // the number is seconds
     it.hasPR = ex.sets.any((x) => x.isPR);
     // The most recent OTHER finished session that has this exercise with sets.
     List<SetEntry>? prevSets;
@@ -73,7 +76,7 @@ SessionSum buildSessionSum(UserData data, WorkoutSession s) {
     } else {
       final p = _metrics(prevSets);
       it.prev = p;
-      it.mode = (it.cur.top <= 0 || p.top <= 0) ? 'reps' : 'load';
+      it.mode = it.hold ? 'hold' : (it.cur.top <= 0 || p.top <= 0) ? 'reps' : 'load';
       it.dVol = _pct(it.cur.vol, p.vol);
       it.dE1 = _pct(it.cur.e1, p.e1);
       it.dReps = _pct(it.cur.reps.toDouble(), p.reps.toDouble());
@@ -105,7 +108,7 @@ SessionSum buildSessionSum(UserData data, WorkoutSession s) {
         final worse = it.dReps <= -1 || it.cur.bestReps < p.bestReps;
         if (better) {
           it.key = 'up';
-          it.label = 'More reps';
+          it.label = it.hold ? 'Longer holds' : 'More reps';
         } else if (worse) {
           it.key = 'down';
           it.label = 'Down from last time';
@@ -161,8 +164,8 @@ class _SummarySheetState extends State<_SummarySheet> {
     final lines = <String>[];
     for (final it in widget.sum.items.take(10)) {
       final ex = widget.sum.session.exercises.firstWhere((e) => e.name == it.name);
-      final sets = ex.sets.map((x) => (x.kg > 0 ? '${d.w(x.kg)}×' : '') + '${x.reps}').join(', ');
-      final bits = ['${it.name}: $sets ${it.cur.top > 0 ? d.unit : 'reps'}'];
+      final sets = ex.sets.map((x) => (x.kg > 0 ? '${d.w(x.kg)}×' : '') + (it.hold ? '${x.reps}s' : '${x.reps}')).join(', ');
+      final bits = ['${it.name}: $sets ${it.hold ? '(seconds held${it.cur.top > 0 ? ', weight in ${d.unit}' : ''})' : it.cur.top > 0 ? d.unit : 'reps'}'];
       if (it.first) {
         bits.add('first time (baseline, nothing to compare yet)');
       } else if (it.mode == 'load') {
@@ -170,7 +173,7 @@ class _SummarySheetState extends State<_SummarySheet> {
         bits.add('top set ${it.dTop.abs() < .01 ? 'same' : '${_sgn(it.dTop * d.factor)} ${d.unit}'}');
         bits.add('est. 1RM ${_sgn(it.dE1)}%');
       } else {
-        bits.add('total reps ${_sgn(it.dReps)}% vs last time');
+        bits.add('total ${it.hold ? 'seconds' : 'reps'} ${_sgn(it.dReps)}% vs last time');
       }
       bits.add('verdict: ${it.label}');
       if (it.hasPR) bits.add('new PR');
@@ -217,7 +220,17 @@ class _SummarySheetState extends State<_SummarySheet> {
     String vol(double kg) => '${(kg * d.factor).round()} ${d.unit}';
     Widget metrics;
     String? foot;
-    if (it.first) {
+    if (it.hold) {
+      final p = it.prev;
+      final tD = _arrow(it.dReps, .5, suffix: '%');
+      final bD = _arrow((c.bestReps - (p?.bestReps ?? 0)).toDouble(), .5, suffix: ' sec');
+      metrics = Row(children: [
+        _metric('LONGEST', holdTxt(c.bestReps), delta: p == null ? null : bD.t, dk: bD.k),
+        _metric('TOTAL TIME', holdTxt(c.reps), delta: p == null ? null : tD.t, dk: tD.k),
+        Expanded(child: SizedBox()),
+      ]);
+      foot = p == null ? 'First time logging this — these numbers are your baseline for next time.' : 'Last time: longest ${holdTxt(p.bestReps)} · total ${holdTxt(p.reps)}';
+    } else if (it.first) {
       metrics = Row(children: [
         _metric(c.top > 0 ? 'VOLUME' : 'TOTAL REPS', c.top > 0 ? vol(c.vol) : '${c.reps}'),
         _metric(c.top > 0 ? 'TOP SET' : 'BEST SET', c.top > 0 ? '${d.w(c.top)} ${d.unit}' : '${c.bestReps} reps'),

@@ -5,7 +5,11 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
 
+import 'ex_lib.dart';
 import 'models.dart';
+
+/// One set as plain text (the PDF fonts have no × sign).
+String _set(UserData d, String name, SetEntry x) => Eff.isHold(name) ? holdSet(x.kg, x.reps, d.unit).replaceAll('\u00d7', 'x') : '${d.w(x.kg)} ${d.unit} x ${x.reps}';
 
 String _clock(DateTime? d) {
   if (d == null) return '';
@@ -61,7 +65,7 @@ Future<void> printSessionPdf(BuildContext context, UserData d, WorkoutSession s,
           for (final e in s.exercises) ...[
             pw.SizedBox(height: 4),
             pw.Text(_ascii(e.name + (e.muscle.isNotEmpty ? ' (${e.muscle})' : '')), style: pw.TextStyle(font: monoB, fontSize: 10)),
-            for (int i = 0; i < e.sets.length; i++) row('${i + 1}. ${d.w(e.sets[i].kg)} ${d.unit} x ${e.sets[i].reps}', e.sets[i].isPR ? 'PR' : ''),
+            for (int i = 0; i < e.sets.length; i++) row('${i + 1}. ${_set(d, e.name, e.sets[i])}', e.sets[i].isPR ? 'PR' : ''),
             for (int i = 0; i < e.cardioList.length; i++) row('${i + 1}. ${_cardio(d, e.cardioList[i])}', ''),
           ],
           line,
@@ -109,7 +113,7 @@ Future<void> printSessionPdf(BuildContext context, UserData d, WorkoutSession s,
                 pw.SizedBox(height: 4),
                 for (int i = 0; i < e.sets.length; i++)
                   pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
-                    pw.Text('${i + 1}.   ${d.w(e.sets[i].kg)} $u  x  ${e.sets[i].reps}', style: pw.TextStyle(font: sans, fontSize: 10.5)),
+                    pw.Text('${i + 1}.   ${Eff.isHold(e.name) ? _set(d, e.name, e.sets[i]) : '${d.w(e.sets[i].kg)} $u  x  ${e.sets[i].reps}'}', style: pw.TextStyle(font: sans, fontSize: 10.5)),
                     pw.Text(e.sets[i].isPR ? 'PR' : '', style: pw.TextStyle(font: sansB, fontSize: 10, color: gold)),
                   ]),
                 for (int i = 0; i < e.cardioList.length; i++) pw.Text('${i + 1}.   ${_cardio(d, e.cardioList[i])}', style: pw.TextStyle(font: sans, fontSize: 10.5)),
@@ -118,7 +122,14 @@ Future<void> printSessionPdf(BuildContext context, UserData d, WorkoutSession s,
                     final prev = _before(d, s, e.name);
                     final top = e.sets.reduce((a, b) => (a.kg * (1 + a.reps / 30)) >= (b.kg * (1 + b.reps / 30)) ? a : b);
                     String tip;
-                    if (prev == null) {
+                    if (prev != null && Eff.isHold(e.name)) {
+                      final now = e.sets.map((x) => x.reps).reduce((a, b) => a > b ? a : b), was = prev.sets.map((x) => x.reps).reduce((a, b) => a > b ? a : b);
+                      tip = now > was
+                          ? 'Longer than last time (${holdTxt(was)} -> ${holdTxt(now)}). Try 5 more seconds next time.'
+                          : now < was
+                              ? 'A bit shorter than last time (${holdTxt(was)}). Fine on an off day - aim to match it next session.'
+                              : 'Same as last time (${holdTxt(was)}). Try 5 more seconds next time.';
+                    } else if (prev == null) {
                       tip = 'First time logged - this is your baseline for next time.';
                     } else {
                       final pt = prev.sets.reduce((a, b) => (a.kg * (1 + a.reps / 30)) >= (b.kg * (1 + b.reps / 30)) ? a : b);

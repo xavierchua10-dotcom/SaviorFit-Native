@@ -6,6 +6,12 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 double _d(dynamic v) => v is num ? v.toDouble() : 0;
 int _i(dynamic v) => v is num ? v.toInt() : 0;
 
+/// 45 sec, 1:05 min
+String holdTxt(int s) => s < 60 ? '$s sec' : '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')} min';
+
+/// A set of a hold (plank, dead hang): the time, with the weight in front when there is one.
+String holdSet(double kg, int sec, String unit) => kg > 0 ? '${fmtW(kg, unit)} $unit \u00d7 ${holdTxt(sec)}' : holdTxt(sec);
+
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 String fmtDate(DateTime? d) => d == null ? '' : '${d.day} ${_months[d.month - 1]} ${d.year}';
 const _dowShort = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -267,7 +273,7 @@ class UserData {
       );
 
   /// Same PR rules as the web app (weight / reps / e1RM). Warm-ups never count.
-  /// Not handled yet: bodyweight-adjusted load and timed holds.
+  /// Not handled yet: bodyweight-adjusted load.
   String? prKind(String name, double kg, int reps) {
     kg = roundNice(kg); // saved sets are rounded, so compare like with like (135 lb must equal 135 lb)
     final key = name.trim().toLowerCase();
@@ -276,7 +282,22 @@ class UserData {
         for (final e in s.exercises)
           if (e.name.trim().toLowerCase() == key)
             for (final x in e.sets) (x.kg, x.reps)
-    ], kg, reps, goal == 'strength' ? 1 : 5);
+    ], kg, reps, goal == 'strength' ? 1 : 5, hold: Eff.isHold(name));
+  }
+
+  /// The longest hold so far at this weight or heavier (history and today). 0 = none yet.
+  int holdBest(String name, double kg) {
+    final key = name.trim().toLowerCase();
+    var b = 0;
+    for (final s in sessions) {
+      for (final e in s.exercises) {
+        if (e.name.trim().toLowerCase() != key) continue;
+        for (final x in e.sets) {
+          if (x.kg >= kg - .001 && x.reps > b) b = x.reps;
+        }
+      }
+    }
+    return b;
   }
 
   double get factor => unit == 'lb' ? 2.2046226 : 1.0;

@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'archive.dart';
+import 'ex_lib.dart';
 import 'outbox.dart';
 
 dynamic _deep(dynamic v) {
@@ -160,7 +161,17 @@ class SaveException implements Exception {
 }
 
 /// Is this set a record compared with the sets done [before] it? 'weight', 'reps', 'e1rm' or null. Same rules as the web app.
-String? prKindOf(Iterable<(double, int)> before, double kg, int reps, int floor) {
+/// [hold]: the number is seconds (plank). A record is longer than every hold at this weight or heavier, and it has to beat an
+/// earlier hold that was not heavier. So a short hold with more weight is not a record.
+String? prKindOf(Iterable<(double, int)> before, double kg, int reps, int floor, {bool hold = false}) {
+  if (hold) {
+    var beats = false;
+    for (final (w, s) in before) {
+      if (w >= kg - 0.001 && s >= reps) return null;
+      if (w <= kg + 0.001 && s <= reps) beats = true;
+    }
+    return beats ? 'e1rm' : null; // the same label the web app gives a hold
+  }
   double e1(double w, int r) => r <= 1 ? w : w * (1 + r / 30);
   double bestE = 0, bestW = 0, bestQ = 0;
   final repsAt = <int, int>{};
@@ -946,7 +957,7 @@ class Repo {
       if (x == null || x['isPR'] != true) continue;
       final older = [for (final o in all) if (o.name == g.name && o.at.isBefore(g.at)) o];
       if (older.every((o) => o.mine != null)) continue; // never done in this account before: the guest's own badge stands
-      final kind = prKindOf([for (final o in older) (o.kg, o.reps)], g.kg, g.reps, floor);
+      final kind = prKindOf([for (final o in older) (o.kg, o.reps)], g.kg, g.reps, floor, hold: Eff.isHold(g.name));
       if (kind == null) {
         x['isPR'] = false;
         x.remove('prType');

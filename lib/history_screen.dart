@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'ex_pic.dart';
 import 'export.dart';
 import 'history_extra.dart';
+import 'ex_lib.dart';
 import 'models.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -414,7 +415,7 @@ class SessionDetail extends StatelessWidget {
                   child: Row(children: [
                     CircleAvatar(radius: 11, backgroundColor: panel2, child: Text('${i + 1}', style: TextStyle(fontSize: 10, color: dim, fontWeight: FontWeight.w700))),
                     SizedBox(width: 12),
-                    Text('${data.w(e.sets[i].kg)} ${data.unit.toUpperCase()}  ×  ${e.sets[i].reps} reps', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                    Text(Eff.isHold(e.name) ? holdSet(e.sets[i].kg, e.sets[i].reps, data.unit) : '${data.w(e.sets[i].kg)} ${data.unit.toUpperCase()}  ×  ${e.sets[i].reps} reps', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
                     if (e.sets[i].isPR) ...[
                       SizedBox(width: 8),
                       Container(

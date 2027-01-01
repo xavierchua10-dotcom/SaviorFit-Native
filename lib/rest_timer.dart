@@ -91,7 +91,7 @@ class RestTimer extends ChangeNotifier {
   static AudioPlayer? _bell;
 
   /// Our own bell sound. It uses the notification volume, so a silent phone stays silent.
-  Future<void> _playBell() async {
+  static Future<void> bell() async {
     try {
       final b = _bell ??= AudioPlayer();
       await b.setAudioContext(AudioContext(
@@ -122,7 +122,7 @@ class RestTimer extends ChangeNotifier {
     _doneT = Timer(Duration(milliseconds: 3100), notifyListeners);
     notifyListeners();
     if (vibrate) HapticFeedback.heavyImpact();
-    if (sound) _playBell();
+    if (sound) bell();
   }
 
   @override
