@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'ai.dart';
 import 'export.dart';
 import 'gyms.dart';
+import 'ex_lib.dart';
 import 'models.dart';
 import 'repo.dart';
 import 'safety.dart';
@@ -123,7 +124,7 @@ class _BackupScreenState extends State<BackupScreen> {
           if (sec > 0) lines.add('  ${e['name']}: ${(sec / 60).round()} min');
           continue;
         }
-        String fs(dynamic st) => '${w((st['weightKg'] as num?) ?? 0)}$u×${st['reps']}';
+        String fs(dynamic st) => Eff.isHold('${e['name'] ?? ''}') ? holdSet(((st['weightKg'] as num?) ?? 0).toDouble(), ((st['reps'] as num?) ?? 0).toInt(), u) : '${w((st['weightKg'] as num?) ?? 0)}$u×${st['reps']}';
         final parts = <String>[];
         final wu = e['warmups'] is List ? e['warmups'] as List : const [];
         final ss = e['sets'] is List ? e['sets'] as List : const [];

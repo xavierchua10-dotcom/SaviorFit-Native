@@ -463,7 +463,7 @@ class _SessionEditState extends State<SessionEditScreen> {
     final sets = _sets(e);
     final cl = e['cardio'] is List ? [for (final x in e['cardio'] as List) if (x is Map) x as Map<String, dynamic>] : <Map<String, dynamic>>[];
     final nm = '${e['name'] ?? 'Exercise'}';
-    final vol = sets.fold<double>(0, (a, s) => a + _kg(s['weightKg']) * ((s['reps'] is num) ? (s['reps'] as num).toDouble() : 0));
+    final vol = Eff.isHold(nm) ? 0.0 : sets.fold<double>(0, (a, s) => a + _kg(s['weightKg']) * ((s['reps'] is num) ? (s['reps'] as num).toDouble() : 0));
     return Container(
       margin: EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16), border: Border.all(color: isOpen ? gold.withOpacity(.4) : line)),

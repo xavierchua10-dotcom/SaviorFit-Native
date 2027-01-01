@@ -161,16 +161,18 @@ class SaveException implements Exception {
 }
 
 /// Is this set a record compared with the sets done [before] it? 'weight', 'reps', 'e1rm' or null. Same rules as the web app.
-/// [hold]: the number is seconds (plank). A record is longer than every hold at this weight or heavier, and it has to beat an
-/// earlier hold that was not heavier. So a short hold with more weight is not a record.
+/// [hold]: the number is seconds (plank). A record is longer than every hold at this weight or heavier, and at least as long as
+/// the best at some weight that is not heavier. So a short hold with more weight is not a record.
 String? prKindOf(Iterable<(double, int)> before, double kg, int reps, int floor, {bool hold = false}) {
   if (hold) {
-    var beats = false;
+    final best = <int, int>{};
     for (final (w, s) in before) {
       if (w >= kg - 0.001 && s >= reps) return null;
-      if (w <= kg + 0.001 && s <= reps) beats = true;
+      final k = (w * 1000).round();
+      if ((best[k] ?? 0) < s) best[k] = s;
     }
-    return beats ? 'e1rm' : null; // the same label the web app gives a hold
+    final here = (kg * 1000).round();
+    return best.entries.any((e) => e.key <= here && e.value <= reps) ? 'e1rm' : null; // the same label the web app gives a hold
   }
   double e1(double w, int r) => r <= 1 ? w : w * (1 + r / 30);
   double bestE = 0, bestW = 0, bestQ = 0;

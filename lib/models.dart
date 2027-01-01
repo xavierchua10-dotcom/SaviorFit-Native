@@ -168,7 +168,8 @@ class WorkoutSession {
   final bool active;
   final List<Exercise> exercises;
 
-  double get volumeKg => exercises.fold(0.0, (a, e) => a + e.sets.fold(0.0, (b, s) => b + Eff.load(e.name, s.kg) * s.reps));
+  /// Weight × reps. A hold (plank) has seconds, not reps, so it does not count here.
+  double get volumeKg => exercises.fold(0.0, (a, e) => Eff.isHold(e.name) ? a : a + e.sets.fold(0.0, (b, s) => b + Eff.load(e.name, s.kg) * s.reps));
   int get setCount => exercises.fold(0, (a, e) => a + e.sets.length);
   int get exerciseCount => exercises.where((e) => e.sets.isNotEmpty || e.cardioCount > 0).length;
   String get title => name.trim().isEmpty ? 'Workout' : name.trim();

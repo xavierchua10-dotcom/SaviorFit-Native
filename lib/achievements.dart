@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'ex_lib.dart';
 import 'models.dart';
 import 'pro.dart';
 import 'theme.dart';
@@ -124,9 +125,10 @@ List<Badge3> computeBadges(UserData d) {
       for (final x in e.cardioList) {
         km += x.km ?? 0;
       }
+      final hold = Eff.isHold(e.name);
       for (final x in e.sets) {
         if (x.isPR) prs++;
-        reps += x.reps;
+        if (!hold) reps += x.reps; // seconds are not reps
         heavy = math.max(heavy, x.kg);
       }
     }
