@@ -735,6 +735,53 @@ void main() {
     print('CHECK trial=${((u!.data()!['trialEndDate'] as int) - (u.data()!['trialStartDate'] as int)) / 86400000} days');
   }
 
+  shot('keys', (t) async {
+    // the old box: a border that only exists while typing. This must fail, or the test is worth nothing.
+    final f = FocusNode();
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: ListenableBuilder(listenable: f, builder: (_, c) => Container(height: 46, color: Colors.black, foregroundDecoration: f.hasFocus ? BoxDecoration(border: Border.all()) : null, child: c), child: TextField(focusNode: f)))));
+    await t.tap(find.byType(TextField));
+    await settle(t, 4);
+    print('CHECK old box, one tap: keyboard ${t.testTextInput.isVisible}');
+    await t.pumpWidget(const SizedBox());
+    t.testTextInput.hide();
+    await open(t, active: pushNow(0));
+    if (find.byType(EditableText).evaluate().length < 2) await tap(t, find.text('+ Add set 1'), 5);
+    final boxes = find.byType(EditableText);
+    print('CHECK boxes ${boxes.evaluate().length}');
+    for (final (i, v) in [(0, '85'), (1, '6')]) {
+      FocusManager.instance.primaryFocus?.unfocus();
+      await settle(t, 3);
+      final before = t.testTextInput.isVisible;
+      await t.tap(boxes.at(i), warnIfMissed: false);
+      await settle(t, 4);
+      print('CHECK new box $i, one tap: keyboard $before -> ${t.testTextInput.isVisible}');
+      t.testTextInput.enterText(v);
+      await settle(t, 2);
+    }
+    await snap(t, 'keys');
+    await tap(t, find.text('Save set 1'), 10);
+    print('CHECK keys saved=${await savedSets(t)}');
+    await t.tap(boxes.at(0), warnIfMissed: false);
+    await settle(t, 4);
+    print('CHECK after saving, one tap: keyboard ${t.testTextInput.isVisible}');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await settle(t, 4);
+    await tap(t, find.text('Finish'), 6);
+    await tap(t, find.text('Finish').last, 20);
+    final d = await t.runAsync(() => fakeDb.collection('users').doc('sam').get());
+    final ss = (d!.data()!['sessions'] as List).where((s) => s['status'] != 'active').toList()..sort((a, b) => '${b['endedAt'] ?? b['startedAt'] ?? b['date']}'.compareTo('${a['endedAt'] ?? a['startedAt'] ?? a['date']}'));
+    final m = ss.firstWhere((s) => '${s['name']}' == 'Push Day' && (s['exercises'] as List).length == 1, orElse: () => null);
+    print('CHECK finished=${m == null ? 'NOT FOUND' : [for (final e in m['exercises'] as List) '${e['name']} ${[for (final x in e['sets'] as List) '${x['weightKg']}x${x['reps']}']}']}');
+    await snap(t, 'keys-done');
+  });
+  shot('empty-finish', (t) async {
+    await open(t, active: pushNow(0));
+    await tap(t, find.text('Finish'), 6);
+    await snap(t, 'empty-finish');
+    await tap(t, find.text('Close it'), 12);
+    final d = await t.runAsync(() => fakeDb.collection('users').doc('sam').get());
+    print('CHECK closed: sets kept in history ${(d!.data()!['sessions'] as List).where((s) => s['status'] != 'active').length}, open exercises ${[for (final s in (d.data()!['sessions'] as List).where((s) => s['status'] == 'active')) (s['exercises'] as List).length]}');
+  });
   shot('propage', (t) async => proPage(t, ''));
   shot('light-propage', (t) async {
     await open(t);

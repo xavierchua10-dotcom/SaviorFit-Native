@@ -47,7 +47,7 @@ jobs:
         run: |
           set +e
           mkdir -p out
-          for n in dark log finish login wizard fresh pages more free plank gym light light-log light-login small small-log small-ins small-new small-login propage light-propage small-propage; do
+          for n in dark log finish login wizard fresh pages more free plank gym light light-log light-login small small-log small-ins small-new small-login keys empty-finish propage light-propage small-propage; do
             timeout 200 flutter test --no-pub --reporter expanded --name "^$n\$" test/shots_test.dart >> out/log.txt 2>&1
           done
           tail -60 out/log.txt
