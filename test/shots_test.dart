@@ -25,6 +25,7 @@ import 'package:saviorfit_native/insights_tab.dart';
 import 'package:saviorfit_native/log_screen.dart';
 import 'package:saviorfit_native/main.dart';
 import 'package:saviorfit_native/models.dart';
+import 'package:saviorfit_native/pro.dart';
 import 'package:saviorfit_native/pro_show.dart';
 import 'package:saviorfit_native/season.dart';
 import 'package:saviorfit_native/templates_screen.dart';
@@ -675,6 +676,7 @@ void main() {
   }
 
   Future<void> proPage(WidgetTester t, String pre, {bool all = true}) async {
+    await open(t);
     fakePlay();
     await open(t, free: true);
     await tap(t, find.text('Profile').last, 8);
@@ -691,8 +693,13 @@ void main() {
     }
 
     String at() => [for (final n in ProShow.names) if (find.descendant(of: show, matching: find.text(n.$1)).hitTestable().evaluate().isNotEmpty) n.$1].join(',');
-    await settle(t, 13);
-    print('CHECK auto=${at()}');
+    final seen = <String>[];
+    for (var i = 0; all && i < 170; i++) {
+      await t.pump(const Duration(milliseconds: 150));
+      final n = at();
+      if (n.isNotEmpty && (seen.isEmpty || seen.last != n)) seen.add(n);
+    }
+    print('CHECK auto=$seen');
     for (var i = 2; i <= 5; i++) {
       await t.tap(find.bySemanticsLabel(ProShow.names[i - 1].$1).hitTestable().first, warnIfMissed: false);
       await settle(t, 22);
@@ -718,6 +725,10 @@ void main() {
     await settle(t, 24);
     await snap(t, '${pre}pro-have');
     final u = await t.runAsync(() => fakeDb.collection('users').doc('sam').get());
+    final dev = await t.runAsync(() => loadUserData('sam', 'xavierchua10@gmail.com'));
+    Navigator.of(t.element(show)).push(MaterialPageRoute<void>(builder: (_) => PricingScreen(data: dev!, uid: 'sam', onData: (_) {}, onReload: () async {})));
+    await settle(t, 16);
+    await snap(t, '${pre}pro-dev');
     print('CHECK trial=${((u!.data()!['trialEndDate'] as int) - (u.data()!['trialStartDate'] as int)) / 86400000} days');
   }
 
