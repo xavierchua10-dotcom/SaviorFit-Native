@@ -328,7 +328,7 @@ void main() {
     Navigator.of(ctx).push(MaterialPageRoute<void>(builder: (_) => CoachPlanScreen(data: d, uid: 'sam', onData: log.onData, timer: log.timer)));
     await settle(t, 8);
     await snap(t, 'coach-plan');
-    await t.drag(find.byType(ListView).last, const Offset(0, -420));
+    await t.drag(find.byType(ListView).last, const Offset(0, -606));
     await settle(t, 6);
     await snap(t, 'coach-plan-2');
     await t.tap(find.text('START THIS PLAN'));
