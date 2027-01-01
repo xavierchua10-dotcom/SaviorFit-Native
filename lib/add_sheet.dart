@@ -148,6 +148,7 @@ class AddSheet extends StatelessWidget {
             Expanded(child: Text('Add a workout', style: disp(26))),
             IconButton(onPressed: () => Navigator.of(context).pop(), tooltip: 'Close', icon: Icon(Icons.close, color: dim)),
           ]),
+          SizedBox(height: 6),
           PressFx(child: GestureDetector(
             onTap: () => pick(onBuild),
             child: Container(

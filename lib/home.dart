@@ -548,7 +548,7 @@ class _LogHomeState extends State<LogHome> with WidgetsBindingObserver {
                       padding: EdgeInsets.only(top: 14),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         if (chipsR.isNotEmpty) ...[SizedBox(width: w * .5, child: Wrap(spacing: 6, runSpacing: 6, children: chipsR)), SizedBox(height: 8)],
-                        SizedBox(width: w * (c.kind == _Kind.day ? .46 : .5), child: Text(body, style: TextStyle(fontSize: 14, height: 1.35, fontWeight: FontWeight.w500, color: inkOnGold))),
+                        SizedBox(width: w * (img != null ? .44 : .52), child: Text(body, style: TextStyle(fontSize: 14, height: 1.35, fontWeight: FontWeight.w500, color: inkOnGold))),
                       ]),
                     ),
                   ]),
