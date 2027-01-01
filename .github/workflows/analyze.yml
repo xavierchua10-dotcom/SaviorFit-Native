@@ -6,7 +6,7 @@ permissions:
 jobs:
   shots:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 50
     env:
       TZ: Asia/Kuala_Lumpur
     steps:
@@ -25,7 +25,7 @@ jobs:
               sed -i "1i import 'fakes.dart';" "$f"
             fi
           done
-          sed -i "s/fontFamily: 'Inter',/fontFamily: 'Inter', fontFamilyFallback: const ['DejaVuSans', 'NotoColorEmoji'],/" lib/main.dart
+          sed -i "s/fontFamily: 'Figtree',/fontFamily: 'Figtree', fontFamilyFallback: const ['DejaVuSans', 'NotoColorEmoji'],/" lib/main.dart
           sed -i 's/^dependencies:/dependencies:\n  fake_cloud_firestore: any\n  firebase_auth_mocks: any\n  geolocator_platform_interface: any\n  plugin_platform_interface: any/' pubspec.yaml
           printf 'dev_dependencies:\n  flutter_test:\n    sdk: flutter\n' > /tmp/dev
           sed -i '/^flutter:/{
@@ -47,8 +47,8 @@ jobs:
         run: |
           set +e
           mkdir -p out
-          for n in rest gym log light-log; do
-            timeout 150 flutter test --no-pub --reporter expanded --name "^$n\$" test/shots_test.dart >> out/log.txt 2>&1
+          for n in dark log say finish login wizard fresh pages more plank gym light light-log light-login small small-log small-new small-login; do
+            timeout 200 flutter test --no-pub --reporter expanded --name "^$n\$" test/shots_test.dart >> out/log.txt 2>&1
           done
           tail -60 out/log.txt
       - name: Put them on a branch

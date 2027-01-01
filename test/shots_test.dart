@@ -23,7 +23,6 @@ import 'package:saviorfit_native/log_screen.dart';
 import 'package:saviorfit_native/main.dart';
 import 'package:saviorfit_native/models.dart';
 import 'package:saviorfit_native/season.dart';
-import 'package:saviorfit_native/session_summary.dart';
 import 'package:saviorfit_native/templates_screen.dart';
 import 'package:saviorfit_native/theme.dart';
 
@@ -226,10 +225,22 @@ Future<void> snap(WidgetTester t, String name) async {
   });
 }
 
-Future<void> open(WidgetTester t, {Map<String, dynamic>? active, Map<String, Object> prefs = const {}}) async {
-  SharedPreferences.setMockInitialValues({'il_notif_asked_v1': true, 'mg_dot_tapped': true, 'wizard_done_v1_sam': true, ...prefs});
+Future<void> open(WidgetTester t, {Map<String, dynamic>? active, Map<String, Object> prefs = const {}, bool fresh = false, bool out = false, bool free = false}) async {
+  fakeAuth = MockFirebaseAuth(signedIn: !out, mockUser: MockUser(uid: 'sam', email: 'sam@example.com', displayName: 'Sam'));
+  SharedPreferences.setMockInitialValues({'il_notif_asked_v1': true, 'mg_dot_tapped': true, 'wizard_done_v1_sam': true, 'tour_done_v1': true, ...prefs});
   fakeDb = FakeFirebaseFirestore();
-  await t.runAsync(() => fakeDb.collection('users').doc('sam').set(doc([if (active != null) active, ...history()])));
+  final dd = doc([if (active != null) active, if (!fresh) ...history()]);
+  if (fresh) {
+    dd['settings'] = {'unit': 'kg', 'aiRecap': false, 'restTimerAutoStart': true};
+    dd['routines'] = [];
+    dd['createdAt'] = fakeNow().millisecondsSinceEpoch;
+  }
+  if (fresh || free) {
+    dd.remove('tier');
+    dd.remove('subscription');
+    dd.remove('trialStartDate');
+  }
+  await t.runAsync(() => fakeDb.collection('users').doc('sam').set(dd));
   await t.pumpWidget(RepaintBoundary(key: shotKey, child: const SaviorFitApp()));
   await settle(t, 24);
 }
@@ -279,30 +290,28 @@ void main() {
     ]);
   }
 
+  Future<void> tap(WidgetTester t, Finder f, [int n = 6]) async {
+    await t.tap(f.hitTestable().first, warnIfMissed: false);
+    await settle(t, n);
+  }
+
   Future<void> tour(WidgetTester t, String pre) async {
     await open(t);
+    await settle(t, 14);
     await snap(t, '${pre}home');
-    await t.tap(find.textContaining('Show next').hitTestable().first);
-    await settle(t, 4);
-    await snap(t, '${pre}home-2');
-    await t.tap(find.textContaining('Show next').hitTestable().first);
-    await settle(t, 4);
-    await snap(t, '${pre}home-3');
-    await t.tap(find.text('History').last);
-    await settle(t, 10);
+    for (var i = 2; i < 6; i++) {
+      await tap(t, find.text('Next'), 16);
+      await snap(t, '${pre}home-$i');
+    }
+    await tap(t, find.text('History').last, 10);
     await snap(t, '${pre}history');
     InsightsCtl.seg.value = 'Body';
-    await t.tap(find.text('Insights').last);
-    await settle(t, 16);
+    await tap(t, find.text('Insights').last, 16);
     await snap(t, '${pre}body');
-    await t.timedDragFrom(Offset(t.view.physicalSize.width / t.view.devicePixelRatio * .7, t.view.physicalSize.height / t.view.devicePixelRatio * .5), const Offset(-170, 0), const Duration(milliseconds: 600));
-    await settle(t, 6);
-    await snap(t, '${pre}body-spun');
     InsightsCtl.seg.value = 'Strength';
     await settle(t, 12);
     await snap(t, '${pre}strength');
-    await t.tap(find.text('Profile').last);
-    await settle(t, 12);
+    await tap(t, find.text('Profile').last, 12);
     await snap(t, '${pre}profile');
     await t.drag(find.byType(Scrollable).hitTestable().first, const Offset(0, -420));
     await settle(t, 6);
@@ -314,82 +323,223 @@ void main() {
   shot('log', (t) async {
     await open(t, active: pushNow(3));
     await snap(t, 'log');
-    final before = await savedSets(t);
-    await t.tap(find.bySemanticsLabel('More kg').hitTestable().first);
-    await settle(t, 2);
-    await t.tap(find.bySemanticsLabel('Less reps').hitTestable().first);
-    await settle(t, 2);
+    print('CHECK before=${await savedSets(t)}');
+    await tap(t, find.bySemanticsLabel('More kg'), 2);
+    await tap(t, find.bySemanticsLabel('Less reps'), 2);
     await t.tap(find.text('Log set 4').hitTestable().first);
     await settle(t, 10);
-    final after = await savedSets(t);
-    print('CHECK before=$before');
-    print('CHECK after=$after');
+    print('CHECK after=${await savedSets(t)}');
     await snap(t, 'log-rest');
-    await t.tap(find.text('Barbell Bench Press').hitTestable().first);
-    await settle(t, 6);
-    await t.drag(find.byType(LogScreen), const Offset(0, -160));
-    await settle(t, 6);
-    await t.tap(find.text('Add warm-up').hitTestable().first, warnIfMissed: false);
-    await settle(t, 3);
+    await tap(t, find.text('Barbell Bench Press'), 6);
+    await snap(t, 'log-back');
+    await tap(t, find.text('Add warm-up'), 3);
     await snap(t, 'log-warm');
-    await t.tap(find.text('Log warm-up').hitTestable().first);
-    await settle(t, 8);
+    await tap(t, find.text('Log warm-up'), 8);
     print('CHECK warm=${await savedSets(t)} ; back to working: ${find.text('Log set 5').evaluate().length}');
-    await t.drag(find.byType(LogScreen), const Offset(0, -500));
+    await tap(t, find.text('Set 1'), 8);
+    await snap(t, 'set-menu');
+    await t.tapAt(const Offset(150, 40));
     await settle(t, 6);
-    await snap(t, 'log-down');
-    await t.tap(find.text('Dumbbell Lateral Raise').hitTestable().first, warnIfMissed: false);
-    await settle(t, 8);
-    await snap(t, 'log-other');
+    await tap(t, find.bySemanticsLabel('Workout tools'), 8);
+    await snap(t, 'tools');
+    await tap(t, find.text('Rest timer'), 8);
+    await snap(t, 'rest-picker');
+    await t.tapAt(const Offset(150, 40));
+    await settle(t, 6);
+    await tap(t, find.bySemanticsLabel('Exercise options'), 8);
+    await snap(t, 'ex-menu');
+    await t.tapAt(const Offset(150, 40));
+    await settle(t, 6);
+    await tap(t, find.text('How to do it'), 8);
+    await snap(t, 'how');
   });
 
-  shot('rest', (t) async {
-    await open(t, active: pushNow(1));
-    await t.tap(find.text('Log set 2').hitTestable().first);
-    await settle(t, 12);
-    await snap(t, 'rest');
-    print('CHECK rest sets=${await savedSets(t)}');
-    await t.tap(find.text('+15 s').hitTestable().first);
-    await settle(t, 3);
-    await snap(t, 'rest-15');
-    await t.tap(find.text('Skip').hitTestable().first);
+  shot('say', (t) async {
+    final m = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    const ch = MethodChannel('plugin.csdcorp.com/speech_to_text');
+    m.allMessagesHandler = null;
+    m.setMockMethodCallHandler(ch, (c) async => c.method == 'initialize' || c.method == 'listen' || c.method == 'has_permission' ? true : null);
+    final was = m.allMessagesHandler;
+    await prepare(t);
+    final all = m.allMessagesHandler;
+    m.allMessagesHandler = (c, h, msg) {
+      if (c == 'plugin.csdcorp.com/speech_to_text') {
+        final call = const StandardMethodCodec().decodeMethodCall(msg);
+        return Future.value(const StandardMethodCodec().encodeSuccessEnvelope(call.method == 'stop' || call.method == 'cancel' ? null : true));
+      }
+      return all!(c, h, msg);
+    };
+    print('note say handler ${was == null}');
+    Future<void> hear(String words, bool done) async {
+      await t.runAsync(() async {
+        m.handlePlatformMessage('plugin.csdcorp.com/speech_to_text', const StandardMethodCodec().encodeMethodCall(MethodCall('textRecognition', jsonEncode({'alternates': [{'recognizedWords': words, 'confidence': .9}], 'finalResult': done, 'resultType': done ? 2 : 0}))), (_) {});
+      });
+      await settle(t, 3);
+    }
+
+    await open(t, active: pushNow(2));
+    await tap(t, find.text('Say it'), 6);
+    await snap(t, 'say-1');
+    await hear('85', false);
+    await snap(t, 'say-2');
+    await hear('85 for 8', true);
     await settle(t, 6);
-    await snap(t, 'rest-skip');
+    await snap(t, 'say-3');
+    await tap(t, find.text('Log it'), 10);
+    await snap(t, 'say-4');
+    print('CHECK said=${await savedSets(t)}');
+    await tap(t, find.text('Say it'), 6);
+    await hear('what is this', true);
+    await settle(t, 4);
+    await snap(t, 'say-5');
+  });
+
+  shot('finish', (t) async {
+    await open(t, active: pushNow(2));
+    await tap(t, find.text('Finish'), 8);
+    await snap(t, 'finish-ask');
+    await tap(t, find.text('Finish').last, 20);
+    await snap(t, 'finish');
+    await tap(t, find.text('Barbell Bench Press'), 4);
+    await t.drag(find.byType(Scrollable).hitTestable().first, const Offset(0, -300));
+    await settle(t, 4);
+    await snap(t, 'finish-open');
+    await tap(t, find.text('Done'), 24);
+    await snap(t, 'rest-home');
+    await tap(t, find.text('Rest day'), 12);
+    await snap(t, 'rest-page');
+  });
+
+  shot('login', (t) async {
+    await open(t, out: true);
+    await snap(t, 'login-1');
+    for (var i = 2; i < 7; i++) {
+      await settle(t, 13);
+      await snap(t, 'login-$i');
+    }
+    await tap(t, find.text('Create account'), 8);
+    await snap(t, 'login-form');
+    await tap(t, find.text('Have an account? Log in'), 6);
+    await snap(t, 'login-in');
+  });
+
+  shot('wizard', (t) async {
+    await open(t, fresh: true, prefs: {'wizard_done_v1_sam': false, 'tour_done_v1': false});
+    await snap(t, 'wiz-1');
+    await tap(t, find.bySemanticsLabel('More'), 2);
+    await tap(t, find.text('Next'), 5);
+    await tap(t, find.text('Muscle size'), 3);
+    await snap(t, 'wiz-2');
+    await tap(t, find.text('Next'), 5);
+    await tap(t, find.text('Beginner'), 3);
+    await snap(t, 'wiz-3');
+    await tap(t, find.text('Next'), 5);
+    await tap(t, find.text('3'), 3);
+    await snap(t, 'wiz-4');
+    await tap(t, find.text('Next'), 14);
+    await snap(t, 'wiz-5');
+    await tap(t, find.text('Load this plan'), 24);
+    await snap(t, 'wiz-6');
+    await tap(t, find.text('Show me'), 16);
+    for (var i = 1; i < 6; i++) {
+      await snap(t, 'tour-$i');
+      await tap(t, find.text(i == 5 ? 'Done' : 'Next'), 16);
+    }
+    await snap(t, 'tour-end');
+  });
+
+  shot('fresh', (t) async {
+    await open(t, fresh: true);
+    await settle(t, 10);
+    await snap(t, 'new-home');
+    await tap(t, find.text('Ask your coach'), 10);
+    await snap(t, 'new-ask');
+    await tap(t, find.byType(BackButton), 8);
+    await tap(t, find.text('History').last, 8);
+    await snap(t, 'new-history');
+    InsightsCtl.seg.value = 'Body';
+    await tap(t, find.text('Insights').last, 12);
+    await snap(t, 'new-body');
+    for (final k in ['Strength', 'Cardio', 'Steps']) {
+      InsightsCtl.seg.value = k;
+      await settle(t, 6);
+      await snap(t, 'new-$k');
+    }
+    await tap(t, find.text('Profile').last, 8);
+    await snap(t, 'new-profile');
+    await tap(t, find.text('Log').last, 8);
+    await tap(t, find.text('Browse templates'), 10);
+    await snap(t, 'templates');
+    await tap(t, find.text('Push Day A'), 16);
+    await snap(t, 'template');
+    await tap(t, find.text('Start Push Day A'), 20);
+    await snap(t, 'template-on');
+    await tap(t, find.text('Finish'), 8);
+    await snap(t, 'no-sets');
+    await tap(t, find.text('Close it'), 20);
+    await snap(t, 'closed');
+    await tap(t, find.text('Build your own workout'), 10);
+    await snap(t, 'name');
+    await tap(t, find.text('Pick exercises'), 16);
+    await snap(t, 'picker');
+    await tap(t, find.text('Legs'), 6);
+    await snap(t, 'picker-legs');
+    await tap(t, find.text('Back Squat'), 16);
+    await snap(t, 'built');
   });
 
   shot('pages', (t) async {
     await open(t);
-    await t.tap(find.text('History').last);
-    await settle(t, 8);
-    await t.tap(find.text('See every set').hitTestable().first);
-    await settle(t, 8);
+    await tap(t, find.text('History').last, 8);
+    await tap(t, find.text('See every set'), 8);
     await snap(t, 'detail');
-    Navigator.of(t.element(find.text('Dumbbell Shoulder Press'.toUpperCase()).first)).pop();
+    await tap(t, find.byTooltip('Workout options'), 8);
+    await snap(t, 'detail-menu');
+    await t.tapAt(const Offset(150, 40));
     await settle(t, 6);
-    await t.tap(find.byWidgetPredicate((w) => w is Container && w.constraints?.maxWidth == 50 && w.constraints?.maxHeight == 50).hitTestable().first);
-    await settle(t, 6);
+    await tap(t, find.byType(BackButton), 8);
+    await tap(t, find.byWidgetPredicate((w) => w is Container && w.constraints?.maxWidth == 50 && w.constraints?.maxHeight == 50), 6);
     await snap(t, 'calendar');
-    await t.tap(find.text('Profile').last);
-    await settle(t, 8);
+    await tap(t, find.text('Profile').last, 8);
     await t.drag(find.byType(Scrollable).hitTestable().first, const Offset(0, -500));
     await settle(t, 6);
-    await t.tap(find.text('Settings').hitTestable().first);
-    await settle(t, 8);
+    await tap(t, find.text('Achievements'), 8);
+    await snap(t, 'medals');
+    await tap(t, find.byType(BackButton), 8);
+    await tap(t, find.text('SaviorFit Pro'), 10);
+    await snap(t, 'pro');
+    Navigator.of(t.element(find.byType(LogScreen, skipOffstage: false))).popUntil((r) => r.isFirst);
+    await settle(t, 6);
+    await tap(t, find.text('Settings'), 8);
     await snap(t, 'settings');
-    InsightsCtl.seg.value = 'Cardio';
-    final d = await data(t);
-    final ctx = t.element(find.byType(LogScreen, skipOffstage: false));
-    final log = t.widget<LogScreen>(find.byType(LogScreen, skipOffstage: false));
-    Navigator.of(ctx).push(MaterialPageRoute<void>(builder: (_) => CoachPlanScreen(data: d, uid: 'sam', onData: log.onData, timer: log.timer)));
-    await settle(t, 8);
-    await snap(t, 'coach-plan');
+    for (final k in ['Account', 'Workout', 'Feedback and alerts', 'Appearance', 'Routines and brief', 'Your data', 'Help and about']) {
+      await tap(t, find.text(k), 6);
+      await snap(t, 'set-$k');
+      await tap(t, find.byTooltip('Back'), 6);
+    }
   });
 
-  shot('insights2', (t) async {
+  shot('more', (t) async {
     await open(t);
+    await tap(t, find.text('trophies'), 10);
+    await snap(t, 'trophies');
+    await t.tapAt(const Offset(150, 30));
+    await settle(t, 6);
+    await t.tap(find.bySemanticsLabel('Add').hitTestable().first, warnIfMissed: false);
+    await settle(t, 8);
+    await snap(t, 'add');
+    await tap(t, find.text('My routines'), 10);
+    await snap(t, 'routines');
+    await tap(t, find.text('Push Day'), 14);
+    await snap(t, 'routine');
+    Navigator.of(t.element(find.byType(LogScreen, skipOffstage: false))).popUntil((r) => r.isFirst);
+    await settle(t, 6);
+    await tap(t, find.text('Ask'), 10);
+    await snap(t, 'ask');
+    Navigator.of(t.element(find.byType(LogScreen, skipOffstage: false))).popUntil((r) => r.isFirst);
+    await settle(t, 6);
     InsightsCtl.seg.value = 'Strength';
-    await t.tap(find.text('Insights').last);
-    await settle(t, 12);
+    await tap(t, find.text('Insights').last, 12);
     await t.drag(find.byType(Scrollable).hitTestable().first, const Offset(0, -420));
     await settle(t, 6);
     await snap(t, 'strength-2');
@@ -401,49 +551,31 @@ void main() {
     await t.tapAt(Offset(t.view.physicalSize.width / dpr * .665, 310));
     await settle(t, 6);
     await snap(t, 'body-tap');
-  });
-
-  shot('start', (t) async {
-    await open(t);
-    await t.tap(find.text('Start').hitTestable().first);
-    await settle(t, 16);
-    await snap(t, 'started');
+    final d = await data(t);
+    final ctx = t.element(find.byType(LogScreen, skipOffstage: false));
+    final log = t.widget<LogScreen>(find.byType(LogScreen, skipOffstage: false));
+    Navigator.of(ctx).push(MaterialPageRoute<void>(builder: (_) => CoachPlanScreen(data: d, uid: 'sam', onData: log.onData, timer: log.timer)));
+    await settle(t, 8);
+    await snap(t, 'coach-plan');
   });
 
   shot('plank', (t) async {
     await open(t, active: activeS('Core', [
       ex('Plank', 'Abs', 3, [(0, 58)], today.subtract(const Duration(minutes: 4)), xid: 'pk'),
-      ex('Hanging Leg Raise', 'Abs', 3, [], today),
+      {'id': 'cx', 'name': 'Treadmill', 'kind': 'cardio', 'muscle': 'Cardio', 'sets': [], 'cardio': []},
     ]));
     await snap(t, 'plank');
-    await t.tap(find.textContaining('Start set').hitTestable().first);
-    await settle(t, 50);
+    await tap(t, find.text('Type the time'), 6);
+    await snap(t, 'plank-type');
+    await tap(t, find.text('Use the clock'), 6);
+    await tap(t, find.textContaining('Start set'), 40);
     await snap(t, 'plank-run');
     HoldStore.exId = null;
     HoldStore.startMs = 0;
-  });
-
-  shot('sheets', (t) async {
-    await open(t);
-    await t.tap(find.bySemanticsLabel('Add').hitTestable().first, warnIfMissed: false);
-    await settle(t, 8);
-    await snap(t, 'add');
-    await t.tapAt(const Offset(150, 40));
+    await settle(t, 2);
+    await t.drag(find.byType(LogScreen), const Offset(0, -500));
     await settle(t, 6);
-    final d = await data(t);
-    final ctx = t.element(find.byType(LogScreen));
-    showSessionSummary(ctx, d, d.done.firstWhere((s) => s.title == 'Push Day'));
-    await settle(t, 10);
-    await snap(t, 'summary');
-  });
-
-  shot('calendar', (t) async {
-    await open(t);
-    await t.tap(find.text('History').last);
-    await settle(t, 8);
-    await t.drag(find.byType(Scrollable).hitTestable().first, const Offset(0, -700));
-    await settle(t, 6);
-    await snap(t, 'history-2');
+    await snap(t, 'treadmill');
   });
 
   shot('gym', (t) async {
@@ -456,10 +588,13 @@ void main() {
     await t.runAsync(() => p.setString('sf_places_v1_sam', jsonEncode([{'lat': 3.0, 'lng': 101.0, 'visits': ids.length, 'session': ids.last, 'ids': ids}])));
     t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await settle(t, 16);
+    await settle(t, 20);
     await snap(t, 'gym');
-    await t.tap(find.text('My gyms').hitTestable().first);
+    await tap(t, find.text('Next'), 14);
+    await snap(t, 'gym-next');
+    await t.tap(find.bySemanticsLabel('Add').hitTestable().first, warnIfMissed: false);
     await settle(t, 8);
+    await tap(t, find.text('My gyms'), 10);
     await snap(t, 'gym-sheet');
   });
 
@@ -475,18 +610,40 @@ void main() {
     await snap(t, 'light-log');
     light = false;
   });
+  shot('light-login', (t) async {
+    light = true;
+    ThemeCtl.mode.value = 'light';
+    await open(t, out: true);
+    await snap(t, 'light-login');
+    light = false;
+  });
 
-  shot('small', (t) async {
+  void small(WidgetTester t) {
     phone = const Size(720, 1360);
     t.view.physicalSize = phone;
     t.view.devicePixelRatio = 2;
+  }
+
+  shot('small', (t) async {
+    small(t);
     await tour(t, 'small-');
   });
   shot('small-log', (t) async {
-    phone = const Size(720, 1360);
-    t.view.physicalSize = phone;
-    t.view.devicePixelRatio = 2;
-    await open(t, active: pushNow(3));
+    small(t);
+    await open(t, active: pushNow(2));
     await snap(t, 'small-log');
+    await tap(t, find.text('Log set 3'), 10);
+    await snap(t, 'small-rest');
+  });
+  shot('small-new', (t) async {
+    small(t);
+    await open(t, fresh: true);
+    await settle(t, 10);
+    await snap(t, 'small-new');
+  });
+  shot('small-login', (t) async {
+    small(t);
+    await open(t, out: true);
+    await snap(t, 'small-login');
   });
 }
