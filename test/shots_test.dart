@@ -226,6 +226,7 @@ Future<void> prepare(WidgetTester t) async {
     final sym = File('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf');
     if (sym.existsSync()) await (FontLoader('DejaVuSans')..addFont(Future.value(ByteData.sublistView(sym.readAsBytesSync())))).load();
     final rob = File('/tmp/Roboto-Regular.ttf');
+    if (rob.existsSync()) await (FontLoader('casual')..addFont(Future.value(ByteData.sublistView(rob.readAsBytesSync())))).load();
     if (rob.existsSync()) await (FontLoader('Roboto')..addFont(Future.value(ByteData.sublistView(rob.readAsBytesSync())))).load();
     SharedPreferences.setMockInitialValues({});
     for (final f in [ExPic.load, ExLib.load, Templates.load, ThemeCtl.load, SeasonCtl.load, Content.load]) {
@@ -678,6 +679,8 @@ void main() {
   Future<void> proPage(WidgetTester t, String pre, {bool all = true}) async {
     await open(t);
     fakePlay();
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 2));
     await open(t, free: true);
     await tap(t, find.text('Profile').last, 8);
     for (var i = 0; i < 4 && find.text('SaviorFit Pro').hitTestable().evaluate().isEmpty; i++) {
