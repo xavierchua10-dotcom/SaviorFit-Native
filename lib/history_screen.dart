@@ -285,7 +285,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         for (final d in ['M', 'T', 'W', 'T', 'F', 'S', 'S']) Expanded(child: Center(child: Text(d, style: TextStyle(color: dim, fontSize: 12.5, fontWeight: FontWeight.w700)))),
       ]),
       SizedBox(height: 4),
-      GridView.count(crossAxisCount: 7, shrinkWrap: true, physics: NeverScrollableScrollPhysics(), children: cells),
+      GridView.count(crossAxisCount: 7, padding: EdgeInsets.zero, shrinkWrap: true, physics: NeverScrollableScrollPhysics(), children: cells),
       SizedBox(height: 8),
       Container(
         padding: EdgeInsets.symmetric(vertical: 10),
