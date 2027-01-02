@@ -108,6 +108,18 @@ Map<String, dynamic> sess(String name, DateTime start, int mins, List<Map<String
       'exercises': exs,
     };
 
+List<Map<String, dynamic>> older = []; // extra workouts from before the ten weeks
+List<Map<String, dynamic>> longAgo() {
+  final now = fakeNow(), out = <Map<String, dynamic>>[];
+  final stop = DateTime(now.year, now.month, now.day).subtract(Duration(days: now.weekday - 1 + 64));
+  var i = 0;
+  for (var d = DateTime(2025, 8, 4, 18, 30); d.isBefore(stop); d = DateTime(d.year, d.month, d.day + (i % 3 == 0 ? 3 : 2), 18, 30)) {
+    i++;
+    out.add(sess(const ['Push Day', 'Pull Day', 'Leg Day'][i % 3], d, 50, [ex(const ['Barbell Bench Press', 'Barbell Row', 'Back Squat'][i % 3], const ['Chest', 'Back', 'Quads'][i % 3], 3, [(50.0 + i % 20, 10), (50.0 + i % 20, 9), (47.5, 10)], d)]));
+  }
+  return out;
+}
+
 List<Map<String, dynamic>> history() {
   final now = fakeNow();
   final monday = DateTime(now.year, now.month, now.day).subtract(Duration(days: now.weekday - 1));
@@ -262,7 +274,7 @@ Future<void> open(WidgetTester t, {Map<String, dynamic>? active, Map<String, Obj
   fakeAuth = MockFirebaseAuth(signedIn: !out, mockUser: MockUser(uid: 'sam', email: 'sam@example.com', displayName: 'Sam'));
   SharedPreferences.setMockInitialValues({'il_notif_asked_v1': true, 'mg_dot_tapped': true, 'wizard_done_v1_sam': true, 'tour_done_v1': true, ...prefs});
   fakeDb = FakeFirebaseFirestore();
-  final dd = doc([if (active != null) active, if (!fresh) ...history()]);
+  final dd = doc([if (active != null) active, if (!fresh) ...older, if (!fresh) ...history()]);
   if (fresh) {
     dd['settings'] = {'unit': 'kg', 'aiRecap': false, 'restTimerAutoStart': true};
     dd['routines'] = [];
@@ -777,6 +789,118 @@ void main() {
     print('CHECK weeks still open after back ${rows()}');
   }
 
+  Future<void> years(WidgetTester t, String pre) async {
+    older = longAgo();
+    await open(t);
+    if (pre == 'light-') {
+      ThemeCtl.set('light');
+      await settle(t, 4);
+    }
+    await tap(t, find.text('History').last, 10);
+    List<String> card(String k) => [for (final e in find.descendant(of: find.byKey(ValueKey(k)), matching: find.byType(Text)).evaluate().take(3)) (e.widget as Text).data ?? ''];
+    Future<void> to(Finder f, [double y = 300]) async {
+      for (var i = 0; i < 40 && (f.evaluate().isEmpty || t.getTopLeft(f).dy > y); i++) {
+        await t.drag(find.byType(Scrollable).hitTestable().first, const Offset(0, -130));
+        await settle(t, 2);
+      }
+      await settle(t, 4);
+    }
+
+    // what the saved data says
+    final raw = await t.runAsync(() => fakeDb.collection('users').doc('sam').get());
+    final n = <String, int>{}, kg = <String, double>{};
+    for (final s in raw!.data()!['sessions'] as List) {
+      if (s['status'] == 'active') continue;
+      final w = DateTime.parse(s['finishedAt'] as String).toLocal();
+      var v = 0.0;
+      for (final e in s['exercises'] as List) {
+        for (final x in (e['sets'] ?? []) as List) {
+          v += (x['weightKg'] as num) * (x['reps'] as num);
+        }
+      }
+      for (final k in ['y${w.year}', 'y${w.year}-${w.month}']) {
+        n[k] = (n[k] ?? 0) + 1;
+        kg[k] = (kg[k] ?? 0) + v;
+      }
+    }
+    String want(String k) => '${n[k]} workout${n[k] == 1 ? '' : 's'}|${kg[k]!.round()}';
+    String got(String k) => '${card(k)[1]}|${card(k)[2].replaceAll(',', '').replaceAll(' kg', '')}';
+    await to(find.text('By year'), 420);
+    await snap(t, '${pre}years-closed');
+    print('CHECK years weeks listed=${find.textContaining(' to ').evaluate().length} year 2027 hidden=${find.byKey(const ValueKey('y2027')).evaluate().isEmpty}');
+    for (final y in ['y2026', 'y2025']) {
+      await to(find.byKey(ValueKey(y)), 500);
+      print('CHECK years $y want ${want(y)} got ${got(y)} ${want(y) == got(y) ? 'OK' : 'WRONG'}');
+    }
+    await t.drag(find.byType(Scrollable).hitTestable().first, const Offset(0, 200));
+    await settle(t, 4);
+    await t.tap(find.text('2026').hitTestable().first);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 90));
+    await snap(t, '${pre}years-slide');
+    await settle(t, 5);
+    await snap(t, '${pre}years-open');
+    var bad = 0, seen = 0;
+    for (var m = 12; m >= 1; m--) {
+      if (!n.containsKey('y2026-$m')) continue;
+      await to(find.byKey(ValueKey('y2026-$m')), 560);
+      seen++;
+      if (want('y2026-$m') != got('y2026-$m')) bad++;
+    }
+    print('CHECK years months of 2026 checked $seen, wrong $bad');
+    await t.tap(find.byKey(const ValueKey('y2026-1')), warnIfMissed: false);
+    await settle(t, 5);
+    final rows = find.descendant(of: find.byKey(const ValueKey('y2026-1')), matching: find.byType(SessionRow));
+    print('CHECK years january rows ${rows.evaluate().length} of ${n['y2026-1']}');
+    await snap(t, '${pre}years-month');
+    await to(rows.at(1), 500);
+    final id0 = t.widget<SessionRow>(rows.at(1)).s.id;
+    await t.tap(rows.at(1));
+    await settle(t, 10);
+    print('CHECK years right workout=${t.widget<SessionDetail>(find.byType(SessionDetail)).s.id == id0}');
+    Navigator.of(t.element(find.byType(SessionDetail))).pop();
+    await settle(t, 8);
+    // calendar
+    await t.fling(find.byType(Scrollable).hitTestable().first, const Offset(0, 3000), 9000);
+    await settle(t, 20);
+    await t.drag(find.byType(Scrollable).hitTestable().first, const Offset(0, 6000));
+    await settle(t, 12);
+    final box = t.getCenter(find.byType(TextField).hitTestable().first), w = t.view.physicalSize.width / t.view.devicePixelRatio;
+    final list = find.byType(ListView).hitTestable().first;
+    final btn = Offset(t.getTopRight(list).dx - 41, box.dy);
+    await t.tapAt(btn);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 90));
+    await snap(t, '${pre}cal-slide');
+    await settle(t, 5);
+    await snap(t, '${pre}cal-open');
+    print('CHECK cal open=${find.byType(GridView).evaluate().isNotEmpty} width $w');
+    await t.tap(find.descendant(of: find.byType(GridView), matching: find.text('5')).first, warnIfMissed: false);
+    await settle(t, 4);
+    await t.drag(find.byType(Scrollable).hitTestable().first, const Offset(0, -260));
+    await settle(t, 4);
+    await snap(t, '${pre}cal-day');
+    await t.drag(find.byType(Scrollable).hitTestable().first, const Offset(0, 900));
+    await settle(t, 6);
+    await t.tapAt(btn);
+    await settle(t, 3);
+    print('CHECK cal closed=${find.byType(GridView).evaluate().isEmpty}');
+    await t.enterText(find.byType(TextField).hitTestable().first, 'row');
+    await settle(t, 8);
+    await to(find.text('2026'), 400);
+    print('CHECK search shows weeks, no year cards=${find.text('By year').evaluate().isEmpty}');
+    older = [];
+  }
+
+  shot('years', (t) async => years(t, ''));
+  shot('light-years', (t) async {
+    await years(t, 'light-');
+    ThemeCtl.set('dark');
+  });
+  shot('small-years', (t) async {
+    small(t);
+    await years(t, 'small-');
+  });
   shot('weeks', (t) async {
     await open(t);
     await weeks(t, '');
