@@ -336,10 +336,24 @@ class BodyProbe {
   dynamic get v => (t.state(find.byType(BodyView)) as dynamic).debugView;
   String? get sel => v.sel as String?;
   bool get card => (v.dots as List).any((d) => d.key == v.sel && d.vis == true);
-  void clear() => v.sel = null;
+  void clear() => v
+    ..sel = null
+    ..spot = null;
   void turn(double a) {
     v.yaw += a;
     (t.state(find.byType(BodyView)) as dynamic).debugWake();
+  }
+
+  String top(Offset p) {
+    final m = v.mesh as BodyMesh;
+    for (int i = (v.visCount as int) - 1; i >= 0; i--) {
+      final f = (v.order[i] as int) * 3;
+      Offset q(int j) => Offset(v.sx[m.faces[f + j]] as double, v.sy[m.faces[f + j]] as double);
+      double side(Offset a, Offset b) => (b.dx - a.dx) * (p.dy - a.dy) - (b.dy - a.dy) * (p.dx - a.dx);
+      final a = side(q(0), q(1)), b = side(q(1), q(2)), c = side(q(2), q(0));
+      if (a <= 0 && b <= 0 && c <= 0 || a >= 0 && b >= 0 && c >= 0) return BodyMesh.zoneNames[m.tzone[f ~/ 3]];
+    }
+    return '';
   }
 
   /// the middle of each muscle that shows well from here
@@ -361,7 +375,9 @@ class BodyProbe {
     assert(box.dx >= 0);
     return [
       for (final e in pts.entries)
-        if (e.value.length > 350) (e.key, o + e.value[e.value.length * 9 ~/ 10]),
+        if (e.value.length > 350)
+          for (final q in [9, 7, 5])
+            if (top(e.value[e.value.length * q ~/ 10]) == e.key) (e.key, o + e.value[e.value.length * q ~/ 10]),
     ];
   }
 }
