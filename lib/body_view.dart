@@ -399,6 +399,7 @@ class _BodyPainter extends CustomPainter {
   late final Float32List sx, sy, zc, tz, pos;
   late final Int32List vis, sorted, cols, col;
   final _light = BodyLight();
+  late final _use = Uint8List(m.nV);
   final _counts = Int32List(1025);
 
   @override
@@ -421,8 +422,7 @@ class _BodyPainter extends CustomPainter {
       lit.add(identical(col, _colOff) && v.sel != name ? 0 : 1);
     }
     final shade = m.withLines(zones, lit);
-    final pp = m.pos, nn = m.nrm;
-    col.fillRange(0, m.nV, 0);
+    final pp = m.pos, use = _use;
     for (int i = 0; i < m.nV; i++) {
       final x = pp[i * 3], y = pp[i * 3 + 1], z = pp[i * 3 + 2];
       final wx = x * c + z * s, wz = -x * s + z * c;
@@ -446,7 +446,9 @@ class _BodyPainter extends CustomPainter {
       if (z < zmin) zmin = z;
       if (z > zmax) zmax = z;
       vis[cnt++] = t;
+      use[a] = use[b] = use[d] = 1;
     }
+    _light.paint(m, c, s, shade, use, col);
     final scale = 1023 / (zmax - zmin + 1e-6);
     _counts.fillRange(0, 1025, 0);
     for (int i = 0; i < cnt; i++) {
@@ -472,14 +474,6 @@ class _BodyPainter extends CustomPainter {
         final vi = f[t + j];
         pos[o * 2] = sx[vi];
         pos[o * 2 + 1] = sy[vi];
-        if (col[vi] == 0) {
-          // only the side that faces you gets its light worked out
-          final i = vi * 3;
-          _light.at(nn[i] * c + nn[i + 2] * s, nn[i + 1], -nn[i] * s + nn[i + 2] * c);
-          final q = shade[m.zone[vi]], l = _light.l, r = _light.rim, w = _light.shine;
-          final cr = math.min(255, (q[0] * l + 140 * r + w).toInt()), cg = math.min(255, (q[1] * l + 158 * r + w).toInt()), cb = math.min(255, (q[2] * l + 191 * r + w).toInt());
-          col[vi] = (255 << 24) | (cr << 16) | (cg << 8) | cb;
-        }
         cols[o++] = col[vi];
       }
     }

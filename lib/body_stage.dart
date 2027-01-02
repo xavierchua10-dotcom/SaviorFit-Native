@@ -292,20 +292,32 @@ class _Cam {
 }
 
 /// Light on one point of the body, shared with the Insights body: soft key light from the upper right and a cool edge.
+/// The light on the body. Only the points in [use] (the side that faces you) are worked out.
 class BodyLight {
-  double l = 0, rim = 0;
-  void at(double nx, double ny, double nz) {
-    // (.5, .65, .75) made one long
-    final a = math.max(0.0, nx * .4500 + ny * .5850 + nz * .6750);
-    final e = 1 - math.max(0.0, nz);
-    final r = e <= 0 ? 0.0 : e * e * math.sqrt(e); // close to pow 2.5, much cheaper
-    final a2 = a * a, a4 = a2 * a2, a8 = a4 * a4, a16 = a8 * a8;
-    l = .2 + .14 * (ny * .5 + .5) + .78 * a;
-    rim = r * .34;
-    shine = a16 * a2 * 30;
+  void paint(BodyMesh m, double c, double s, List<List<double>> parts, Uint8List use, Int32List col) {
+    final q = Float64List(parts.length * 3), nn = m.nrm, zone = m.zone, n = m.nV;
+    for (int i = 0; i < parts.length; i++) {
+      q.setAll(i * 3, parts[i]);
+    }
+    for (int i = 0; i < n; i++) {
+      if (use[i] == 0) continue;
+      use[i] = 0;
+      final x = nn[i * 3], ny = nn[i * 3 + 1], z = nn[i * 3 + 2], nx = x * c + z * s, nz = -x * s + z * c;
+      // (.5, .65, .75) made one long
+      var a = nx * .4500 + ny * .5850 + nz * .6750;
+      if (a < 0) a = 0;
+      final e = nz > 0 ? 1 - nz : 1.0;
+      final r = e <= 0 ? 0.0 : e * e * math.sqrt(e) * .34; // close to pow 2.5, much cheaper
+      final a2 = a * a, a4 = a2 * a2, a8 = a4 * a4;
+      final l = .2 + .14 * (ny * .5 + .5) + .78 * a, w = a8 * a8 * a2 * 30;
+      final k = zone[i] * 3;
+      var cr = (q[k] * l + 140 * r + w).toInt(), cg = (q[k + 1] * l + 158 * r + w).toInt(), cb = (q[k + 2] * l + 191 * r + w).toInt();
+      if (cr > 255) cr = 255;
+      if (cg > 255) cg = 255;
+      if (cb > 255) cb = 255;
+      col[i] = (255 << 24) | (cr << 16) | (cg << 8) | cb;
+    }
   }
-
-  double shine = 0;
 }
 
 class _StagePainter extends CustomPainter {
@@ -327,6 +339,7 @@ class _StagePainter extends CustomPainter {
   late final Int32List vis, sorted, cols, col;
   final _counts = Int32List(1025);
   final _light = BodyLight();
+  late final _use = Uint8List(m.nV);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -334,8 +347,7 @@ class _StagePainter extends CustomPainter {
     if (W <= 0 || H <= 0) return;
     cam.h = H;
     final c = math.cos(cam.yaw), s = math.sin(cam.yaw), k = .92 * cam.s * H, cx = W / 2 + x * W / 2;
-    final pp = m.pos, nn = m.nrm, zone = m.zone, shade = m.withLines(cam.cur, cam.glow);
-    col.fillRange(0, m.nV, 0);
+    final pp = m.pos, use = _use;
     for (int i = 0; i < m.nV; i++) {
       final px = pp[i * 3], py = pp[i * 3 + 1], pz = pp[i * 3 + 2];
       final wx = px * c + pz * s, wz = -px * s + pz * c, d = 5.2 - wz, p = k * 5.2 / d;
@@ -355,8 +367,10 @@ class _StagePainter extends CustomPainter {
       if (z < zmin) zmin = z;
       if (z > zmax) zmax = z;
       vis[cnt++] = t;
+      use[a] = use[b] = use[d] = 1;
     }
     if (cnt == 0) return;
+    _light.paint(m, c, s, m.withLines(cam.cur, cam.glow), use, col);
     // far to near with a counting sort
     final scale = 1023 / (zmax - zmin + 1e-6);
     _counts.fillRange(0, 1025, 0);
@@ -380,19 +394,7 @@ class _StagePainter extends CustomPainter {
         final v = f[t + j];
         pos[o * 2] = sx[v];
         pos[o * 2 + 1] = sy[v];
-        var k = col[v];
-        if (k == 0) {
-          // only the side that faces you gets its light worked out
-          final i = v * 3;
-          _light.at(nn[i] * c + nn[i + 2] * s, nn[i + 1], -nn[i] * s + nn[i + 2] * c);
-          final q = shade[zone[v]], l = _light.l, r = _light.rim, w = _light.shine;
-          var cr = (q[0] * l + 140 * r + w).toInt(), cg = (q[1] * l + 158 * r + w).toInt(), cb = (q[2] * l + 191 * r + w).toInt();
-          if (cr > 255) cr = 255;
-          if (cg > 255) cg = 255;
-          if (cb > 255) cb = 255;
-          k = col[v] = (255 << 24) | (cr << 16) | (cg << 8) | cb;
-        }
-        cols[o++] = k;
+        cols[o++] = col[v];
       }
     }
     final verts = ui.Vertices.raw(ui.VertexMode.triangles, Float32List.sublistView(pos, 0, cnt * 6), colors: Int32List.sublistView(cols, 0, cnt * 3));
