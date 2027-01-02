@@ -423,7 +423,7 @@ class _GearSink {
       }
     }
     final thin = math.min(v[3], math.min(v[4], v[5]));
-    _near = g.type == 4 ? .04 : (g.type == 3 && thin < .006 ? .09 : (g.type < 3 && v[6] > .03 && v[6] < .06 ? .03 : 0));
+    _near = g.type == 4 ? .09 : (g.type == 3 && thin < .006 ? .03 : (g.type < 3 && v[6] > .03 && v[6] < .06 ? .03 : 0));
     if (g.type < 3) {
       _rod(g.type == 1 ? 8 : (v[6] > .03 ? 24 : (v[6] < .006 ? 5 : 10)));
     } else if (g.type == 3) {
