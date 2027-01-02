@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -345,10 +346,10 @@ class BodyProbe {
   }
 
   String top(Offset p) {
-    final m = v.mesh as BodyMesh;
+    final m = v.mesh as BodyMesh, sx = v.sx as Float32List, sy = v.sy as Float32List, order = v.order as Int32List;
     for (int i = (v.visCount as int) - 1; i >= 0; i--) {
-      final f = (v.order[i] as int) * 3;
-      Offset q(int j) => Offset(v.sx[m.faces[f + j]] as double, v.sy[m.faces[f + j]] as double);
+      final f = order[i] * 3;
+      Offset q(int j) => Offset(sx[m.faces[f + j]], sy[m.faces[f + j]]);
       double side(Offset a, Offset b) => (b.dx - a.dx) * (p.dy - a.dy) - (b.dy - a.dy) * (p.dx - a.dx);
       final a = side(q(0), q(1)), b = side(q(1), q(2)), c = side(q(2), q(0));
       if (a <= 0 && b <= 0 && c <= 0 || a >= 0 && b >= 0 && c >= 0) return BodyMesh.zoneNames[m.tzone[f ~/ 3]];
@@ -362,13 +363,14 @@ class BodyProbe {
     final w = t.renderObject<RenderBox>(find.descendant(of: find.byType(BodyView), matching: find.byType(CustomPaint)).first);
     final o = w.localToGlobal(Offset.zero);
     final pts = <String, List<Offset>>{};
-    for (int i = 0; i < (v.visCount as int); i++) {
-      final tri = v.order[i] as int, z = m.tzone[tri];
+    final sx = v.sx as Float32List, sy = v.sy as Float32List, order = v.order as Int32List, n = v.visCount as int;
+    for (int i = 0; i < n; i++) {
+      final tri = order[i], z = m.tzone[tri];
       if (z == 11 || m.zone[m.faces[tri * 3]] > 11) continue;
       var x = 0.0, y = 0.0;
       for (int j = 0; j < 3; j++) {
-        x += v.sx[m.faces[tri * 3 + j]] / 3;
-        y += v.sy[m.faces[tri * 3 + j]] / 3;
+        x += sx[m.faces[tri * 3 + j]] / 3;
+        y += sy[m.faces[tri * 3 + j]] / 3;
       }
       (pts[BodyMesh.zoneNames[z]] ??= []).add(Offset(x, y));
     }
@@ -1201,6 +1203,7 @@ void main() {
       final bad = <String>[];
       final c = BodyProbe(t);
       for (var turn = 0; turn < 8; turn++) {
+        print('turn $turn: ok $ok, missing ${bad.length}');
         for (final (name, at) in c.seen()) {
           await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 390)));
           await t.tapAt(at);
