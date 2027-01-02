@@ -1,0 +1,447 @@
+00:00 +0: loading /home/runner/work/SaviorFit-Native/SaviorFit-Native/test/shots_test.dart
+00:00 +0: mesh-dark
+saved mesh-front 629x1216
+saved mesh-side 629x1216
+saved mesh-back 629x1216
+saved mesh-tap 629x1216
+turn 0: ok 0, missing 0
+turn 1: ok 21, missing 4
+turn 2: ok 48, missing 4
+turn 3: ok 72, missing 4
+turn 4: ok 96, missing 5
+turn 5: ok 119, missing 5
+turn 6: ok 137, missing 5
+turn 7: ok 161, missing 5
+CHECK cards shown 188, missing 5: [0 Quads got null card false, 0 Core got Forearms card true, 0 Glutes got Quads card true, 0 Glutes got Core card true, 3 Calves got Calves card false]
+01:33 +1: All tests passed!
+00:00 +0: loading /home/runner/work/SaviorFit-Native/SaviorFit-Native/test/shots_test.dart
+00:00 +0: dark
+saved home 629x1216
+saved home-2 629x1216
+saved home-3 629x1216
+saved home-4 629x1216
+saved home-5 629x1216
+saved history 629x1216
+saved body 629x1216
+saved strength 629x1216
+saved profile 629x1216
+saved profile-2 629x1216
+00:21 +1: All tests passed!
+00:00 +0: loading /home/runner/work/SaviorFit-Native/SaviorFit-Native/test/shots_test.dart
+00:00 +0: log
+saved log 629x1216
+CHECK before=[Barbell Bench Press: 82.5 x 8, Barbell Bench Press: 82.5 x 8, Barbell Bench Press: 80.0 x 9]
+saved log-add 629x1216
+saved log-flash 629x1216
+CHECK after=[Barbell Bench Press: 82.5 x 8, Barbell Bench Press: 82.5 x 8, Barbell Bench Press: 80.0 x 9, Barbell Bench Press: 82.5 x 8]
+saved log-rest 629x1216
+saved log-back 629x1216
+saved log-warm 629x1216
+CHECK warm=[Barbell Bench Press: 82.5 x 8, Barbell Bench Press: 82.5 x 8, Barbell Bench Press: 80.0 x 9, Barbell Bench Press: 82.5 x 8, Barbell Bench Press: 82.5 x 8] ; back to working: 1
+saved set-menu 629x1216
+saved tools 629x1216
+saved rest-picker 629x1216
+saved ex-menu 629x1216
+saved how 629x1216
+00:17 +1: All tests passed!
+00:00 +0: loading /home/runner/work/SaviorFit-Native/SaviorFit-Native/test/shots_test.dart
+00:00 +0: finish
+saved finish-ask 629x1216
+saved finish 629x1216
+saved finish-open 629x1216
+saved rest-home 629x1216
+saved rest-page 629x1216
+00:13 +1: All tests passed!
+00:00 +0: loading /home/runner/work/SaviorFit-Native/SaviorFit-Native/test/shots_test.dart
+00:00 +0: login
+saved login-1 629x1216
+saved login-2 629x1216
+saved login-3 629x1216
+saved login-4 629x1216
+saved login-5 629x1216
+saved login-6 629x1216
+saved login-form 629x1216
+saved login-in 629x1216
+00:14 +1: All tests passed!
+00:00 +0: loading /home/runner/work/SaviorFit-Native/SaviorFit-Native/test/shots_test.dart
+00:00 +0: wizard
+saved wiz-1 629x1216
+saved wiz-2 629x1216
+saved wiz-3 629x1216
+saved wiz-4 629x1216
+saved wiz-5 629x1216
+saved wiz-6 629x1216
+saved tour-1 629x1216
+saved tour-2 629x1216
+saved tour-3 629x1216
+saved tour-4 629x1216
+saved tour-5 629x1216
+saved tour-end 629x1216
+00:24 +1: All tests passed!
+00:00 +0: loading /home/runner/work/SaviorFit-Native/SaviorFit-Native/test/shots_test.dart
+00:00 +0: fresh
+saved new-home 629x1216
+saved new-ask 629x1216
+saved new-history 629x1216
+saved new-body 629x1216
+saved new-Strength 629x1216
+saved new-Cardio 629x1216
+saved new-Steps 629x1216
+saved new-profile 629x1216
+saved templates 629x1216
+saved template 629x1216
+saved template-on 629x1216
+saved no-sets 629x1216
+saved closed 629x1216
+saved name 629x1216
+saved picker 629x1216
+saved picker-legs 629x1216
+saved built 629x1216
+00:30 +1: All tests passed!
+00:00 +0: loading /home/runner/work/SaviorFit-Native/SaviorFit-Native/test/shots_test.dart
+00:00 +0: pages
+saved detail 629x1216
+saved detail-menu 629x1216
+saved calendar 629x1216
+saved medals 629x1216
+saved pro 629x1216
+saved settings 629x1216
+saved set-Account 629x1216
+saved set-Workout 629x1216
+saved set-Feedback and alerts 629x1216
+saved set-Appearance 629x1216
+saved set-Routines and brief 629x1216
+saved set-Your data 629x1216
+saved set-Help and about 629x1216
+00:28 +1: All tests passed!
+00:00 +0: loading /home/runner/work/SaviorFit-Native/SaviorFit-Native/test/shots_test.dart
+00:00 +0: more
+saved challenge 629x1216
+saved challenge-2 629x1216
+saved challenge-3 629x1216
+CHECK challenge={days: {2027-01-15: {n: 100, done: true, prev: 20}}, best: 1}
+saved add 629x1216
+saved routines 629x1216
+saved routine 629x1216
+saved ask 629x1216
+saved strength-2 629x1216
+saved strength-tip 629x1216
+saved strength-top 629x1216
+saved chart-menu 629x1216
+saved strength-bars 629x1216
+saved cardio 629x1216
+saved cardio-pace 629x1216
+saved cardio-2 629x1216
+saved cardio-goal 629x1216
+saved body-tap 629x1216
+saved coach-plan 629x1216
+00:31 +1: All tests passed!
+00:00 +0: loading /home/runner/work/SaviorFit-Native/SaviorFit-Native/test/shots_test.dart
+00:00 +0: free
+saved free-strength 629x1216
+saved free-strength-2 629x1216
+saved free-pro 629x1216
+saved free-pro-2 629x1216
+saved free-cardio-menu 629x1216
+00:12 +1: All tests passed!
+00:00 +0: loading /home/runner/work/SaviorFit-Native/SaviorFit-Native/test/shots_test.dart
+00:00 +0: plank
+saved plank 629x1216
+saved plank-type 629x1216
+saved plank-run 629x1216
+saved treadmill 629x1216
+00:12 +1: All tests passed!
+00:00 +0: loading /home/runner/work/SaviorFit-Native/SaviorFit-Native/test/shots_test.dart
+00:00 +0: gym
+saved gym 629x1216
+saved gym-next 629x1216
+saved gym-sheet 629x1216
+00:10 +1: All tests passed!
+00:00 +0: loading /home/runner/work/SaviorFit-Native/SaviorFit-Native/test/shots_test.dart
+00:00 +0: light
+saved light-home 629x1216
+saved light-home-2 629x1216
+saved light-home-3 629x1216
+saved light-home-4 629x1216
+saved light-home-5 629x1216
+saved light-history 629x1216
+saved light-body 629x1216
+saved light-strength 629x1216
+saved light-profile 629x1216
+saved light-profile-2 629x1216
+00:21 +1: All tests passed!
+00:00 +0: loading /home/runner/work/SaviorFit-Native/SaviorFit-Native/test/shots_test.dart
+00:00 +0: light-log
+saved light-log 629x1216
+00:04 +1: All tests passed!
+00:00 +0: loading /home/runner/work/SaviorFit-Native/SaviorFit-Native/test/shots_test.dart
+00:00 +0: light-login
+saved light-login 629x1216
+00:03 +1: All tests passed!
+00:00 +0: loading /home/runner/work/SaviorFit-Native/SaviorFit-Native/test/shots_test.dart
+00:00 +0: small
+saved small-home 720x1360
+saved small-home-2 720x1360
+saved small-home-3 720x1360
+saved small-home-4 720x1360
+saved small-home-5 720x1360
+saved small-history 720x1360
+saved small-body 720x1360
+saved small-strength 720x1360
+saved small-profile 720x1360
+saved small-profile-2 720x1360
+00:21 +1: All tests passed!
+00:00 +0: loading /home/runner/work/SaviorFit-Native/SaviorFit-Native/test/shots_test.dart
+00:00 +0: small-log
+saved small-log 720x1360
+saved small-add 720x1360
+saved small-rest 720x1360
+00:06 +1: All tests passed!
+00:00 +0: loading /home/runner/work/SaviorFit-Native/SaviorFit-Native/test/shots_test.dart
+00:00 +0: small-ins
+saved small-cardio 720x1360
+saved small-profile-3 720x1360
+00:08 +1: All tests passed!
+00:00 +0: loading /home/runner/work/SaviorFit-Native/SaviorFit-Native/test/shots_test.dart
+00:00 +0: small-new
+saved small-new 720x1360
+00:05 +1: All tests passed!
+00:00 +0: loading /home/runner/work/SaviorFit-Native/SaviorFit-Native/test/shots_test.dart
+00:00 +0: small-login
+saved small-login 720x1360
+00:03 +1: All tests passed!
+00:00 +0: loading /home/runner/work/SaviorFit-Native/SaviorFit-Native/test/shots_test.dart
+00:00 +0: years
+saved years-closed 629x1216
+CHECK years weeks listed=3 year 2027 hidden=true
+CHECK years y2026 want 165 workouts|455860 got 165 workouts|455860 OK
+CHECK years y2025 want 65 workouts|103740 got 65 workouts|103740 OK
+saved years-slide 629x1216
+saved years-open 629x1216
+CHECK years months of 2026 checked 12, wrong 0
+CHECK years january rows 13 of 13
+saved years-month 629x1216
+CHECK years right workout=true
+saved cal-slide 629x1216
+saved cal-open 629x1216
+CHECK cal open=true width 392.72727272727275
+saved cal-day 629x1216
+CHECK cal closed=true
+CHECK search shows weeks, no year cards=true
+00:59 +1: All tests passed!
+00:00 +0: loading /home/runner/work/SaviorFit-Native/SaviorFit-Native/test/shots_test.dart
+00:00 +0: light-years
+saved light-years-closed 629x1216
+CHECK years weeks listed=3 year 2027 hidden=true
+CHECK years y2026 want 165 workouts|455860 got 165 workouts|455860 OK
+CHECK years y2025 want 65 workouts|103740 got 65 workouts|103740 OK
+saved light-years-slide 629x1216
+saved light-years-open 629x1216
+CHECK years months of 2026 checked 12, wrong 0
+CHECK years january rows 13 of 13
+saved light-years-month 629x1216
+CHECK years right workout=true
+saved light-cal-slide 629x1216
+saved light-cal-open 629x1216
+CHECK cal open=true width 392.72727272727275
+saved light-cal-day 629x1216
+CHECK cal closed=true
+CHECK search shows weeks, no year cards=true
+00:59 +1: All tests passed!
+00:00 +0: loading /home/runner/work/SaviorFit-Native/SaviorFit-Native/test/shots_test.dart
+00:00 +0: small-years
+saved small-years-closed 720x1360
+CHECK years weeks listed=3 year 2027 hidden=true
+CHECK years y2026 want 165 workouts|455860 got 165 workouts|455860 OK
+CHECK years y2025 want 65 workouts|103740 got 65 workouts|103740 OK
+saved small-years-slide 720x1360
+saved small-years-open 720x1360
+CHECK years months of 2026 checked 12, wrong 0
+CHECK years january rows 13 of 13
+saved small-years-month 720x1360
+CHECK years right workout=true
+saved small-cal-slide 720x1360
+saved small-cal-open 720x1360
+CHECK cal open=true width 360.0
+saved small-cal-day 720x1360
+CHECK cal closed=true
+CHECK search shows weeks, no year cards=true
+00:39 +1: All tests passed!
+00:00 +0: loading /home/runner/work/SaviorFit-Native/SaviorFit-Native/test/shots_test.dart
+00:00 +0: weeks
+saved weeks-closed 629x1216
+saved weeks-slide 629x1216
+saved weeks-open 629x1216
+CHECK weeks header stays put=true
+CHECK weeks rows closed 4, open 8, closed again 4
+CHECK weeks after quick double tap 4
+CHECK weeks opened the right workout=true
+CHECK weeks still open after back 8
+saved weeks-search 629x1216
+saved weeks-bottom 629x1216
+00:16 +1: All tests passed!
+00:00 +0: loading /home/runner/work/SaviorFit-Native/SaviorFit-Native/test/shots_test.dart
+00:00 +0: light-weeks
+saved light-weeks-closed 629x1216
+saved light-weeks-slide 629x1216
+saved light-weeks-open 629x1216
+CHECK weeks header stays put=true
+CHECK weeks rows closed 4, open 8, closed again 4
+CHECK weeks after quick double tap 4
+CHECK weeks opened the right workout=true
+CHECK weeks still open after back 8
+00:12 +1: All tests passed!
+00:00 +0: loading /home/runner/work/SaviorFit-Native/SaviorFit-Native/test/shots_test.dart
+00:00 +0: small-weeks
+saved small-weeks-closed 720x1360
+saved small-weeks-slide 720x1360
+saved small-weeks-open 720x1360
+CHECK weeks header stays put=true
+CHECK weeks rows closed 4, open 8, closed again 4
+CHECK weeks after quick double tap 4
+CHECK weeks opened the right workout=true
+CHECK weeks still open after back 8
+00:12 +1: All tests passed!
+00:00 +0: loading /home/runner/work/SaviorFit-Native/SaviorFit-Native/test/shots_test.dart
+00:00 +0: keys
+CHECK old box, one tap: keyboard false
+CHECK boxes 2
+CHECK new box 0, one tap: keyboard false -> true
+CHECK new box 1, one tap: keyboard false -> true
+saved keys 629x1216
+CHECK keys saved=[Barbell Bench Press: 77.5 x 6]
+CHECK after saving, one tap: keyboard true
+CHECK finished=[Barbell Bench Press [77.5x6]]
+saved keys-done 629x1216
+00:13 +1: All tests passed!
+00:00 +0: loading /home/runner/work/SaviorFit-Native/SaviorFit-Native/test/shots_test.dart
+00:00 +0: empty-finish
+saved empty-finish 629x1216
+CHECK closed: sets kept in history 40, open exercises [0]
+00:06 +1: All tests passed!
+00:00 +0: loading /home/runner/work/SaviorFit-Native/SaviorFit-Native/test/shots_test.dart
+00:00 +0: propage
+saved pro-1 629x1216
+CHECK auto=[Coach plan, Next-time tips, Full charts, Ask your coach, Photo notes, Coach plan, Next-time tips]
+saved pro-2 629x1216
+saved pro-3 629x1216
+saved pro-4 629x1216
+saved pro-5 629x1216
+CHECK swipe left from last=Coach plan
+CHECK swipe right=Photo notes
+saved pro-down 629x1216
+CHECK bought=pro_monthly
+saved pro-confirm 629x1216
+saved pro-have 629x1216
+saved pro-dev 629x1216
+CHECK trial=30.0 days
+00:37 +1: All tests passed!
+00:00 +0: loading /home/runner/work/SaviorFit-Native/SaviorFit-Native/test/shots_test.dart
+00:00 +0: light-propage
+saved light-pro-1 629x1216
+CHECK auto=[]
+saved light-pro-5 629x1216
+00:26 +1: All tests passed!
+00:00 +0: loading /home/runner/work/SaviorFit-Native/SaviorFit-Native/test/shots_test.dart
+00:00 +0: small-propage
+saved small-pro-1 720x1360
+CHECK auto=[]
+saved small-pro-5 720x1360
+00:22 +1: All tests passed!
+00:00 +0: loading /home/runner/work/SaviorFit-Native/SaviorFit-Native/test/shots_test.dart
+00:00 +0: limit
+CHECK 4 saved, 5th from workout: name box
+CHECK now saved 5
+CHECK straight after, 6th: STOPPED "You have 5 saved routines", saved 5
+CHECK  5 saved, 6th from workout: STOPPED "You have 5 saved routines"
+saved limit 629x1216
+saved limit-list 629x1216
+CHECK workout open: start button 0
+CHECK deleted one: 4, line 1
+CHECK then: name box
+CHECK saved 5; workout still there [Barbell Bench Press: 82.5 x 8]
+00:26 +1: All tests passed!
+00:00 +0: loading /home/runner/work/SaviorFit-Native/SaviorFit-Native/test/shots_test.dart
+00:00 +0: limit-hist
+CHECK history 4 saved, 5th: name box
+CHECK history now 5
+CHECK history straight after, 6th: STOPPED "You have 5 saved routines", saved 5
+CHECK history deleted one: 4
+CHECK history then: name box
+CHECK history Pro page: 1
+saved limit-pro 629x1216
+00:23 +1: All tests passed!
+00:00 +0: loading /home/runner/work/SaviorFit-Native/SaviorFit-Native/test/shots_test.dart
+00:00 +0: limit-many
+CHECK 8 saved: STOPPED "You have 8 saved routines", kept 8
+saved limit-8 629x1216
+CHECK Pro page: 1
+CHECK list line: 1
+saved limit-8-list 629x1216
+CHECK 8th started: [Plan 8 2]
+00:18 +1: All tests passed!
+00:00 +0: loading /home/runner/work/SaviorFit-Native/SaviorFit-Native/test/shots_test.dart
+00:00 +0: limit-pro-user
+CHECK paid with 8: name box
+CHECK paid saved 9
+CHECK paid sees the limit line: 0
+CHECK trial with 8: name box
+CHECK trial saved 9
+CHECK trial sees the limit line: 0
+00:29 +1: All tests passed!
+00:00 +0: loading /home/runner/work/SaviorFit-Native/SaviorFit-Native/test/shots_test.dart
+00:00 +0: light-limit
+CHECK light- 5 saved, 6th from workout: STOPPED "You have 5 saved routines"
+saved light-limit 629x1216
+saved light-limit-list 629x1216
+00:11 +1: All tests passed!
+00:00 +0: loading /home/runner/work/SaviorFit-Native/SaviorFit-Native/test/shots_test.dart
+00:00 +0: small-limit
+CHECK small- 5 saved, 6th from workout: STOPPED "You have 5 saved routines"
+saved small-limit 720x1360
+saved small-limit-list 720x1360
+00:07 +1: All tests passed!
+00:00 +0: loading /home/runner/work/SaviorFit-Native/SaviorFit-Native/test/shots_test.dart
+00:00 +0: mesh
+CHECK body 16029 points, 28358 triangles, {Chest: 1420, Shoulders: 1635, Back: 2478, Biceps: 723, Triceps: 1167, Forearms: 2053, Core: 2427, Glutes: 1190, Quads: 3168, Hamstrings: 1073, Calves: 1462, none: 9562}
+CHECK draw time old 1.15 ms, new 1.04 ms
+CHECK draw time old 1.15 ms, new 1.04 ms
+CHECK draw time old 1.14 ms, new 1.04 ms
+00:03 +1: All tests passed!
+00:00 +0: loading /home/runner/work/SaviorFit-Native/SaviorFit-Native/test/shots_test.dart
+00:00 +0: mesh-light
+saved light-mesh-front 629x1216
+saved light-mesh-side 629x1216
+saved light-mesh-back 629x1216
+saved light-mesh-tap 629x1216
+00:14 +1: All tests passed!
+00:00 +0: loading /home/runner/work/SaviorFit-Native/SaviorFit-Native/test/shots_test.dart
+00:00 +0: moves
+CHECK  ready true, moments 17, draw 22.67 ms
+saved move-how 629x1216
+CHECK  spins 1.56, moves 0.02 to 0.62
+saved move-how2 629x1216
+CHECK  closed true
+CHECK all moves: pictures 279, library with a move 282 of 282, problems 0: ()
+00:18 +1: All tests passed!
+00:00 +0: loading /home/runner/work/SaviorFit-Native/SaviorFit-Native/test/shots_test.dart
+00:00 +0: moves-grid
+saved grid1 629x1216
+saved grid2 629x1216
+00:12 +1: All tests passed!
+00:00 +0: loading /home/runner/work/SaviorFit-Native/SaviorFit-Native/test/shots_test.dart
+00:00 +0: light-moves
+CHECK light- ready true, moments 17, draw 17.01 ms
+saved light-move-how 629x1216
+CHECK light- spins 1.56, moves 0.02 to 0.62
+saved light-move-how2 629x1216
+CHECK light- closed true
+00:09 +1: All tests passed!
+00:00 +0: loading /home/runner/work/SaviorFit-Native/SaviorFit-Native/test/shots_test.dart
+00:00 +0: small-moves
+CHECK small- ready true, moments 17, draw 17.88 ms
+saved small-move-how 720x1360
+CHECK small- spins 1.69, moves 0.02 to 0.62
+saved small-move-how2 720x1360
+CHECK small- closed true
+00:09 +1: All tests passed!
