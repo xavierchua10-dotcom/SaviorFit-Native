@@ -1202,16 +1202,15 @@ void main() {
       final c = BodyProbe(t);
       for (var turn = 0; turn < 8; turn++) {
         for (final (name, at) in c.seen()) {
+          await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 390)));
           await t.tapAt(at);
-          await settle(t, 2);
+          await t.pump(const Duration(milliseconds: 50));
+          await t.pump(const Duration(milliseconds: 50));
           if (c.sel == name && c.card) {
             ok++;
           } else {
             bad.add('$turn $name got ${c.sel} card ${c.card}');
           }
-          await settle(t, 2);
-          await t.tapAt(at);
-          await settle(t, 4);
           c.clear();
         }
         c.turn(math45);
