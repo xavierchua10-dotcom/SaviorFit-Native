@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import 'ex_pic.dart';
@@ -136,7 +138,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         final sun = mon.add(Duration(days: 6));
         // one quiet title for everything before this week, and the year when it changes
         final head = i == 1 ? 'Earlier' : (i > 1 && mon.year != lastYear ? '${mon.year}' : null);
-        if (head != null) children.add(Padding(padding: EdgeInsets.only(top: 24, bottom: 4), child: Text(head, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: txt))));
+        if (head != null) children.add(Padding(padding: EdgeInsets.only(top: 24, bottom: 10), child: Text(head, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: txt))));
         lastYear = mon.year;
         final isOpen = q.isNotEmpty || i == 0 || (open[k] ?? false);
         final ws = weeks[k]!;
@@ -144,38 +146,30 @@ class _HistoryScreenState extends State<HistoryScreen> {
         final name = k == thisK ? 'This week' : (k == lastK ? 'Last week' : null);
         final dates = '${_short(mon)} to ${_short(sun)}';
         final count = '${ws.length} workout${ws.length == 1 ? '' : 's'}';
-        children.add(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (i == 0)
+        SessionRow row(int n) => SessionRow(data: data, s: ws[n], uid: widget.uid, onReload: widget.onReload, onGoLog: widget.onGoLog, top: n > 0 || i > 0);
+        if (i == 0) {
+          children.add(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Padding(
               padding: EdgeInsets.only(bottom: 10),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('${name ?? dates}, $count', style: TextStyle(fontSize: 15, color: dim)),
-                FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text('${data.vol(total)} ${data.unit}', style: disp(48, h: 1.2))),
+                FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text('${data.vol(total)} ${data.unit}', style: disp(48, h: 1.2).copyWith(color: goldTxt))),
               ]),
-            )
-          else
-            PressFx(child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: q.isNotEmpty ? null : () => setState(() => open[k] = !isOpen),
-              child: Container(
-                padding: EdgeInsets.symmetric(vertical: 12),
-                decoration: head != null ? null : BoxDecoration(border: Border(top: BorderSide(color: line))),
-                child: Row(children: [
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(name ?? dates, style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w600, color: txt)),
-                      Text(count, style: TextStyle(fontSize: 14, color: dim)),
-                    ]),
-                  ),
-                  Text('${data.vol(total)} ${data.unit}', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: txt)),
-                  SizedBox(width: 6),
-                  Icon(isOpen ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded, size: 23, color: dim),
-                ]),
-              ),
-            )),
-          if (isOpen)
-            for (int n = 0; n < ws.length; n++) SessionRow(data: data, s: ws[n], uid: widget.uid, onReload: widget.onReload, onGoLog: widget.onGoLog, top: n > 0, inset: i > 0),
-        ]));
+            ),
+            for (int n = 0; n < ws.length; n++) row(n),
+          ]));
+        } else {
+          children.add(_WeekCard(
+            key: ValueKey(k),
+            title: name ?? dates,
+            count: count,
+            total: '${data.vol(total)} ${data.unit}',
+            open: isOpen,
+            onTap: q.isNotEmpty ? null : () => setState(() => open[k] = !isOpen),
+            length: ws.length,
+            row: row,
+          ));
+        }
       }
     }
     return ListView(padding: EdgeInsets.fromLTRB(16, 8, 16, 100), children: rising(children));
@@ -257,25 +251,111 @@ class _HistoryScreenState extends State<HistoryScreen> {
       ]);
 }
 
+/// An older week. A tap slides it open and its workouts drop in one by one.
+class _WeekCard extends StatefulWidget {
+  const _WeekCard({super.key, required this.title, required this.count, required this.total, required this.open, required this.onTap, required this.length, required this.row});
+  final String title, count, total;
+  final bool open;
+  final VoidCallback? onTap;
+  final int length;
+  final Widget Function(int) row;
+  @override
+  State<_WeekCard> createState() => _WeekCardState();
+}
+
+class _WeekCardState extends State<_WeekCard> with SingleTickerProviderStateMixin {
+  static const _ms = 420;
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: _ms), value: widget.open ? 1 : 0);
+
+  @override
+  void didUpdateWidget(_WeekCard old) {
+    super.didUpdateWidget(old);
+    if (widget.open == old.open) return;
+    if (MediaQuery.of(context).disableAnimations) {
+      _c.value = widget.open ? 1 : 0;
+    } else {
+      widget.open ? _c.forward() : _c.reverse();
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  Widget _drop(int i) {
+    final t = Curves.easeOutCubic.transform(((_c.value * _ms - 45 * (i > 4 ? 4 : i)) / 240).clamp(0.0, 1.0));
+    return Opacity(opacity: t, child: Transform.translate(offset: Offset(0, -14 * (1 - t)), child: widget.row(i)));
+  }
+
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.only(bottom: 9),
+        decoration: cardDeco(20),
+        child: AnimatedBuilder(
+          animation: _c,
+          builder: (_, __) {
+            final v = const Cubic(.3, .7, .2, 1).transform(_c.value);
+            final hot = Color.lerp(txt, goldTxt, v)!;
+            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Semantics(
+                button: true,
+                expanded: widget.open,
+                child: PressFx(child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: widget.onTap,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+                    child: Row(children: [
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(widget.title, style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w600, color: hot)),
+                          Text(widget.count, style: TextStyle(fontSize: 14, color: dim)),
+                        ]),
+                      ),
+                      const SizedBox(width: 10),
+                      Text(widget.total, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: goldTxt)),
+                      const SizedBox(width: 6),
+                      Transform.rotate(angle: math.pi * v, child: Icon(Icons.keyboard_arrow_down_rounded, size: 23, color: Color.lerp(dim, goldTxt, v))),
+                    ]),
+                  ),
+                )),
+              ),
+              if (_c.value > 0)
+                ClipRect(
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    heightFactor: v,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 12, 2),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (int i = 0; i < widget.length; i++) _drop(i)]),
+                    ),
+                  ),
+                ),
+            ]);
+          },
+        ),
+      );
+}
+
 /// One workout in the History list: name, day, sets and weight. A tap opens the whole workout.
 class SessionRow extends StatelessWidget {
-  SessionRow({super.key, required this.data, required this.s, required this.uid, required this.onReload, required this.onGoLog, this.top = false, this.inset = false});
+  SessionRow({super.key, required this.data, required this.s, required this.uid, required this.onReload, required this.onGoLog, this.top = false});
   final UserData data;
   final WorkoutSession s;
   final String uid;
   final Future<void> Function() onReload;
   final VoidCallback onGoLog;
   final bool top; // a line above it
-  final bool inset; // under an older week
 
   @override
   Widget build(BuildContext context) => PressFx(child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SessionDetail(data: data, s: s, uid: uid, onReload: onReload, onGoLog: onGoLog))),
         child: Container(
-          margin: EdgeInsets.only(left: inset ? 14 : 0),
           padding: EdgeInsets.symmetric(vertical: 12),
-          decoration: top || inset ? BoxDecoration(border: Border(top: BorderSide(color: line))) : null,
+          decoration: top ? BoxDecoration(border: Border(top: BorderSide(color: line))) : null,
           child: Row(children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -284,7 +364,7 @@ class SessionRow extends StatelessWidget {
               ]),
             ),
             SizedBox(width: 10),
-            if (s.volumeKg > 0) Text('${data.vol(s.volumeKg)} ${data.unit}', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: txt)),
+            if (s.volumeKg > 0) Text('${data.vol(s.volumeKg)} ${data.unit}', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: goldTxt)),
             SizedBox(width: 6),
             Icon(Icons.chevron_right_rounded, size: 21, color: dim),
           ]),
