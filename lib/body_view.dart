@@ -38,6 +38,7 @@ class _View {
   bool tyAuto = true;
   double? yawGoal;
   String? sel;
+  List<double>? spot; // where the finger touched it: the card points there while that side faces you
   double w = 1, h = 1;
   double bot = _bot; // room kept free under the figure
   // the figure stands right of the words; zoomed in it moves to the middle
@@ -152,6 +153,7 @@ class _BodyViewState extends State<BodyView> with SingleTickerProviderStateMixin
     v.vyaw = 0;
     v.yawGoal = (v.yaw / (math.pi * 2)).round() * math.pi * 2;
     v.sel = null;
+    v.spot = null;
     _wake();
   }
 
@@ -165,17 +167,8 @@ class _BodyViewState extends State<BodyView> with SingleTickerProviderStateMixin
     _lastTap = now;
     final v = _v;
     String? hit;
-    var best = 24.0;
-    for (final d in v.dots) {
-      if (!d.vis || d.op <= .5) continue;
-      final dd = math.sqrt((d.x - p.dx) * (d.x - p.dx) + (d.y - p.dy) * (d.y - p.dy));
-      if (dd < best) {
-        best = dd;
-        hit = d.key;
-      }
-    }
-    if (hit != null) widget.onDotTap?.call();
-    if (hit == null && v.mesh != null) {
+    List<double>? spot;
+    if (v.mesh != null) {
       final m = v.mesh!;
       for (int i = v.visCount - 1; i >= 0; i--) {
         final t = v.order[i];
@@ -187,12 +180,29 @@ class _BodyViewState extends State<BodyView> with SingleTickerProviderStateMixin
         final neg = d1 < 0 || d2 < 0 || d3 < 0, pos = d1 > 0 || d2 > 0 || d3 > 0;
         if (!(neg && pos)) {
           final name = BodyMesh.zoneNames[m.tzone[t]];
-          if (_shown.contains(name)) hit = name;
+          if (_shown.contains(name)) {
+            hit = name;
+            spot = [for (int j = 0; j < 3; j++) m.pos[a * 3 + j], for (int j = 0; j < 3; j++) m.nrm[a * 3 + j]];
+          }
           break;
         }
       }
     }
+    if (hit == null) {
+      // just beside the body: the closest muscle
+      var best = 24.0;
+      for (final d in v.dots) {
+        if (!d.vis || d.op <= .5) continue;
+        final dd = math.sqrt((d.x - p.dx) * (d.x - p.dx) + (d.y - p.dy) * (d.y - p.dy));
+        if (dd < best) {
+          best = dd;
+          hit = d.key;
+        }
+      }
+    }
+    if (hit != null) widget.onDotTap?.call();
     v.sel = (hit != null && v.sel != hit) ? hit : null;
+    v.spot = v.sel == null ? null : spot;
     _wake();
   }
 
@@ -517,7 +527,8 @@ class _BodyPainter extends CustomPainter {
           if (d.at >= list.length || facing(list[i]) > facing(list[d.at])) d.at = i;
         }
       }
-      final a = list[d.at], bestDir = facing(a);
+      final touched = v.sel == d.key && v.spot != null && facing(v.spot!) > .3;
+      final a = touched ? v.spot! : list[d.at], bestDir = touched ? 1.0 : facing(a);
       final wx = a[0] * c + a[2] * s, wz = -a[0] * s + a[2] * c;
       final inv = 1 / ((dist - wz) * tanH);
       final px = (wx * inv / aspect * .5 + .5) * W + v.ox;
