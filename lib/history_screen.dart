@@ -36,7 +36,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
   Map<String, List<WorkoutSession>> get byDay {
     final m = <String, List<WorkoutSession>>{};
     for (final s in widget.data.done) {
-      if (s.when == null) continue;
+      if (s.when == null || hiddenSessions.value.contains(s.id)) continue;
       m.putIfAbsent(_key(s.when!), () => []).add(s);
     }
     return m;
@@ -100,8 +100,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
     if (all.isEmpty) {
       return ListView(padding: EdgeInsets.only(bottom: 100), children: [EmptyPage(icon: Icons.notes_rounded, title: 'No workouts yet', text: 'Finish your first one and it shows up here, with every set.', button: 'Browse templates', onTap: InsightsCtl.browse ?? widget.onGoLog)]);
     }
-    final children = <Widget>[searchRow, SizedBox(height: 16)];
-    if (range != null && !cal) {
+    final children = <Widget>[
+      searchRow,
+      SizedBox(height: 16),
+      _Slide(open: cal, builder: (_) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [..._calendar(), SizedBox(height: 20)])),
+    ];
+    if (range != null) {
       String f(DateTime d) => '${d.day} ${_mon[d.month - 1]} ${d.year}';
       children.add(Padding(
         padding: EdgeInsets.only(bottom: 12),
@@ -111,12 +115,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
         ]),
       ));
     }
-    if (cal) {
-      children.addAll(_calendar());
-    } else if (list.isEmpty) {
+    if (list.isEmpty) {
       children.add(Padding(padding: EdgeInsets.symmetric(vertical: 24), child: Center(child: Text('No workouts match your search.', style: TextStyle(color: dim)))));
     } else {
-      // Monday to Sunday weeks, newest first. This week is open, older ones start closed.
+      // Monday to Sunday weeks, newest first. This week is open, older ones start closed. Only the last few weeks are listed:
+      // everything older sits in its year. A search shows every week it finds.
       final order = <String>[];
       final weeks = <String, List<WorkoutSession>>{};
       final mondays = <String, DateTime>{};
@@ -132,20 +135,22 @@ class _HistoryScreenState extends State<HistoryScreen> {
       final thisK = _key(_monday(DateTime.now()));
       final lastK = _key(_monday(DateTime.now()).subtract(Duration(days: 7)));
       var lastYear = mondays[order.first]!.year;
-      for (int i = 0; i < order.length; i++) {
+      final searching = q.isNotEmpty || range != null;
+      final shown = searching || order.length <= _recent + 1 ? order.length : _recent + 1;
+      for (int i = 0; i < shown; i++) {
         final k = order[i];
         final mon = mondays[k]!;
         final sun = mon.add(Duration(days: 6));
         // one quiet title for everything before this week, and the year when it changes
-        final head = i == 1 ? 'Earlier' : (i > 1 && mon.year != lastYear ? '${mon.year}' : null);
-        if (head != null) children.add(Padding(padding: EdgeInsets.only(top: 24, bottom: 10), child: Text(head, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: txt))));
+        final head = i == 1 ? 'Earlier' : (searching && i > 1 && mon.year != lastYear ? '${mon.year}' : null);
+        if (head != null) children.add(_head(head));
         lastYear = mon.year;
         final isOpen = q.isNotEmpty || i == 0 || (open[k] ?? false);
         final ws = weeks[k]!;
         final total = ws.fold(0.0, (a, s) => a + s.volumeKg);
         final name = k == thisK ? 'This week' : (k == lastK ? 'Last week' : null);
         final dates = '${_short(mon)} to ${_short(sun)}';
-        final count = '${ws.length} workout${ws.length == 1 ? '' : 's'}';
+        final count = _count(ws);
         SessionRow row(int n) => SessionRow(data: data, s: ws[n], uid: widget.uid, onReload: widget.onReload, onGoLog: widget.onGoLog, top: n > 0 || i > 0);
         if (i == 0) {
           children.add(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -159,7 +164,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             for (int n = 0; n < ws.length; n++) row(n),
           ]));
         } else {
-          children.add(_WeekCard(
+          children.add(_FoldCard(
             key: ValueKey(k),
             title: name ?? dates,
             count: count,
@@ -171,8 +176,60 @@ class _HistoryScreenState extends State<HistoryScreen> {
           ));
         }
       }
+      if (shown < order.length) children.addAll(_years(list, {for (final k in order.skip(shown)) ...weeks[k]!}));
     }
     return ListView(padding: EdgeInsets.fromLTRB(16, 8, 16, 100), children: rising(children));
+  }
+
+  static const _recent = 4; // weeks listed under "Earlier"
+  static const _months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+  static String _count(List<WorkoutSession> l) => '${l.length} workout${l.length == 1 ? '' : 's'}';
+
+  Widget _head(String t) => Padding(padding: EdgeInsets.only(top: 24, bottom: 10), child: Text(t, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: txt)));
+
+  /// One card for every year that has workouts in [older]. A card holds the WHOLE year, so its total is the real one.
+  List<Widget> _years(List<WorkoutSession> list, Set<WorkoutSession> older) {
+    final data = widget.data;
+    DateTime at(WorkoutSession s) => s.when ?? DateTime.now();
+    String kg(List<WorkoutSession> l) => '${data.vol(l.fold(0.0, (a, s) => a + s.volumeKg))} ${data.unit}';
+    final years = ({for (final s in older) at(s).year}.toList()..sort()).reversed;
+    return [
+      _head('By year'),
+      for (final y in years)
+        () {
+          final all = [for (final s in list) if (at(s).year == y) s];
+          final byMonth = <int, List<WorkoutSession>>{};
+          for (final s in all) {
+            byMonth.putIfAbsent(at(s).month, () => []).add(s);
+          }
+          final months = byMonth.keys.toList()..sort((a, b) => b - a);
+          final k = 'y$y';
+          return _FoldCard(
+            key: ValueKey(k),
+            title: '$y',
+            count: _count(all),
+            total: kg(all),
+            open: open[k] ?? false,
+            onTap: () => setState(() => open[k] = !(open[k] ?? false)),
+            length: months.length,
+            row: (i) {
+              final m = months[i], l = byMonth[m]!, mk = 'y$y-$m';
+              return _FoldCard(
+                key: ValueKey(mk),
+                inner: true,
+                title: _months[m - 1],
+                count: _count(l),
+                total: kg(l),
+                open: open[mk] ?? false,
+                onTap: () => setState(() => open[mk] = !(open[mk] ?? false)),
+                length: l.length,
+                row: (n) => SessionRow(data: data, s: l[n], uid: widget.uid, onReload: widget.onReload, onGoLog: widget.onGoLog, top: true),
+              );
+            },
+          );
+        }(),
+    ];
   }
 
   List<Widget> _calendar() {
@@ -251,92 +308,140 @@ class _HistoryScreenState extends State<HistoryScreen> {
       ]);
 }
 
-/// An older week. A tap slides it open and its workouts drop in one by one.
-class _WeekCard extends StatefulWidget {
-  const _WeekCard({super.key, required this.title, required this.count, required this.total, required this.open, required this.onTap, required this.length, required this.row});
-  final String title, count, total;
+/// Opens and closes quickly: 280 ms down, 150 ms back up.
+mixin _Folding<T extends StatefulWidget> on SingleTickerProviderStateMixin<T> {
+  static const ms = 280;
+  late final fold = AnimationController(vsync: this, duration: const Duration(milliseconds: ms), reverseDuration: const Duration(milliseconds: 150), value: isOpen ? 1 : 0);
+  bool get isOpen;
+
+  void follow() {
+    if (MediaQuery.of(context).disableAnimations) {
+      fold.value = isOpen ? 1 : 0;
+    } else {
+      isOpen ? fold.forward() : fold.reverse();
+    }
+  }
+
+  double get size => const Cubic(.3, .7, .2, 1).transform(fold.value);
+
+  @override
+  void dispose() {
+    fold.dispose();
+    super.dispose();
+  }
+}
+
+/// Anything that slides down from under the thing above it (the calendar).
+class _Slide extends StatefulWidget {
+  const _Slide({required this.open, required this.builder});
   final bool open;
+  final WidgetBuilder builder;
+  @override
+  State<_Slide> createState() => _SlideState();
+}
+
+class _SlideState extends State<_Slide> with SingleTickerProviderStateMixin, _Folding {
+  @override
+  bool get isOpen => widget.open;
+
+  @override
+  void didUpdateWidget(_Slide old) {
+    super.didUpdateWidget(old);
+    if (widget.open != old.open) follow();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: fold,
+        builder: (context, _) => fold.value == 0
+            ? const SizedBox(width: double.infinity)
+            : ClipRect(
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  heightFactor: size,
+                  child: Opacity(opacity: fold.value, child: Transform.translate(offset: Offset(0, -16 * (1 - size)), child: IgnorePointer(ignoring: !widget.open, child: widget.builder(context)))),
+                ),
+              ),
+      );
+}
+
+/// A week, a year, or a month inside a year ([inner]). A tap slides it open and its rows drop in.
+class _FoldCard extends StatefulWidget {
+  const _FoldCard({super.key, required this.title, required this.count, required this.total, required this.open, required this.onTap, required this.length, required this.row, this.inner = false});
+  final String title, count, total;
+  final bool open, inner;
   final VoidCallback? onTap;
   final int length;
   final Widget Function(int) row;
   @override
-  State<_WeekCard> createState() => _WeekCardState();
+  State<_FoldCard> createState() => _FoldCardState();
 }
 
-class _WeekCardState extends State<_WeekCard> with SingleTickerProviderStateMixin {
-  static const _ms = 420;
-  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: _ms), value: widget.open ? 1 : 0);
+class _FoldCardState extends State<_FoldCard> with SingleTickerProviderStateMixin, _Folding {
+  @override
+  bool get isOpen => widget.open;
 
   @override
-  void didUpdateWidget(_WeekCard old) {
+  void didUpdateWidget(_FoldCard old) {
     super.didUpdateWidget(old);
-    if (widget.open == old.open) return;
-    if (MediaQuery.of(context).disableAnimations) {
-      _c.value = widget.open ? 1 : 0;
-    } else {
-      widget.open ? _c.forward() : _c.reverse();
-    }
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
+    if (widget.open != old.open) follow();
   }
 
   Widget _drop(int i) {
-    final t = Curves.easeOutCubic.transform(((_c.value * _ms - 45 * (i > 4 ? 4 : i)) / 240).clamp(0.0, 1.0));
+    final t = Curves.easeOutCubic.transform(((fold.value * _Folding.ms - 25 * (i > 3 ? 3 : i)) / 200).clamp(0.0, 1.0));
     return Opacity(opacity: t, child: Transform.translate(offset: Offset(0, -14 * (1 - t)), child: widget.row(i)));
   }
 
   @override
-  Widget build(BuildContext context) => Container(
-        margin: const EdgeInsets.only(bottom: 9),
-        decoration: cardDeco(20),
-        child: AnimatedBuilder(
-          animation: _c,
-          builder: (_, __) {
-            final v = const Cubic(.3, .7, .2, 1).transform(_c.value);
-            final hot = Color.lerp(txt, goldTxt, v)!;
-            return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Semantics(
-                button: true,
-                expanded: widget.open,
-                child: PressFx(child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: widget.onTap,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
-                    child: Row(children: [
-                      Expanded(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(widget.title, style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w600, color: hot)),
-                          Text(widget.count, style: TextStyle(fontSize: 14, color: dim)),
-                        ]),
-                      ),
-                      const SizedBox(width: 10),
-                      Text(widget.total, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: goldTxt)),
-                      const SizedBox(width: 6),
-                      Transform.rotate(angle: math.pi * v, child: Icon(Icons.keyboard_arrow_down_rounded, size: 23, color: Color.lerp(dim, goldTxt, v))),
-                    ]),
-                  ),
-                )),
-              ),
-              if (_c.value > 0)
-                ClipRect(
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    heightFactor: v,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 12, 2),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (int i = 0; i < widget.length; i++) _drop(i)]),
+  Widget build(BuildContext context) {
+    final inner = widget.inner;
+    return Container(
+      margin: EdgeInsets.only(bottom: inner ? 0 : 9),
+      decoration: inner ? BoxDecoration(border: Border(top: BorderSide(color: line))) : cardDeco(20),
+      child: AnimatedBuilder(
+        animation: fold,
+        builder: (_, __) {
+          final v = size;
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Semantics(
+              button: true,
+              expanded: widget.open,
+              child: PressFx(child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: widget.onTap,
+                child: Padding(
+                  padding: inner ? const EdgeInsets.symmetric(vertical: 10) : const EdgeInsets.fromLTRB(16, 12, 12, 12),
+                  child: Row(children: [
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(widget.title, style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w600, color: Color.lerp(txt, goldTxt, v))),
+                        Text(widget.count, style: TextStyle(fontSize: 14, color: dim)),
+                      ]),
                     ),
+                    const SizedBox(width: 10),
+                    Text(widget.total, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: goldTxt)),
+                    const SizedBox(width: 6),
+                    Transform.rotate(angle: math.pi * v, child: Icon(Icons.keyboard_arrow_down_rounded, size: 23, color: Color.lerp(dim, goldTxt, v))),
+                  ]),
+                ),
+              )),
+            ),
+            if (fold.value > 0)
+              ClipRect(
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  heightFactor: v,
+                  child: Padding(
+                    padding: inner ? const EdgeInsets.only(left: 14) : const EdgeInsets.fromLTRB(16, 0, 12, 2),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (int i = 0; i < widget.length; i++) _drop(i)]),
                   ),
                 ),
-            ]);
-          },
-        ),
-      );
+              ),
+          ]);
+        },
+      ),
+    );
+  }
 }
 
 /// One workout in the History list: name, day, sets and weight. A tap opens the whole workout.
@@ -364,7 +469,7 @@ class SessionRow extends StatelessWidget {
               ]),
             ),
             SizedBox(width: 10),
-            if (s.volumeKg > 0) Text('${data.vol(s.volumeKg)} ${data.unit}', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: goldTxt)),
+            if (s.volumeKg > 0) Text('${data.vol(s.volumeKg)} ${data.unit}', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: blueTxt)),
             SizedBox(width: 6),
             Icon(Icons.chevron_right_rounded, size: 21, color: dim),
           ]),
