@@ -5,11 +5,12 @@ import 'package:flutter/services.dart';
 
 import 'theme.dart';
 
-/// Exercise pictures, same photos and names as the web app.
+/// Small exercise pictures: the app's own 3D body, one for each exercise. The moving one is MoveBody.
 class ExPic extends StatelessWidget {
-  ExPic({super.key, required this.name, required this.size});
+  ExPic({super.key, required this.name, required this.size, this.bare = false});
   final String name;
   final double size;
+  final bool bare; // without the tile behind it
 
   static Map<String, String> map = {};
   static Future<void> load() async {
@@ -56,10 +57,10 @@ class ExPic extends StatelessWidget {
       height: size,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: bare ? null : panel2,
         borderRadius: BorderRadius.circular(size * .22),
       ),
-      child: Image.asset('assets/exercise-photos/$f', fit: BoxFit.contain, errorBuilder: (_, __, ___) => SizedBox.shrink()),
+      child: Image.asset('assets/exercise-3d/$f', fit: BoxFit.contain, errorBuilder: (_, __, ___) => SizedBox.shrink()),
     );
   }
 }
