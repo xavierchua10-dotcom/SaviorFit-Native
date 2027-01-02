@@ -261,6 +261,7 @@ class _Cam {
   bool placed = false;
   final cur = [for (int i = 0; i < 12; i++) List<double>.of(_rest)];
   final goal = [for (int i = 0; i < 12; i++) _rest];
+  final glow = List<double>.filled(12, 0); // how much each zone is lit, for the line round it
 
   void want(Set<String> on, List<double> lit) {
     for (int i = 0; i < 12; i++) {
@@ -271,6 +272,7 @@ class _Cam {
   void snap() {
     for (int i = 0; i < 12; i++) {
       cur[i].setAll(0, goal[i]);
+      glow[i] = goal[i] == _rest ? 0 : 1;
     }
   }
 
@@ -278,6 +280,7 @@ class _Cam {
     var moving = false;
     final k = calm ? 1.0 : math.min(1.0, dt * 7);
     for (int i = 0; i < 12; i++) {
+      glow[i] += ((goal[i] == _rest ? 0 : 1) - glow[i]) * k;
       for (int j = 0; j < 3; j++) {
         final d = goal[i][j] - cur[i][j];
         if (d.abs() > 1) moving = true;
@@ -331,20 +334,14 @@ class _StagePainter extends CustomPainter {
     if (W <= 0 || H <= 0) return;
     cam.h = H;
     final c = math.cos(cam.yaw), s = math.sin(cam.yaw), k = .92 * cam.s * H, cx = W / 2 + x * W / 2;
-    final pp = m.pos, nn = m.nrm, zone = m.zone;
+    final pp = m.pos, nn = m.nrm, zone = m.zone, shade = m.withLines(cam.cur, cam.glow);
+    col.fillRange(0, m.nV, 0);
     for (int i = 0; i < m.nV; i++) {
       final px = pp[i * 3], py = pp[i * 3 + 1], pz = pp[i * 3 + 2];
       final wx = px * c + pz * s, wz = -px * s + pz * c, d = 5.2 - wz, p = k * 5.2 / d;
       sx[i] = cx + wx * p;
       sy[i] = H / 2 - (py - cam.y) * p;
       zc[i] = d;
-      _light.at(nn[i * 3] * c + nn[i * 3 + 2] * s, nn[i * 3 + 1], -nn[i * 3] * s + nn[i * 3 + 2] * c);
-      final q = cam.cur[zone[i]], l = _light.l, r = _light.rim, w = _light.shine;
-      var cr = (q[0] * l + 140 * r + w).toInt(), cg = (q[1] * l + 158 * r + w).toInt(), cb = (q[2] * l + 191 * r + w).toInt();
-      if (cr > 255) cr = 255;
-      if (cg > 255) cg = 255;
-      if (cb > 255) cb = 255;
-      col[i] = (255 << 24) | (cr << 16) | (cg << 8) | cb;
     }
     final f = m.faces;
     var cnt = 0;
@@ -383,7 +380,19 @@ class _StagePainter extends CustomPainter {
         final v = f[t + j];
         pos[o * 2] = sx[v];
         pos[o * 2 + 1] = sy[v];
-        cols[o++] = col[v];
+        var k = col[v];
+        if (k == 0) {
+          // only the side that faces you gets its light worked out
+          final i = v * 3;
+          _light.at(nn[i] * c + nn[i + 2] * s, nn[i + 1], -nn[i] * s + nn[i + 2] * c);
+          final q = shade[zone[v]], l = _light.l, r = _light.rim, w = _light.shine;
+          var cr = (q[0] * l + 140 * r + w).toInt(), cg = (q[1] * l + 158 * r + w).toInt(), cb = (q[2] * l + 191 * r + w).toInt();
+          if (cr > 255) cr = 255;
+          if (cg > 255) cg = 255;
+          if (cb > 255) cb = 255;
+          k = col[v] = (255 << 24) | (cr << 16) | (cg << 8) | cb;
+        }
+        cols[o++] = k;
       }
     }
     final verts = ui.Vertices.raw(ui.VertexMode.triangles, Float32List.sublistView(pos, 0, cnt * 6), colors: Int32List.sublistView(cols, 0, cnt * 3));

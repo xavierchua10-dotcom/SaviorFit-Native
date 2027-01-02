@@ -411,15 +411,18 @@ class _BodyPainter extends CustomPainter {
     final c = math.cos(v.yaw), s = math.sin(v.yaw);
     final shift = (_top - v.bot) / H, aspect = W / H, ty = v.ty, ox = v.ox;
     // zone colours (dimmed when one muscle is selected)
-    final zc3 = <List<double>>[];
+    final zones = <List<double>>[], lit = <double>[];
     for (int z = 0; z < 12; z++) {
       final name = BodyMesh.zoneNames[z];
       final st = stats[name];
       final col = st != null ? _stCol(st.st) : (z == 11 ? _colNone : _colOff);
       final f2 = (v.sel != null && name != v.sel) ? .32 : 1.0;
-      zc3.add([col[0] * f2, col[1] * f2, col[2] * f2]);
+      zones.add([col[0] * f2, col[1] * f2, col[2] * f2]);
+      lit.add(identical(col, _colOff) && v.sel != name ? 0 : 1);
     }
+    final shade = m.withLines(zones, lit);
     final pp = m.pos, nn = m.nrm;
+    col.fillRange(0, m.nV, 0);
     for (int i = 0; i < m.nV; i++) {
       final x = pp[i * 3], y = pp[i * 3 + 1], z = pp[i * 3 + 2];
       final wx = x * c + z * s, wz = -x * s + z * c;
@@ -428,10 +431,6 @@ class _BodyPainter extends CustomPainter {
       sx[i] = (wx * inv / aspect * .5 + .5) * W + ox;
       sy[i] = (1 - (((y - ty) * inv - shift) * .5 + .5)) * H;
       zc[i] = zcv;
-      _light.at(nn[i * 3] * c + nn[i * 3 + 2] * s, nn[i * 3 + 1], -nn[i * 3] * s + nn[i * 3 + 2] * c);
-      final q = zc3[m.zone[i]], l = _light.l, r = _light.rim, w = _light.shine;
-      final cr = math.min(255, (q[0] * l + 140 * r + w).toInt()), cg = math.min(255, (q[1] * l + 158 * r + w).toInt()), cb = math.min(255, (q[2] * l + 191 * r + w).toInt());
-      col[i] = (255 << 24) | (cr << 16) | (cg << 8) | cb;
     }
 
     // visible (front-facing) triangles, sorted far -> near with a counting sort
@@ -473,6 +472,14 @@ class _BodyPainter extends CustomPainter {
         final vi = f[t + j];
         pos[o * 2] = sx[vi];
         pos[o * 2 + 1] = sy[vi];
+        if (col[vi] == 0) {
+          // only the side that faces you gets its light worked out
+          final i = vi * 3;
+          _light.at(nn[i] * c + nn[i + 2] * s, nn[i + 1], -nn[i] * s + nn[i + 2] * c);
+          final q = shade[m.zone[vi]], l = _light.l, r = _light.rim, w = _light.shine;
+          final cr = math.min(255, (q[0] * l + 140 * r + w).toInt()), cg = math.min(255, (q[1] * l + 158 * r + w).toInt()), cb = math.min(255, (q[2] * l + 191 * r + w).toInt());
+          col[vi] = (255 << 24) | (cr << 16) | (cg << 8) | cb;
+        }
         cols[o++] = col[vi];
       }
     }
