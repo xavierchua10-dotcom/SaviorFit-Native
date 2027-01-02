@@ -986,8 +986,11 @@ void main() {
   }
 
   Future<void> saveFromHistory(WidgetTester t) async {
-    await tap(t, find.text('History').last, 8);
-    await tap(t, find.byIcon(Icons.more_vert), 6);
+    if (find.byTooltip('Workout options').hitTestable().evaluate().isEmpty) {
+      await tap(t, find.text('History').last, 8);
+      await tap(t, find.text('Leg Day'), 10);
+    }
+    await tap(t, find.byTooltip('Workout options'), 6);
     await tap(t, find.text('Save as routine'), 6);
   }
 
