@@ -40,7 +40,9 @@ flutter:
     - assets/logo-mark.png
     - assets/logo-mark-light.png
     - assets/equipment-guide.jpg
-    - assets/exercise-photos/
+    - assets/exercise-3d/
+    - assets/moves.bin
+    - assets/move_body.bin
     - assets/muscles/
     - assets/body.bin
     - assets/body_anchors.json

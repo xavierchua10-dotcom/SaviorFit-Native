@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -23,6 +24,7 @@ import 'extras.dart';
 import 'gyms.dart';
 import 'free_limit.dart';
 import 'models.dart';
+import 'move_body.dart';
 import 'name_workout.dart';
 import 'repo.dart';
 import 'rest_timer.dart';
@@ -1848,7 +1850,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
               padding: EdgeInsets.fromLTRB(12, 12, 4, 10),
               child: Row(children: [
                 if (ExPic.has(ex.name)) ...[
-                  PressFx(child: GestureDetector(onTap: ExPic.isPhoto(ex.name) ? _zoomPic : null, child: ExPic(name: ex.name, size: 54))),
+                  PressFx(child: GestureDetector(onTap: MoveBody.has(ex.name) ? () => _showHowto(ex) : null, child: ExPic(name: ex.name, size: 54))),
                   SizedBox(width: 12),
                 ],
                 Expanded(
@@ -1856,7 +1858,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
                     Text(ex.name, style: TextStyle(fontSize: 17, height: 1.2, fontWeight: FontWeight.w700, color: txt)),
                     Row(children: [
                       if (ex.muscle.isNotEmpty) Flexible(child: Text(ex.muscle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: dim))),
-                      if (_howto(ex.name) != null)
+                      if (_howto(ex.name) != null || MoveBody.has(ex.name))
                         PressFx(child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
                           onTap: () => _showHowto(ex),
@@ -1881,24 +1883,6 @@ class _ExerciseCardState extends State<ExerciseCard> {
     );
   }
 
-  void _zoomPic() {
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => Dialog(
-        backgroundColor: Colors.transparent,
-        insetPadding: EdgeInsets.all(20),
-        child: PressFx(child: GestureDetector(
-          onTap: () => Navigator.pop(ctx),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            ClipRRect(borderRadius: BorderRadius.circular(18), child: ExPic(name: widget.ex.name, size: MediaQuery.of(ctx).size.width - 40)),
-            SizedBox(height: 10),
-            Text(calm(widget.ex.name), style: TextStyle(fontFamily: 'Figtree', fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white)),
-          ]),
-        )),
-      ),
-    );
-  }
-
   Map<String, dynamic>? _howto(String name) {
     final a = Content.map('HOWTO'), b = Content.map('HOWTO_CARDIO');
     final v = a[name] ?? b[name];
@@ -1907,8 +1891,8 @@ class _ExerciseCardState extends State<ExerciseCard> {
 
   void _showHowto(Exercise ex) {
     final h = _howto(ex.name);
-    if (h == null) return;
-    final steps = [for (final x in (h['steps'] as List? ?? const [])) '$x'];
+    if (h == null && !MoveBody.has(ex.name)) return;
+    final steps = [for (final x in (h?['steps'] as List? ?? const [])) '$x'];
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -1920,11 +1904,18 @@ class _ExerciseCardState extends State<ExerciseCard> {
           child: SingleChildScrollView(
             padding: EdgeInsets.fromLTRB(20, 22, 20, 20),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                if (ExPic.has(ex.name)) ...[ExPic(name: ex.name, size: 84), SizedBox(width: 14)],
-                Expanded(child: Text(ex.name, style: disp(25))),
-              ]),
-              SizedBox(height: 14),
+              if (MoveBody.has(ex.name)) ...[
+                MoveBody(name: ex.name, height: math.min(300, MediaQuery.of(ctx).size.height * .36)),
+                SizedBox(height: 10),
+                Text(ex.name, style: disp(25)),
+                MoveMuscles(name: ex.name),
+              ] else
+                Row(children: [
+                  if (ExPic.has(ex.name)) ...[ExPic(name: ex.name, size: 84), SizedBox(width: 14)],
+                  Expanded(child: Text(ex.name, style: disp(25))),
+                ]),
+              SizedBox(height: 10),
+              if (h == null) Text('Start light and keep good form.', style: TextStyle(fontSize: 16, height: 1.4, color: txt)),
               for (int i = 0; i < steps.length; i++)
                 Padding(
                   padding: EdgeInsets.symmetric(vertical: 7),
@@ -1933,7 +1924,7 @@ class _ExerciseCardState extends State<ExerciseCard> {
                     Expanded(child: Text(steps[i], style: TextStyle(fontSize: 16, height: 1.4, color: txt))),
                   ]),
                 ),
-              for (final b in [('Starting out', h['start'], okTxt), ('Avoid', h['avoid'], Pal.light ? Color(0xFFB93A30) : Color(0xFFF0776E))])
+              for (final b in [('Starting out', h?['start'], okTxt), ('Avoid', h?['avoid'], Pal.light ? Color(0xFFB93A30) : Color(0xFFF0776E))])
                 if (b.$2 != null)
                   Container(
                     width: double.infinity,

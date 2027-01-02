@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'content.dart';
 import 'ex_lib.dart';
 import 'ex_pic.dart';
+import 'move_data.dart';
 import 'fit_scale.dart';
 import 'local_notif.dart';
 import 'reminder.dart';
@@ -32,6 +33,9 @@ Future<void> main() async {
   } catch (_) {}
   try {
     await LocalNotif.init();
+  } catch (_) {}
+  try {
+    await MoveBook.load();
   } catch (_) {}
   try {
     await ExPic.load();
