@@ -30,6 +30,8 @@ import 'package:saviorfit_native/log_screen.dart';
 import 'package:saviorfit_native/main.dart';
 import 'package:saviorfit_native/history_screen.dart';
 import 'package:saviorfit_native/models.dart';
+import 'package:saviorfit_native/move_body.dart';
+import 'package:saviorfit_native/move_data.dart';
 import 'package:saviorfit_native/pro.dart';
 import 'package:saviorfit_native/pro_show.dart';
 import 'package:saviorfit_native/season.dart';
@@ -1232,6 +1234,80 @@ void main() {
     ThemeCtl.set('light');
     await bodyTour(t, 'light-');
     ThemeCtl.set('dark');
+  });
+  // ---- the body that does the exercise
+  Future<void> howTo(WidgetTester t, String pre) async {
+    await open(t, active: pushNow(1));
+    await tap(t, find.text('How to'), 24);
+    final st = t.state<MoveBodyState>(find.byType(MoveBody));
+    print('CHECK $pre ready ${st.cam.ready}, moments ${st.cam.shapes.whereType<MoveShape>().length}, draw ${st.cam.cost.toStringAsFixed(2)} ms');
+    await snap(t, '${pre}move-how');
+    final y0 = st.cam.yaw, t0 = st.cam.t;
+    await t.timedDrag(find.byType(MoveBody), const Offset(120, 0), const Duration(milliseconds: 400));
+    await settle(t, 6);
+    print('CHECK $pre spins ${(st.cam.yaw - y0).toStringAsFixed(2)}, moves ${t0.toStringAsFixed(2)} to ${st.cam.t.toStringAsFixed(2)}');
+    await snap(t, '${pre}move-how2');
+    await t.tapAt(const Offset(150, 40));
+    await settle(t, 8);
+    print('CHECK $pre closed ${find.byType(MoveBody).evaluate().isEmpty}');
+  }
+
+  shot('moves', (t) async {
+    await howTo(t, '');
+    // all of them: the picture is there, and the body has no broken points
+    final r = await t.runAsync(() async {
+      final book = await MoveBook.load();
+      await MoveMesh.load();
+      final b = MoveBender(MoveMesh.bytes!), bad = <String>[];
+      var pics = 0, lib = 0;
+      for (final e in ExPic.map.entries) {
+        try {
+          if ((await rootBundle.load('assets/exercise-3d/${e.value}')).lengthInBytes > 400) pics++;
+        } catch (_) {
+          bad.add('no picture ${e.key}');
+        }
+        final c = book.clip(e.key);
+        if (c == null) {
+          bad.add('no move ${e.key}');
+          continue;
+        }
+        for (final i in {0, c.frames ~/ 2, c.frames - 1}) {
+          final s = b.bend(Float32List.sublistView(c.bones, i * 154, (i + 1) * 154), c.hands[i * 2], c.hands[i * 2 + 1]);
+          if (s.pos.any((v) => !v.isFinite || v.abs() > 2)) bad.add('broken ${e.key} at $i');
+        }
+      }
+      for (final e in ExLib.list) {
+        if (MoveBody.has(e.name)) lib++;
+      }
+      return 'pictures $pics, library with a move $lib of ${ExLib.list.length}, problems ${bad.length}: ${bad.take(5)}';
+    });
+    print('CHECK all moves: $r');
+  });
+  shot('moves-grid', (t) async {
+    await open(t);
+    Future<void> page(String file, List<(String, double)> l) async {
+      await t.pumpWidget(const SizedBox());
+      await t.pumpWidget(RepaintBoundary(key: shotKey, child: MaterialApp(debugShowCheckedModeBanner: false, home: Scaffold(backgroundColor: panel, body: GridView.count(crossAxisCount: 2, physics: const NeverScrollableScrollPhysics(), childAspectRatio: .92, children: [for (final e in l) MoveBody(key: ValueKey(e.$1), name: e.$1, height: 200)])))));
+      await settle(t, 30);
+      for (final e in l) {
+        t.state<MoveBodyState>(find.byKey(ValueKey(e.$1))).freeze(e.$2);
+      }
+      await t.pump();
+      await snap(t, file);
+    }
+
+    await page('grid1', const [('Tuck Front Lever', 0), ('Dumbbell Hammer Curl', .5), ('Side Plank', 0), ('Cable Crunch', 0), ('Leg Press', 1), ('Kettlebell Swing', .4), ('Push-ups', 1), ('Lat Pulldown', .3)]);
+    await page('grid2', const [('Clamshell', 0), ('Lying Leg Raise', 0), ('Toes-to-Bar', .5), ('Barbell Row', 0), ('Smith Machine Squat', 1), ('Battle Ropes', .5), ('Stability Ball Leg Curl', .5), ('Dumbbell Goblet Squat', 1)]);
+  });
+  shot('light-moves', (t) async {
+    await open(t);
+    ThemeCtl.set('light');
+    await howTo(t, 'light-');
+    ThemeCtl.set('dark');
+  });
+  shot('small-moves', (t) async {
+    small(t);
+    await howTo(t, 'small-');
   });
   shot('empty-finish', (t) async {
     await open(t, active: pushNow(0));
