@@ -832,8 +832,6 @@ void main() {
       await to(find.byKey(ValueKey(y)), 500);
       print('CHECK years $y want ${want(y)} got ${got(y)} ${want(y) == got(y) ? 'OK' : 'WRONG'}');
     }
-    await t.drag(find.byType(Scrollable).hitTestable().first, const Offset(0, 200));
-    await settle(t, 4);
     await t.tap(find.text('2026').hitTestable().first);
     await t.pump();
     await t.pump(const Duration(milliseconds: 90));
