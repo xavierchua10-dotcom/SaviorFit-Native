@@ -366,7 +366,7 @@ class BodyProbe {
     final sx = v.sx as Float32List, sy = v.sy as Float32List, order = v.order as Int32List, n = v.visCount as int;
     for (int i = 0; i < n; i++) {
       final tri = order[i], z = m.tzone[tri];
-      if (z == 11 || m.zone[m.faces[tri * 3]] > 11) continue;
+      if (z == 11) continue;
       var x = 0.0, y = 0.0;
       for (int j = 0; j < 3; j++) {
         x += sx[m.faces[tri * 3 + j]] / 3;
@@ -1163,7 +1163,7 @@ void main() {
     for (final z in m.tzone) {
       n[BodyMesh.zoneNames[z]] = (n[BodyMesh.zoneNames[z]] ?? 0) + 1;
     }
-    print('CHECK body ${m.nV} points, ${m.nF} triangles, ${m.edges.length} lines, $n');
+    print('CHECK body ${m.nV} points, ${m.nF} triangles, $n');
     await t.pumpWidget(MaterialApp(home: Row(children: [Expanded(child: BodyStage(id: 1, look: BodyLook({'Chest', 'Quads'}))), Expanded(child: old.BodyStage(id: 1, look: old.BodyLook({'Chest', 'Quads'})))])));
     await settle(t, 20);
     CustomPainter of(Type w) => (t.widget(find.descendant(of: find.byType(w), matching: find.byType(CustomPaint)).first) as CustomPaint).painter!;
