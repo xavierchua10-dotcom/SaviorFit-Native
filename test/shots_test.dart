@@ -251,7 +251,7 @@ Future<void> prepare(WidgetTester t) async {
     if (rob.existsSync()) await (FontLoader('casual')..addFont(Future.value(ByteData.sublistView(rob.readAsBytesSync())))).load();
     if (rob.existsSync()) await (FontLoader('Roboto')..addFont(Future.value(ByteData.sublistView(rob.readAsBytesSync())))).load();
     SharedPreferences.setMockInitialValues({});
-    for (final f in [ExPic.load, ExLib.load, Templates.load, ThemeCtl.load, SeasonCtl.load, Content.load]) {
+    for (final f in [MoveBook.load, ExPic.load, ExLib.load, Templates.load, ThemeCtl.load, SeasonCtl.load, Content.load]) {
       try {
         await f();
       } catch (e) {
@@ -1276,10 +1276,10 @@ void main() {
           if (s.pos.any((v) => !v.isFinite || v.abs() > 2)) bad.add('broken ${e.key} at $i');
         }
       }
-      for (final e in ExLib.list) {
+      for (final e in ExLib.all) {
         if (MoveBody.has(e.name)) lib++;
       }
-      return 'pictures $pics, library with a move $lib of ${ExLib.list.length}, problems ${bad.length}: ${bad.take(5)}';
+      return 'pictures $pics, library with a move $lib of ${ExLib.all.length}, problems ${bad.length}: ${bad.take(5)}';
     });
     print('CHECK all moves: $r');
   });
@@ -1300,10 +1300,10 @@ void main() {
     await page('grid2', const [('Clamshell', 0), ('Lying Leg Raise', 0), ('Toes-to-Bar', .5), ('Barbell Row', 0), ('Smith Machine Squat', 1), ('Battle Ropes', .5), ('Stability Ball Leg Curl', .5), ('Dumbbell Goblet Squat', 1)]);
   });
   shot('light-moves', (t) async {
-    await open(t);
-    ThemeCtl.set('light');
+    light = true;
+    ThemeCtl.mode.value = 'light';
     await howTo(t, 'light-');
-    ThemeCtl.set('dark');
+    light = false;
   });
   shot('small-moves', (t) async {
     small(t);
