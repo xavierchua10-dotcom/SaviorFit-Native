@@ -29,6 +29,7 @@ import 'package:saviorfit_native/models.dart';
 import 'package:saviorfit_native/pro.dart';
 import 'package:saviorfit_native/pro_show.dart';
 import 'package:saviorfit_native/season.dart';
+import 'package:saviorfit_native/shell.dart';
 import 'package:saviorfit_native/templates_screen.dart';
 import 'package:saviorfit_native/theme.dart';
 
@@ -963,6 +964,134 @@ void main() {
     final m = ss.firstWhere((s) => '${s['name']}' == 'Push Day' && (s['exercises'] as List).length == 1, orElse: () => null);
     print('CHECK finished=${m == null ? 'NOT FOUND' : [for (final e in m['exercises'] as List) '${e['name']} ${[for (final x in e['sets'] as List) '${x['weightKg']}x${x['reps']}']}']}');
     await snap(t, 'keys-done');
+  });
+  // ---- 5 saved routines on the free plan
+  Future<int> nRt(WidgetTester t) async => ((await t.runAsync(() => fakeDb.collection('users').doc('sam').get()))!.data()!['routines'] as List).length;
+  Future<void> openRt(WidgetTester t, int n, {bool free = true, bool trial = false, Map<String, dynamic>? active}) async {
+    await t.pumpWidget(const SizedBox());
+    await open(t, free: free, active: active);
+    await t.runAsync(() => fakeDb.collection('users').doc('sam').update({
+          'routines': [for (var i = 1; i <= n; i++) {'id': 'q$i', 'name': 'Plan $i', 'exercises': [{'name': 'Barbell Bench Press', 'muscle': 'Chest'}, {'name': 'Back Squat', 'muscle': 'Quads'}]}],
+          if (trial) 'trialStartDate': fakeNow().subtract(const Duration(days: 2)).millisecondsSinceEpoch,
+          if (trial) 'trialEndDate': fakeNow().add(const Duration(days: 20)).millisecondsSinceEpoch,
+        }));
+    await t.runAsync(() => (t.state(find.byType(HomeShell)) as dynamic).reload() as Future<void>);
+    await settle(t, 8);
+  }
+
+  Future<void> saveFromLog(WidgetTester t) async {
+    await t.scrollUntilVisible(find.text('Save as routine'), 250, scrollable: find.byType(Scrollable).hitTestable().first, maxScrolls: 30);
+    await settle(t, 3);
+    await tap(t, find.text('Save as routine'), 6);
+  }
+
+  Future<void> saveFromHistory(WidgetTester t) async {
+    await tap(t, find.text('History').last, 8);
+    await tap(t, find.byIcon(Icons.more_vert), 6);
+    await tap(t, find.text('Save as routine'), 6);
+  }
+
+  Future<String> what(WidgetTester t) async => find.textContaining('saved routines').evaluate().isNotEmpty ? 'STOPPED "${(find.textContaining('saved routines').evaluate().first.widget as Text).data}"' : find.text('Routine name').evaluate().isNotEmpty || find.byType(AlertDialog).evaluate().isNotEmpty ? 'name box' : 'nothing';
+
+  Future<void> limit(WidgetTester t, String pre) async {
+    await openRt(t, 5, active: pushNow(1));
+    await saveFromLog(t);
+    print('CHECK $pre 5 saved, 6th from workout: ${await what(t)}');
+    await snap(t, '${pre}limit');
+    await tap(t, find.text('Delete an old one'), 10);
+    await snap(t, '${pre}limit-list');
+  }
+
+  shot('limit', (t) async {
+    await openRt(t, 4, active: pushNow(1));
+    await saveFromLog(t);
+    print('CHECK 4 saved, 5th from workout: ${await what(t)}');
+    await tap(t, find.text('Save').last, 10);
+    print('CHECK now saved ${await nRt(t)}');
+    await settle(t, 20);
+    await saveFromLog(t);
+    print('CHECK straight after, 6th: ${await what(t)}, saved ${await nRt(t)}');
+    await t.tapAt(const Offset(150, 40));
+    await settle(t, 6);
+    await limit(t, '');
+    await tap(t, find.text('Plan 2'), 10);
+    print('CHECK workout open: start button ${find.textContaining('Start Plan').evaluate().length}');
+    await tap(t, find.byType(BackButton), 8);
+    await tap(t, find.byTooltip('Delete routine'), 6);
+    await tap(t, find.text('Delete').last, 10);
+    print('CHECK deleted one: ${await nRt(t)}, line ${find.text('4 of 5 free routines').evaluate().length}');
+    await tap(t, find.byType(BackButton), 8);
+    await saveFromLog(t);
+    print('CHECK then: ${await what(t)}');
+    await tap(t, find.text('Save').last, 10);
+    print('CHECK saved ${await nRt(t)}; workout still there ${await savedSets(t)}');
+  });
+  shot('limit-hist', (t) async {
+    await openRt(t, 4);
+    await saveFromHistory(t);
+    print('CHECK history 4 saved, 5th: ${await what(t)}');
+    await tap(t, find.text('Save').last, 12);
+    print('CHECK history now ${await nRt(t)}');
+    await saveFromHistory(t);
+    print('CHECK history straight after, 6th: ${await what(t)}, saved ${await nRt(t)}');
+    await tap(t, find.text('Delete an old one'), 10);
+    await tap(t, find.byTooltip('Delete routine'), 6);
+    await tap(t, find.text('Delete').last, 12);
+    print('CHECK history deleted one: ${await nRt(t)}');
+    await tap(t, find.byType(BackButton), 8);
+    await saveFromHistory(t);
+    print('CHECK history then: ${await what(t)}');
+    await tap(t, find.text('Save').last, 12);
+    await saveFromHistory(t);
+    await tap(t, find.text('Get unlimited routines'), 12);
+    print('CHECK history Pro page: ${find.byType(PricingScreen).evaluate().length}');
+    await snap(t, 'limit-pro');
+  });
+  shot('limit-many', (t) async {
+    await openRt(t, 8, active: pushNow(1));
+    await saveFromLog(t);
+    print('CHECK 8 saved: ${await what(t)}, kept ${await nRt(t)}');
+    await snap(t, 'limit-8');
+    await tap(t, find.text('Get unlimited routines'), 12);
+    print('CHECK Pro page: ${find.byType(PricingScreen).evaluate().length}');
+    await openRt(t, 8);
+    await t.tap(find.bySemanticsLabel('Add').hitTestable().first, warnIfMissed: false);
+    await settle(t, 8);
+    await tap(t, find.text('My routines'), 10);
+    await t.drag(find.byType(Scrollable).hitTestable().first, const Offset(0, -900));
+    await settle(t, 6);
+    print('CHECK list line: ${find.text('8 saved, free plan has 5').evaluate().length}');
+    await snap(t, 'limit-8-list');
+    await tap(t, find.text('Plan 8'), 10);
+    await tap(t, find.text('Start Plan 8'), 14);
+    final d = (await t.runAsync(() => fakeDb.collection('users').doc('sam').get()))!.data()!;
+    print('CHECK 8th started: ${[for (final s in (d['sessions'] as List).where((s) => s['status'] == 'active')) '${s['name']} ${(s['exercises'] as List).length}']}');
+  });
+  shot('limit-pro-user', (t) async {
+    for (final (who, trial) in [('paid', false), ('trial', true)]) {
+      await openRt(t, 8, free: trial, trial: trial, active: pushNow(1));
+      await saveFromLog(t);
+      print('CHECK $who with 8: ${await what(t)}');
+      await tap(t, find.text('Save').last, 12);
+      print('CHECK $who saved ${await nRt(t)}');
+      await openRt(t, 8, free: trial, trial: trial);
+      await t.tap(find.bySemanticsLabel('Add').hitTestable().first, warnIfMissed: false);
+      await settle(t, 8);
+      await tap(t, find.text('My routines'), 10);
+      await t.drag(find.byType(Scrollable).hitTestable().first, const Offset(0, -900));
+      await settle(t, 6);
+      print('CHECK $who sees the limit line: ${find.text('Get unlimited').evaluate().length}');
+    }
+  });
+  shot('light-limit', (t) async {
+    await open(t);
+    ThemeCtl.set('light');
+    await limit(t, 'light-');
+    ThemeCtl.set('dark');
+  });
+  shot('small-limit', (t) async {
+    small(t);
+    await limit(t, 'small-');
   });
   shot('empty-finish', (t) async {
     await open(t, active: pushNow(0));
