@@ -329,6 +329,43 @@ Future<List> savedSets(WidgetTester t) async {
   return [for (final e in a['exercises'] as List) for (final s in [...(e['sets'] as List? ?? []), ...(e['warmupSets'] as List? ?? e['warmups'] as List? ?? [])]) '${e['name']}: ${s['weightKg']} x ${s['reps']}'];
 }
 
+const math45 = pi / 4;
+class BodyProbe {
+  BodyProbe(this.t);
+  final WidgetTester t;
+  dynamic get v => (t.state(find.byType(BodyView)) as dynamic).debugView;
+  String? get sel => v.sel as String?;
+  bool get card => (v.dots as List).any((d) => d.key == v.sel && d.vis == true);
+  void clear() => v.sel = null;
+  void turn(double a) {
+    v.yaw += a;
+    (t.state(find.byType(BodyView)) as dynamic).debugWake();
+  }
+
+  /// the middle of each muscle that shows well from here
+  List<(String, Offset)> seen() {
+    final m = v.mesh as BodyMesh, box = t.getTopLeft(find.byType(CustomPaint).hitTestable().first);
+    final w = t.renderObject<RenderBox>(find.descendant(of: find.byType(BodyView), matching: find.byType(CustomPaint)).first);
+    final o = w.localToGlobal(Offset.zero);
+    final pts = <String, List<Offset>>{};
+    for (int i = 0; i < (v.visCount as int); i++) {
+      final tri = v.order[i] as int, z = m.tzone[tri];
+      if (z == 11 || m.zone[m.faces[tri * 3]] > 11) continue;
+      var x = 0.0, y = 0.0;
+      for (int j = 0; j < 3; j++) {
+        x += v.sx[m.faces[tri * 3 + j]] / 3;
+        y += v.sy[m.faces[tri * 3 + j]] / 3;
+      }
+      (pts[BodyMesh.zoneNames[z]] ??= []).add(Offset(x, y));
+    }
+    assert(box.dx >= 0);
+    return [
+      for (final e in pts.entries)
+        if (e.value.length > 350) (e.key, o + e.value[e.value.length * 9 ~/ 10]),
+    ];
+  }
+}
+
 void main() {
   final today = fakeNow();
   Map<String, dynamic> pushNow([int n = 3]) {
@@ -1142,6 +1179,30 @@ void main() {
     await t.tapAt(Offset(box.left + box.width * .67, box.top + box.height * .42));
     await settle(t, 8);
     await snap(t, '${pre}mesh-tap');
+    // every muscle that can be seen shows its card when it is tapped, from all sides
+    if (pre.isEmpty) {
+      var ok = 0;
+      final bad = <String>[];
+      final c = BodyProbe(t);
+      for (var turn = 0; turn < 8; turn++) {
+        for (final (name, at) in c.seen()) {
+          await t.tapAt(at);
+          await settle(t, 2);
+          if (c.sel == name && c.card) {
+            ok++;
+          } else {
+            bad.add('$turn $name got ${c.sel} card ${c.card}');
+          }
+          await settle(t, 2);
+          await t.tapAt(at);
+          await settle(t, 4);
+          c.clear();
+        }
+        c.turn(math45);
+        await settle(t, 3);
+      }
+      print('CHECK cards shown $ok, missing ${bad.length}: $bad');
+    }
   }
 
   shot('mesh-dark', (t) async => bodyTour(t, ''));
