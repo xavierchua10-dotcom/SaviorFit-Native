@@ -24,6 +24,7 @@ import 'package:saviorfit_native/hold_timer.dart';
 import 'package:saviorfit_native/insights_tab.dart';
 import 'package:saviorfit_native/log_screen.dart';
 import 'package:saviorfit_native/main.dart';
+import 'package:saviorfit_native/history_screen.dart';
 import 'package:saviorfit_native/models.dart';
 import 'package:saviorfit_native/pro.dart';
 import 'package:saviorfit_native/pro_show.dart';
@@ -735,6 +736,73 @@ void main() {
     print('CHECK trial=${((u!.data()!['trialEndDate'] as int) - (u.data()!['trialStartDate'] as int)) / 86400000} days');
   }
 
+  Future<void> weeks(WidgetTester t, String pre) async {
+    await tap(t, find.text('History').last, 10);
+    await snap(t, '${pre}weeks-closed');
+    int rows() => find.byType(SessionRow).evaluate().length;
+    final r0 = rows();
+    final head = find.text('Last week');
+    for (var i = 0; i < 6 && (head.hitTestable().evaluate().isEmpty || t.getCenter(head).dy > 420); i++) {
+      await t.drag(find.byType(Scrollable).hitTestable().first, const Offset(0, -140));
+      await settle(t, 4);
+    }
+    final y0 = t.getTopLeft(head).dy;
+    await t.tap(head);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 130));
+    await snap(t, '${pre}weeks-slide');
+    await settle(t, 6);
+    await snap(t, '${pre}weeks-open');
+    final r1 = rows();
+    print('CHECK weeks header stays put=${(t.getTopLeft(head).dy - y0).abs() < 1}');
+    await t.tap(head);
+    await settle(t, 6);
+    final r2 = rows();
+    print('CHECK weeks rows closed $r0, open $r1, closed again $r2');
+    // quick double tap: must end closed, not stuck half open
+    await t.tap(head);
+    await t.pump(const Duration(milliseconds: 90));
+    await t.tap(head);
+    await settle(t, 6);
+    print('CHECK weeks after quick double tap ${rows()}');
+    await t.tap(head);
+    await settle(t, 6);
+    final inside = find.descendant(of: find.ancestor(of: head, matching: find.byType(AnimatedBuilder)).first, matching: find.byType(SessionRow));
+    final name = t.widget<SessionRow>(inside.first).s.id;
+    await t.tap(inside.first);
+    await settle(t, 10);
+    print('CHECK weeks opened the right workout=${t.widget<SessionDetail>(find.byType(SessionDetail)).s.id == name}');
+    Navigator.of(t.element(find.byType(SessionDetail))).pop();
+    await settle(t, 8);
+    print('CHECK weeks still open after back ${rows()}');
+  }
+
+  shot('weeks', (t) async {
+    await open(t);
+    await weeks(t, '');
+    await t.drag(find.byType(Scrollable).hitTestable().first, const Offset(0, 2500));
+    await settle(t, 6);
+    await t.enterText(find.byType(TextField).hitTestable().first, 'squat');
+    await settle(t, 8);
+    await snap(t, 'weeks-search');
+    await t.enterText(find.byType(TextField).hitTestable().first, '');
+    await settle(t, 8);
+    await t.fling(find.byType(Scrollable).hitTestable().first, const Offset(0, -900), 2500);
+    await settle(t, 14);
+    await snap(t, 'weeks-bottom');
+  });
+  shot('light-weeks', (t) async {
+    await open(t);
+    ThemeCtl.set('light');
+    await settle(t, 4);
+    await weeks(t, 'light-');
+    ThemeCtl.set('dark');
+  });
+  shot('small-weeks', (t) async {
+    small(t);
+    await open(t);
+    await weeks(t, 'small-');
+  });
   shot('keys', (t) async {
     // the old box: a border that only exists while typing. This must fail, or the test is worth nothing.
     final f = FocusNode();
