@@ -525,7 +525,7 @@ class _BodyPainter extends CustomPainter {
           if (d.at >= list.length || facing(list[i]) > facing(list[d.at])) d.at = i;
         }
       }
-      final touched = v.sel == d.key && v.spot != null && facing(v.spot!) > .3;
+      final touched = v.sel == d.key && v.spot != null && facing(v.spot!) > .02;
       final a = touched ? v.spot! : list[d.at], bestDir = touched ? 1.0 : facing(a);
       final wx = a[0] * c + a[2] * s, wz = -a[0] * s + a[2] * c;
       final inv = 1 / ((dist - wz) * tanH);
