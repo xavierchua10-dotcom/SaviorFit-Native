@@ -261,7 +261,6 @@ class _Cam {
   bool placed = false;
   final cur = [for (int i = 0; i < 12; i++) List<double>.of(_rest)];
   final goal = [for (int i = 0; i < 12; i++) _rest];
-  final glow = List<double>.filled(12, 0); // how much each zone is lit, for the line round it
 
   void want(Set<String> on, List<double> lit) {
     for (int i = 0; i < 12; i++) {
@@ -272,7 +271,6 @@ class _Cam {
   void snap() {
     for (int i = 0; i < 12; i++) {
       cur[i].setAll(0, goal[i]);
-      glow[i] = goal[i] == _rest ? 0 : 1;
     }
   }
 
@@ -280,7 +278,6 @@ class _Cam {
     var moving = false;
     final k = calm ? 1.0 : math.min(1.0, dt * 7);
     for (int i = 0; i < 12; i++) {
-      glow[i] += ((goal[i] == _rest ? 0 : 1) - glow[i]) * k;
       for (int j = 0; j < 3; j++) {
         final d = goal[i][j] - cur[i][j];
         if (d.abs() > 1) moving = true;
@@ -370,7 +367,7 @@ class _StagePainter extends CustomPainter {
       use[a] = use[b] = use[d] = 1;
     }
     if (cnt == 0) return;
-    _light.paint(m, c, s, m.withLines(cam.cur, cam.glow), use, col);
+    _light.paint(m, c, s, cam.cur, use, col);
     // far to near with a counting sort
     final scale = 1023 / (zmax - zmin + 1e-6);
     _counts.fillRange(0, 1025, 0);

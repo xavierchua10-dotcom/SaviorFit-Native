@@ -427,16 +427,14 @@ class _BodyPainter extends CustomPainter {
     final c = math.cos(v.yaw), s = math.sin(v.yaw);
     final shift = (_top - v.bot) / H, aspect = W / H, ty = v.ty, ox = v.ox;
     // zone colours (dimmed when one muscle is selected)
-    final zones = <List<double>>[], lit = <double>[];
+    final zones = <List<double>>[];
     for (int z = 0; z < 12; z++) {
       final name = BodyMesh.zoneNames[z];
       final st = stats[name];
       final col = st != null ? _stCol(st.st) : (z == 11 ? _colNone : _colOff);
       final f2 = (v.sel != null && name != v.sel) ? .32 : 1.0;
       zones.add([col[0] * f2, col[1] * f2, col[2] * f2]);
-      lit.add(identical(col, _colOff) && v.sel != name ? 0 : 1);
     }
-    final shade = m.withLines(zones, lit);
     final pp = m.pos, use = _use;
     for (int i = 0; i < m.nV; i++) {
       final x = pp[i * 3], y = pp[i * 3 + 1], z = pp[i * 3 + 2];
@@ -463,7 +461,7 @@ class _BodyPainter extends CustomPainter {
       vis[cnt++] = t;
       use[a] = use[b] = use[d] = 1;
     }
-    _light.paint(m, c, s, shade, use, col);
+    _light.paint(m, c, s, zones, use, col);
     final scale = 1023 / (zmax - zmin + 1e-6);
     _counts.fillRange(0, 1025, 0);
     for (int i = 0; i < cnt; i++) {
