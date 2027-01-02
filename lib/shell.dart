@@ -16,6 +16,7 @@ import 'add_sheet.dart';
 import 'insights_tab.dart';
 import 'profile_hero.dart';
 import 'log_screen.dart';
+import 'free_limit.dart';
 import 'models.dart';
 import 'profile_screen.dart';
 import 'achievements.dart';
@@ -261,6 +262,7 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin, Wi
             data = c;
             loading = false;
           });
+          latestData = c;
           Brief.pro = c.isPro;
           _syncAwake(c);
         }
@@ -274,6 +276,7 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin, Wi
         error = null;
         loading = false;
       });
+      latestData = d;
       Brief.pro = d.isPro;
       _syncAwake(d);
       Reminder.sync(d);
@@ -306,6 +309,7 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin, Wi
 
   void setData(UserData d) {
     setState(() => data = d);
+    latestData = d;
     Brief.pro = d.isPro;
     _syncAwake(d);
     Reminder.sync(d);

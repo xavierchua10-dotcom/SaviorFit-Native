@@ -21,6 +21,7 @@ import 'hold_timer.dart';
 import 'ex_pic.dart';
 import 'extras.dart';
 import 'gyms.dart';
+import 'free_limit.dart';
 import 'models.dart';
 import 'name_workout.dart';
 import 'repo.dart';
@@ -170,10 +171,13 @@ class LogScreenState extends State<LogScreen> {
     }
   }
 
-  Future<void> openRoutines() async {
+  /// start: false = only to look and delete (a workout is open, so none can be started)
+  Future<void> openRoutines({bool start = true}) async {
     final r = await Navigator.of(context).push<Routine>(MaterialPageRoute(
       builder: (_) => RoutinesScreen(
         routines: widget.data.routines,
+        canStart: start,
+        onPro: _needPro,
         onDelete: (r) async {
           try {
             final l = await repo.deleteRoutine(r.id);
@@ -200,6 +204,13 @@ class LogScreenState extends State<LogScreen> {
     final exs = s.exercises;
     if (exs.isEmpty) {
       _toast('Add an exercise first.');
+      return;
+    }
+    if (routinesFull(widget.data)) {
+      final act = await showRoutinesFull(context, widget.data.routines.length);
+      if (!mounted) return;
+      if (act == 'pro') await _needPro();
+      if (act == 'manage') await openRoutines(start: false);
       return;
     }
     final c = TextEditingController(text: s.name);

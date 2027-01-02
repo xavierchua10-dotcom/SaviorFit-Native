@@ -320,7 +320,7 @@ class _PricingState extends State<PricingScreen> {
   }
 
   Widget _list() {
-    const all = ['Coach plan', 'Next-time tips', 'Ask your coach', 'Photo notes', 'Full charts', 'Weekly review', 'Workout recap', '7-day Brief', 'Pro PDF'];
+    const all = ['Coach plan', 'Next-time tips', 'Ask your coach', 'Photo notes', 'Full charts', 'Unlimited routines', 'Weekly review', 'Workout recap', '7-day Brief', 'Pro PDF'];
     Widget cell(int i) => Expanded(
           child: i >= all.length
               ? const SizedBox.shrink()

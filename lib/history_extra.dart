@@ -4,6 +4,8 @@ import 'brief.dart';
 import 'ex_lib.dart';
 import 'ex_pic.dart';
 import 'export.dart';
+import 'free_limit.dart';
+import 'routines_screen.dart';
 import 'models.dart';
 import 'pro.dart';
 import 'receipt.dart';
@@ -101,6 +103,35 @@ Future<void> showSessionMenu(
       }
       break;
     case 'routine':
+      final now = latestData ?? data;
+      if (routinesFull(now)) {
+        final act = await showRoutinesFull(context, now.routines.length);
+        if (!context.mounted) return;
+        Future<void> pro() => openProPage(context, latestData ?? data, uid, (_) => onReload(), onReload);
+        if (act == 'pro') await pro();
+        if (act == 'manage') {
+          await Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => RoutinesScreen(
+              routines: now.routines,
+              canStart: false,
+              onPro: pro,
+              onDelete: (r) async {
+                try {
+                  await repo.deleteRoutine(r.id);
+                  await onReload();
+                  return true;
+                } on SaveException catch (e) {
+                  if (context.mounted) _say(context, e.message);
+                } catch (_) {
+                  if (context.mounted) _say(context, 'Could not delete. Check your internet.');
+                }
+                return false;
+              },
+            ),
+          ));
+        }
+        return;
+      }
       final c = TextEditingController(text: s.title);
       final name = await showDialog<String>(
         context: context,

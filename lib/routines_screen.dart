@@ -3,14 +3,18 @@ import 'widgets.dart';
 import 'body_stage.dart';
 import 'hero_tile.dart';
 
+import 'free_limit.dart';
 import 'models.dart';
+import 'pro.dart';
 import 'theme.dart';
 
 /// Lists saved routines. Tap one to start it (pops with the routine). Trash deletes it after a confirm.
 class RoutinesScreen extends StatefulWidget {
-  RoutinesScreen({super.key, required this.routines, required this.onDelete});
+  RoutinesScreen({super.key, required this.routines, required this.onDelete, this.canStart = true, this.onPro});
   final List<Routine> routines;
   final Future<bool> Function(Routine r) onDelete;
+  final bool canStart;
+  final Future<void> Function()? onPro;
   @override
   State<RoutinesScreen> createState() => _RoutinesScreenState();
 }
@@ -50,6 +54,20 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
                   onTap: () => _open(r),
                   trailing: IconButton(onPressed: () => _delete(r), tooltip: 'Delete routine', icon: Icon(Icons.delete_outline_rounded, color: dim, size: 23)),
                 ),
+              if (widget.onPro != null && latestData?.isPro != true)
+                Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: Row(children: [
+                    Expanded(child: Text(list.length > freeRoutines ? '${list.length} saved, free plan has $freeRoutines' : '${list.length} of $freeRoutines free routines', style: TextStyle(fontSize: 15, color: dim))),
+                    PressFx(child: TextButton(
+                      onPressed: () async {
+                        await widget.onPro!();
+                        if (mounted) setState(() {});
+                      },
+                      child: Text('Get unlimited', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: goldTxt)),
+                    )),
+                  ]),
+                ),
             ]),
     );
   }
@@ -66,7 +84,7 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
               for (final e in r.exercises) ListRow(pic: e.name, title: e.name, sub: e.cardio ? 'Cardio' : e.muscle),
             ]),
           ),
-          SafeArea(top: false, child: Padding(padding: EdgeInsets.fromLTRB(16, 10, 16, 14), child: SizedBox(width: double.infinity, child: TileBtn('Start ${calm(r.name)}', onTap: () => Navigator.pop(ctx, true))))),
+          if (widget.canStart) SafeArea(top: false, child: Padding(padding: EdgeInsets.fromLTRB(16, 10, 16, 14), child: SizedBox(width: double.infinity, child: TileBtn('Start ${calm(r.name)}', onTap: () => Navigator.pop(ctx, true))))),
         ]),
       ),
     ));
