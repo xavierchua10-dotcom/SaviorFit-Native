@@ -15,6 +15,9 @@ import 'package:in_app_purchase_platform_interface/in_app_purchase_platform_inte
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:saviorfit_native/body_model.dart';
+import 'package:saviorfit_native/body_stage.dart';
+import 'package:saviorfit_native/body_view.dart';
 import 'package:saviorfit_native/coach_ui.dart';
 import 'package:saviorfit_native/content.dart';
 import 'package:saviorfit_native/ex_lib.dart';
@@ -32,6 +35,8 @@ import 'package:saviorfit_native/season.dart';
 import 'package:saviorfit_native/shell.dart';
 import 'package:saviorfit_native/templates_screen.dart';
 import 'package:saviorfit_native/theme.dart';
+
+import 'old/body_stage.dart' as old;
 
 const dpr = 2.75;
 final shotKey = GlobalKey();
@@ -1095,6 +1100,56 @@ void main() {
   shot('small-limit', (t) async {
     small(t);
     await limit(t, 'small-');
+  });
+  // ---- the cleaner 3D body
+  shot('mesh', (t) async {
+    final m = (await t.runAsync(BodyMesh.load))!;
+    final n = <String, int>{};
+    for (final z in m.tzone) {
+      n[BodyMesh.zoneNames[z]] = (n[BodyMesh.zoneNames[z]] ?? 0) + 1;
+    }
+    print('CHECK body ${m.nV} points, ${m.nF} triangles, ${m.edges.length} lines, $n');
+    await t.pumpWidget(MaterialApp(home: Row(children: [Expanded(child: BodyStage(id: 1, look: BodyLook({'Chest', 'Quads'}))), Expanded(child: old.BodyStage(id: 1, look: old.BodyLook({'Chest', 'Quads'})))])));
+    await settle(t, 20);
+    CustomPainter of(Type w) => (t.widget(find.descendant(of: find.byType(w), matching: find.byType(CustomPaint)).first) as CustomPaint).painter!;
+    final a = of(BodyStage), b = of(old.BodyStage);
+    for (var round = 0; round < 4; round++) {
+      final ms = <double>[];
+      for (final p in [b, a]) {
+        final w = Stopwatch()..start();
+        for (var i = 0; i < 60; i++) {
+          final r = ui.PictureRecorder();
+          p.paint(Canvas(r), const Size(390, 600));
+          r.endRecording().dispose();
+        }
+        ms.add(w.elapsedMicroseconds / 60000);
+      }
+      if (round > 0) print('CHECK draw time old ${ms[0].toStringAsFixed(2)} ms, new ${ms[1].toStringAsFixed(2)} ms');
+    }
+  });
+  Future<void> bodyTour(WidgetTester t, String pre) async {
+    InsightsCtl.seg.value = 'Body';
+    await open(t);
+    await tap(t, find.text('Insights').last, 16);
+    final stage = find.byType(BodyView).first;
+    final box = t.getRect(stage);
+    await snap(t, '${pre}mesh-front');
+    for (final name in ['side', 'back']) {
+      await t.timedDragFrom(Offset(box.left + box.width * .7, box.center.dy), const Offset(-130, 0), const Duration(milliseconds: 500));
+      await settle(t, 14);
+      await snap(t, '${pre}mesh-$name');
+    }
+    await t.tapAt(Offset(box.left + box.width * .67, box.top + box.height * .42));
+    await settle(t, 8);
+    await snap(t, '${pre}mesh-tap');
+  }
+
+  shot('mesh-dark', (t) async => bodyTour(t, ''));
+  shot('mesh-light', (t) async {
+    await open(t);
+    ThemeCtl.set('light');
+    await bodyTour(t, 'light-');
+    ThemeCtl.set('dark');
   });
   shot('empty-finish', (t) async {
     await open(t, active: pushNow(0));
