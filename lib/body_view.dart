@@ -29,6 +29,7 @@ class _Dot {
   final String key;
   double x = 0, y = 0, op = 0;
   bool vis = false;
+  int at = 0; // which of its spots is used (left or right, front or back)
 }
 
 /// Mutable camera + interaction state. The painter reads it every frame.
@@ -196,6 +197,10 @@ class _BodyViewState extends State<BodyView> with SingleTickerProviderStateMixin
   }
 
   Set<String> _shown = {}; // muscles that are tracked
+  @visibleForTesting
+  Object get debugView => _v;
+  @visibleForTesting
+  void debugWake() => _wake();
 
   void _bannerSheet(Map<String, MgStat> stats) {
     final list = stats.values.toList();
@@ -501,17 +506,18 @@ class _BodyPainter extends CustomPainter {
         d.vis = false;
         continue;
       }
-      List<double>? best;
-      var bestDir = -2.0;
-      for (final a in list) {
+      double facing(List<double> a) {
         final nx = a[3] * c + a[5] * s, nz = -a[3] * s + a[5] * c, ny = a[4];
-        final dir = nz / math.max(.0001, math.sqrt(nx * nx + ny * ny + nz * nz));
-        if (dir > bestDir) {
-          bestDir = dir;
-          best = a;
+        return nz / math.max(.0001, math.sqrt(nx * nx + ny * ny + nz * nz));
+      }
+
+      // stays on its spot while that one still faces you, so the card does not jump from side to side
+      if (d.at >= list.length || facing(list[d.at]) < .7) {
+        for (int i = 0; i < list.length; i++) {
+          if (d.at >= list.length || facing(list[i]) > facing(list[d.at])) d.at = i;
         }
       }
-      final a = best!;
+      final a = list[d.at], bestDir = facing(a);
       final wx = a[0] * c + a[2] * s, wz = -a[0] * s + a[2] * c;
       final inv = 1 / ((dist - wz) * tanH);
       final px = (wx * inv / aspect * .5 + .5) * W + v.ox;
