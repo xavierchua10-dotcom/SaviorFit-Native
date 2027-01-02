@@ -1202,6 +1202,9 @@ void main() {
       var ok = 0;
       final bad = <String>[];
       final c = BodyProbe(t);
+      c.clear();
+      c.turn(0);
+      await settle(t, 14);
       for (var turn = 0; turn < 8; turn++) {
         print('turn $turn: ok $ok, missing ${bad.length}');
         for (final (name, at) in c.seen()) {
